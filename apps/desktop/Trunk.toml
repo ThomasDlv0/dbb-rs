@@ -1,0 +1,13 @@
+# Trunk compile l'interface (Rust → WebAssembly) dans `dist/`, que Tauri embarque.
+
+[build]
+target = "index.html"
+dist = "dist"
+
+[watch]
+ignore = ["./src-tauri"]
+
+[serve]
+addresses = ["127.0.0.1"]
+port = 1420
+open = false

@@ -1,0 +1,449 @@
+//! Stockage local de DBB : une base SQLite avec recherche plein texte (FTS5).
+//!
+//! Chaque PC garde sa propre copie des fiches : la recherche est instantanée et marche
+//! hors ligne. Les colonnes `dirty` et `server_rev` préparent la synchronisation avec le
+//! serveur.
+
+mod migrations;
+mod search;
+
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use dbb_types::{normalize_tags, Entry, EntryInput, EntryKind, SearchHit};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+
+pub use search::build_fts_query;
+
+/// Résultat des opérations du stockage.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Erreurs du stockage, avec des messages lisibles par l'utilisateur.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("erreur de la base locale : {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("Cette fiche n'existe plus.")]
+    NotFound,
+    #[error("{0}")]
+    Invalid(&'static str),
+}
+
+/// Accès à la base locale.
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    /// Ouvre (ou crée) la base au chemin donné et met son schéma à jour si besoin.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        Self::init(Connection::open(path)?)
+    }
+
+    /// Ouvre une base en mémoire, pour les tests.
+    pub fn open_in_memory() -> Result<Self> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self> {
+        conn.busy_timeout(Duration::from_secs(5))?;
+        // Journal WAL : plus rapide et plus robuste en cas de coupure. Sans effet en mémoire.
+        let _mode: String =
+            conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        migrations::run(&conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Crée la fiche (si `input.id` est absent) ou la met à jour, puis la renvoie.
+    pub fn save(&self, input: EntryInput) -> Result<Entry> {
+        let title = input.title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("Donne un titre à la fiche."));
+        }
+        let tags = normalize_tags(&input.tags).join(" ");
+        let now = now_ms();
+        let id = match input.id.filter(|id| !id.is_empty()) {
+            Some(id) => {
+                let changed = self.conn.execute(
+                    "UPDATE entries
+                     SET kind = ?2, title = ?3, body = ?4, tags = ?5, updated_at = ?6, dirty = 1
+                     WHERE id = ?1 AND deleted_at IS NULL",
+                    params![id, input.kind.as_str(), title, input.body, tags, now],
+                )?;
+                if changed == 0 {
+                    return Err(Error::NotFound);
+                }
+                id
+            }
+            None => {
+                let id = uuid::Uuid::now_v7().to_string();
+                self.conn.execute(
+                    "INSERT INTO entries (id, kind, title, body, tags, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                    params![id, input.kind.as_str(), title, input.body, tags, now],
+                )?;
+                id
+            }
+        };
+        self.get(&id)?.ok_or(Error::NotFound)
+    }
+
+    /// Renvoie la fiche, sauf si elle n'existe pas ou a été supprimée.
+    pub fn get(&self, id: &str) -> Result<Option<Entry>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT id, kind, title, body, tags, created_at, updated_at
+             FROM entries
+             WHERE id = ?1 AND deleted_at IS NULL",
+        )?;
+        Ok(stmt.query_row([id], entry_from_row).optional()?)
+    }
+
+    /// Supprime la fiche. Elle est seulement marquée supprimée, pour la synchronisation.
+    pub fn delete(&self, id: &str) -> Result<()> {
+        let changed = self.conn.execute(
+            "UPDATE entries SET deleted_at = ?2, updated_at = ?2, dirty = 1
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now_ms()],
+        )?;
+        if changed == 0 {
+            Err(Error::NotFound)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Nombre de fiches (hors fiches supprimées).
+    pub fn count(&self) -> Result<i64> {
+        Ok(self.conn.query_row(
+            "SELECT count(*) FROM entries WHERE deleted_at IS NULL",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Cherche dans les titres, contenus et tags. Une recherche vide renvoie les fiches
+    /// modifiées le plus récemment.
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+        search::search(&self.conn, query, limit)
+    }
+
+    /// Lit un réglage.
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?)
+    }
+
+    /// Enregistre un réglage.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+}
+
+fn entry_from_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
+    let kind: String = row.get(1)?;
+    let tags: String = row.get(4)?;
+    Ok(Entry {
+        id: row.get(0)?,
+        kind: EntryKind::parse(&kind).unwrap_or_default(),
+        title: row.get(2)?,
+        body: row.get(3)?,
+        tags: split_tags(&tags),
+        created_at: row.get(5)?,
+        updated_at: row.get(6)?,
+    })
+}
+
+pub(crate) fn split_tags(tags: &str) -> Vec<String> {
+    tags.split_whitespace().map(str::to_owned).collect()
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dbb_types::{HIGHLIGHT_END, HIGHLIGHT_START};
+
+    fn store() -> Store {
+        Store::open_in_memory().expect("base en mémoire")
+    }
+
+    fn new_entry(kind: EntryKind, title: &str, body: &str, tags: &[&str]) -> EntryInput {
+        EntryInput {
+            id: None,
+            kind,
+            title: title.into(),
+            body: body.into(),
+            tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        }
+    }
+
+    fn titles(hits: &[SearchHit]) -> Vec<&str> {
+        hits.iter().map(|hit| hit.title.as_str()).collect()
+    }
+
+    #[test]
+    fn save_then_get() {
+        let store = store();
+        let saved = store
+            .save(new_entry(
+                EntryKind::Fix,
+                "  Port 80 pris  ",
+                "lsof -i :80",
+                &["Réseau", "#linux"],
+            ))
+            .unwrap();
+        assert_eq!(saved.title, "Port 80 pris");
+        assert_eq!(saved.tags, vec!["réseau", "linux"]);
+        assert_eq!(store.get(&saved.id).unwrap(), Some(saved));
+        assert_eq!(store.count().unwrap(), 1);
+    }
+
+    #[test]
+    fn title_is_required() {
+        let err = store()
+            .save(new_entry(EntryKind::Note, "   ", "texte", &[]))
+            .unwrap_err();
+        assert!(matches!(err, Error::Invalid(_)));
+    }
+
+    #[test]
+    fn update_changes_content_and_search_index() {
+        let store = store();
+        let saved = store
+            .save(new_entry(EntryKind::Note, "Ancien titre", "rien", &[]))
+            .unwrap();
+        let updated = store
+            .save(EntryInput {
+                id: Some(saved.id.clone()),
+                title: "Nouveau titre".into(),
+                ..new_entry(EntryKind::Note, "", "rien", &[])
+            })
+            .unwrap();
+        assert_eq!(updated.id, saved.id);
+        assert!(store.search("ancien", 10).unwrap().is_empty());
+        assert_eq!(
+            titles(&store.search("nouveau", 10).unwrap()),
+            vec!["Nouveau titre"]
+        );
+    }
+
+    #[test]
+    fn updating_a_missing_entry_fails() {
+        let input = EntryInput {
+            id: Some("inconnu".into()),
+            ..new_entry(EntryKind::Fix, "Titre", "", &[])
+        };
+        assert!(matches!(store().save(input).unwrap_err(), Error::NotFound));
+    }
+
+    #[test]
+    fn search_ignores_accents_and_case() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Fix,
+                "Problème de CERTIFICAT",
+                "Le certificat a expiré.",
+                &[],
+            ))
+            .unwrap();
+        assert_eq!(
+            titles(&store.search("probleme certif", 10).unwrap()),
+            vec!["Problème de CERTIFICAT"]
+        );
+        assert_eq!(
+            titles(&store.search("EXPIRE", 10).unwrap()),
+            vec!["Problème de CERTIFICAT"]
+        );
+    }
+
+    #[test]
+    fn search_by_tag_only_looks_at_tags() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Snippet,
+                "Lister les conteneurs",
+                "docker ps",
+                &["docker"],
+            ))
+            .unwrap();
+        store
+            .save(new_entry(
+                EntryKind::Note,
+                "Cours réseau",
+                "on parle de docker",
+                &["reseau"],
+            ))
+            .unwrap();
+        assert_eq!(
+            titles(&store.search("#dock", 10).unwrap()),
+            vec!["Lister les conteneurs"]
+        );
+        assert_eq!(store.search("docker", 10).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn title_matches_rank_first() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Note,
+                "Cours de maths",
+                "un peu de nginx ici",
+                &[],
+            ))
+            .unwrap();
+        store
+            .save(new_entry(
+                EntryKind::Fix,
+                "Erreur 502 nginx",
+                "redémarrer le service",
+                &[],
+            ))
+            .unwrap();
+        assert_eq!(
+            titles(&store.search("nginx", 10).unwrap())[0],
+            "Erreur 502 nginx"
+        );
+    }
+
+    #[test]
+    fn snippet_marks_matches() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Fix,
+                "Titre",
+                "Il faut vider le cache DNS du poste.",
+                &[],
+            ))
+            .unwrap();
+        let hit = &store.search("cache", 10).unwrap()[0];
+        assert!(
+            hit.snippet
+                .contains(&format!("{HIGHLIGHT_START}cache{HIGHLIGHT_END}")),
+            "{:?}",
+            hit.snippet
+        );
+    }
+
+    #[test]
+    fn deleted_entries_are_hidden() {
+        let store = store();
+        let saved = store
+            .save(new_entry(EntryKind::Fix, "À supprimer", "texte", &[]))
+            .unwrap();
+        store.delete(&saved.id).unwrap();
+        assert_eq!(store.get(&saved.id).unwrap(), None);
+        assert!(store.search("supprimer", 10).unwrap().is_empty());
+        assert!(store.search("", 10).unwrap().is_empty());
+        assert_eq!(store.count().unwrap(), 0);
+        assert!(matches!(
+            store.delete(&saved.id).unwrap_err(),
+            Error::NotFound
+        ));
+    }
+
+    #[test]
+    fn empty_query_lists_most_recent_first() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Note,
+                "Première",
+                "## Résumé\nTexte",
+                &[],
+            ))
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        store
+            .save(new_entry(EntryKind::Note, "Deuxième", "", &[]))
+            .unwrap();
+        let hits = store.search("   ", 10).unwrap();
+        assert_eq!(titles(&hits), vec!["Deuxième", "Première"]);
+        assert_eq!(hits[1].snippet, "Résumé · Texte");
+    }
+
+    #[test]
+    fn odd_input_never_breaks_search() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Snippet,
+                "C++ et (parenthèses)",
+                "a\"b NOT x",
+                &[],
+            ))
+            .unwrap();
+        for query in [
+            "\"",
+            "-",
+            "*",
+            "(",
+            ")",
+            "AND",
+            "NOT x",
+            "a\"b",
+            "#",
+            "c++",
+            "NEAR(a b)",
+            "^",
+            "x:y",
+        ] {
+            assert!(
+                store.search(query, 10).is_ok(),
+                "la recherche « {query} » a échoué"
+            );
+        }
+    }
+
+    #[test]
+    fn settings_roundtrip() {
+        let store = store();
+        assert_eq!(store.setting("shortcut").unwrap(), None);
+        store.set_setting("shortcut", "Alt+Space").unwrap();
+        store.set_setting("shortcut", "Control+K").unwrap();
+        assert_eq!(
+            store.setting("shortcut").unwrap().as_deref(),
+            Some("Control+K")
+        );
+    }
+
+    #[test]
+    fn data_survives_reopening() {
+        let path = std::env::temp_dir().join(format!("dbb-test-{}.sqlite3", uuid::Uuid::now_v7()));
+        let id = {
+            let store = Store::open(&path).unwrap();
+            store
+                .save(new_entry(EntryKind::Fix, "Persistant", "toujours là", &[]))
+                .unwrap()
+                .id
+        };
+        let store = Store::open(&path).unwrap();
+        assert_eq!(
+            store.get(&id).unwrap().map(|entry| entry.title),
+            Some("Persistant".into())
+        );
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+}

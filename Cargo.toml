@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/dbb-types",
+    "crates/dbb-store",
+    "apps/desktop",
+    "apps/desktop/src-tauri",
+]
+# `cargo test` à la racine teste le cœur. L'app de bureau se construit avec `cargo tauri`.
+default-members = ["crates/dbb-types", "crates/dbb-store"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+repository = "https://github.com/ThomasDlv0/dbb"
+
+[workspace.dependencies]
+dbb-types = { path = "crates/dbb-types" }
+dbb-store = { path = "crates/dbb-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
+# L'interface est compilée en WebAssembly : on privilégie la taille du fichier.
+[profile.release.package.dbb-ui]
+opt-level = "z"

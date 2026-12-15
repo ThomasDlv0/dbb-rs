@@ -1,0 +1,14 @@
+[package]
+name = "dbb-store"
+description = "Stockage local de DBB : SQLite avec recherche plein texte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dbb-types = { workspace = true }
+rusqlite = { version = "0.44", features = ["bundled"] }
+thiserror = { workspace = true }
+uuid = { version = "1", features = ["v7"] }

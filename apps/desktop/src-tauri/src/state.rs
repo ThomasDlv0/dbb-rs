@@ -1,0 +1,35 @@
+//! État partagé par les commandes et les fenêtres.
+
+use std::path::PathBuf;
+use std::sync::atomic::AtomicI64;
+use std::sync::{Mutex, MutexGuard};
+
+use dbb_store::Store;
+
+pub struct AppState {
+    store: Mutex<Store>,
+    /// Dossier des données de l'app (base SQLite).
+    pub data_dir: PathBuf,
+    /// Raccourci global enregistré, par exemple `Alt+Space`.
+    pub shortcut: Mutex<String>,
+    /// Moment (en ms) où la barre de recherche a été affichée pour la dernière fois.
+    pub palette_shown_at: AtomicI64,
+}
+
+impl AppState {
+    pub fn new(store: Store, data_dir: PathBuf) -> Self {
+        Self {
+            store: Mutex::new(store),
+            data_dir,
+            shortcut: Mutex::new(String::new()),
+            palette_shown_at: AtomicI64::new(0),
+        }
+    }
+
+    /// Accès exclusif à la base locale.
+    pub fn store(&self) -> Result<MutexGuard<'_, Store>, String> {
+        self.store
+            .lock()
+            .map_err(|_| "La base locale est bloquée : relance DBB.".to_string())
+    }
+}

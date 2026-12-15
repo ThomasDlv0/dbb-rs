@@ -1,0 +1,21 @@
+[package]
+name = "dbb-desktop"
+description = "DBB : tes notes de cours et tes solutions, à un raccourci clavier"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dbb-types = { workspace = true }
+dbb-store = { workspace = true }
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"

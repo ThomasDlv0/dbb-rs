@@ -1,0 +1,17 @@
+//! Interface de DBB, écrite en Rust avec Leptos et compilée en WebAssembly.
+//!
+//! Toutes les fenêtres chargent la même page ; le fragment de l'URL choisit l'écran :
+//! `#/palette` (barre de recherche), `#/editor` (fiche) ou `#/settings` (réglages).
+
+mod api;
+mod app;
+mod editor;
+mod markdown;
+mod palette;
+mod settings;
+mod util;
+
+fn main() {
+    console_error_panic_hook::set_once();
+    leptos::mount::mount_to_body(app::App);
+}

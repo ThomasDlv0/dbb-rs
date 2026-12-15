@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    name: Format, tests et interface
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format du code
+        run: cargo fmt --all --check
+
+      - name: Tests du stockage et de la recherche
+        run: cargo test
+
+      - name: Analyse de l'interface (WebAssembly)
+        run: cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
