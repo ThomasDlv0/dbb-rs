@@ -348,13 +348,46 @@ impl AiSettings {
     }
 }
 
-/// Brouillon de fiche rédigé par l'IA, à relire avant d'enregistrer.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AiDraft {
+/// Qui parle dans la conversation avec l'IA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiRole {
+    User,
+    Assistant,
+}
+
+/// Un message de la conversation avec l'IA, dans l'éditeur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiMessage {
+    pub role: AiRole,
+    pub text: String,
+}
+
+/// Ce que l'éditeur envoie à l'IA : la conversation, dont le dernier message est la
+/// nouvelle demande, et la fiche telle qu'elle est à l'écran.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct AiRequest {
+    pub messages: Vec<AiMessage>,
+    /// La fiche en cours d'édition, si elle a déjà du contenu.
+    pub current: Option<EntryInput>,
+}
+
+/// La fiche réécrite par l'IA, à relire avant d'enregistrer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiEntry {
     pub kind: EntryKind,
     pub title: String,
     pub tags: Vec<String>,
     pub body: String,
+}
+
+/// La réponse de l'IA à un message.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AiReply {
+    /// Ce que l'IA a fait, ou sa réponse, en une ou deux phrases.
+    pub reply: String,
+    /// La fiche modifiée, ou rien si l'IA a seulement répondu.
+    pub entry: Option<AiEntry>,
     pub provider: AiProvider,
     /// Modèle qui a répondu.
     pub model: String,
@@ -362,17 +395,6 @@ pub struct AiDraft {
     pub output_tokens: u64,
     /// Coût estimé de l'appel, en dollars.
     pub cost_usd: f64,
-}
-
-/// Ce que l'éditeur envoie pour demander une fiche à l'IA.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub struct AiRequest {
-    /// Notes brutes à intégrer, ou consigne (« ajoute la cause », « plus court »…).
-    pub source: String,
-    /// Consigne supplémentaire, facultative.
-    pub instruction: String,
-    /// La fiche en cours d'édition, si elle a déjà du contenu : l'IA la complète.
-    pub current: Option<EntryInput>,
 }
 
 /// Rend un raccourci lisible, dans l'ordre habituel du système :

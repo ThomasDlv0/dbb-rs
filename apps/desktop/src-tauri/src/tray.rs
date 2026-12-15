@@ -186,8 +186,11 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         "new" => {
             let _ = windows::open_editor(app, None, None);
         }
-        "settings" | "shortcut-custom" => {
-            let _ = windows::open_settings(app);
+        "settings" => {
+            let _ = windows::open_settings(app, None);
+        }
+        "shortcut-custom" => {
+            let _ = windows::open_settings(app, Some("general"));
         }
         "autostart" => {
             let autolaunch = app.autolaunch();

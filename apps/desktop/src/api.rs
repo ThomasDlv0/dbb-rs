@@ -5,7 +5,7 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    AiDraft, AiProvider, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -32,12 +32,29 @@ pub fn in_app() -> bool {
 
 /// Appelle `callback` chaque fois que l'app affiche la barre de recherche.
 pub fn on_palette_shown(callback: impl Fn() + 'static) {
+    listen("palette-shown", move |_| callback());
+}
+
+/// Les Réglages déjà ouverts doivent afficher un autre onglet (`ai`, `updates`…).
+pub fn on_settings_tab(callback: impl Fn(String) + 'static) {
+    listen("settings-tab", move |event| {
+        let tab = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| payload.as_string());
+        if let Some(tab) = tab {
+            callback(tab);
+        }
+    });
+}
+
+/// Écoute un événement envoyé par l'app native.
+fn listen(event: &'static str, callback: impl Fn(JsValue) + 'static) {
     if !in_app() {
         return;
     }
-    let handler = Closure::<dyn FnMut(JsValue)>::new(move |_event: JsValue| callback());
+    let handler = Closure::<dyn FnMut(JsValue)>::new(callback);
     wasm_bindgen_futures::spawn_local(async move {
-        let _ = tauri_listen("palette-shown", &handler).await;
+        let _ = tauri_listen(event, &handler).await;
         // L'écoute dure toute la vie de la fenêtre : on ne libère jamais ce gestionnaire.
         handler.forget();
     });
@@ -122,12 +139,20 @@ pub async fn open_editor(id: Option<&str>, title: Option<&str>) -> Result<(), St
     call("open_editor", &Args { id, title }).await
 }
 
-pub async fn open_settings() -> Result<(), String> {
+/// Ouvre les Réglages, sur un onglet précis si besoin (`ai`, `updates`…).
+pub async fn open_settings(tab: Option<&str>) -> Result<(), String> {
     if !in_app() {
-        demo::go_to("/settings");
+        demo::go_to(&match tab {
+            Some(tab) => format!("/settings?tab={tab}"),
+            None => "/settings".to_string(),
+        });
         return Ok(());
     }
-    call("open_settings", &NoArgs {}).await
+    #[derive(Serialize)]
+    struct Args<'a> {
+        tab: Option<&'a str>,
+    }
+    call("open_settings", &Args { tab }).await
 }
 
 pub async fn hide_palette() -> Result<(), String> {
@@ -303,16 +328,17 @@ pub async fn ai_set_model(provider: AiProvider, model: &str) -> Result<Settings,
     call("ai_set_model", &Args { provider, model }).await
 }
 
-/// Demande à l'IA un brouillon de fiche, ou de compléter la fiche en cours.
-pub async fn ai_draft(request: &AiRequest) -> Result<AiDraft, String> {
+/// Envoie un message à l'assistant IA : il modifie la fiche ou répond.
+pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
     if !in_app() {
-        return Ok(demo::draft(request));
+        demo::sleep(700).await;
+        return Ok(demo::chat(request));
     }
     #[derive(Serialize)]
     struct Args<'a> {
         request: &'a AiRequest,
     }
-    call("ai_draft", &Args { request }).await
+    call("ai_chat", &Args { request }).await
 }
 
 /// Où en sont les mises à jour de DBB.
@@ -526,33 +552,63 @@ mod demo {
     }
 
     /// Brouillon factice : en mode démo, rien n'est envoyé à l'IA.
-    pub fn draft(request: &dbb_types::AiRequest) -> dbb_types::AiDraft {
-        let first_line = request
-            .source
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("Fiche de démonstration");
-        let current_body = request
-            .current
-            .as_ref()
-            .map(|current| current.body.trim().to_string())
+    /// Réponse factice : en mode démo, rien n'est envoyé à l'IA. Une question reçoit une
+    /// réponse sans toucher à la fiche ; le reste est ajouté à la fiche.
+    pub fn chat(request: &dbb_types::AiRequest) -> dbb_types::AiReply {
+        let message = request
+            .messages
+            .last()
+            .map(|message| message.text.trim().to_string())
             .unwrap_or_default();
-        dbb_types::AiDraft {
-            kind: EntryKind::Fix,
-            title: first_line.trim().chars().take(70).collect(),
-            tags: vec!["demo".to_string()],
-            body: format!(
-                "{current_body}\n\n## Ajout de l'IA\n\n{}\n\nBrouillon de démonstration : dans l'app, l'IA rédige ici la vraie fiche.\n",
-                request.source.trim()
-            )
-            .trim_start()
-            .to_string(),
-            provider: AI.with(|ai| ai.borrow().provider),
+        let provider = AI.with(|ai| ai.borrow().provider);
+        let reply = |reply: &str, entry| dbb_types::AiReply {
+            reply: reply.to_string(),
+            entry,
+            provider,
             model: "démo".to_string(),
             input_tokens: 0,
             output_tokens: 0,
             cost_usd: 0.0,
+        };
+        if message.ends_with('?') {
+            return reply(
+                "Mode démo : dans l'app, l'IA répond ici à ta question, sans toucher à la fiche.",
+                None,
+            );
         }
+        let current = request.current.clone().unwrap_or_default();
+        let title = if current.title.trim().is_empty() {
+            message
+                .lines()
+                .next()
+                .unwrap_or("Fiche de démonstration")
+                .chars()
+                .take(70)
+                .collect()
+        } else {
+            current.title.clone()
+        };
+        let body = format!("{}\n\n## Ajout de l'IA\n\n{message}\n", current.body.trim())
+            .trim_start()
+            .to_string();
+        reply(
+            "Mode démo : j'ai ajouté ton message à la fin de la fiche. Dans l'app, l'IA la réécrit pour de vrai.",
+            Some(dbb_types::AiEntry {
+                kind: if current.title.trim().is_empty() { EntryKind::Fix } else { current.kind },
+                title,
+                tags: if current.tags.is_empty() { vec!["demo".to_string()] } else { current.tags },
+                body,
+            }),
+        )
+    }
+
+    /// Attend un peu, pour voir l'indicateur « l'IA écrit » en mode démo.
+    pub async fn sleep(milliseconds: i32) {
+        let promise = js_sys::Promise::new(&mut |resolve, _| {
+            let _ = util::window()
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+        });
+        let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
     }
 
     /// En mode démo, une seule page : on change d'écran en rechargeant.

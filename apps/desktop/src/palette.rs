@@ -190,7 +190,7 @@ pub fn Palette() -> impl IntoView {
             "," if primary => {
                 event.prevent_default();
                 spawn_local(async {
-                    let _ = api::open_settings().await;
+                    let _ = api::open_settings(None).await;
                 });
             }
             _ => {}
@@ -298,7 +298,7 @@ pub fn Palette() -> impl IntoView {
                     aria-label="Réglages"
                     on:click=move |_| {
                         spawn_local(async {
-                            let _ = api::open_settings().await;
+                            let _ = api::open_settings(None).await;
                         })
                     }
                 >

@@ -1,11 +1,83 @@
-//! La fenêtre Réglages : raccourci clavier, lancement au démarrage, fiches.
+//! La fenêtre Réglages, en onglets : Général (raccourci clavier, démarrage), Assistant IA,
+//! Fiches et Mises à jour.
 
 use dbb_types::{AiModel, AiProvider, Settings, UpdateStatus, SHORTCUT_PRESETS};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use wasm_bindgen::JsCast;
 
 use crate::{api, util};
+
+/// Les onglets de la fenêtre.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tab {
+    General,
+    Ai,
+    Entries,
+    Updates,
+}
+
+impl Tab {
+    const ALL: [Tab; 4] = [Tab::General, Tab::Ai, Tab::Entries, Tab::Updates];
+
+    /// Nom utilisé dans l'adresse de la fenêtre (`#/settings?tab=ai`).
+    fn id(self) -> &'static str {
+        match self {
+            Tab::General => "general",
+            Tab::Ai => "ai",
+            Tab::Entries => "entries",
+            Tab::Updates => "updates",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Tab> {
+        Tab::ALL.into_iter().find(|tab| tab.id() == name)
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Tab::General => "Général",
+            Tab::Ai => "Assistant IA",
+            Tab::Entries => "Fiches",
+            Tab::Updates => "Mises à jour",
+        }
+    }
+
+    fn icon(self) -> impl IntoView {
+        match self {
+            Tab::General => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                    <circle cx="15" cy="7" r="2" />
+                    <circle cx="9" cy="17" r="2" />
+                </svg>
+            }
+            .into_any(),
+            Tab::Ai => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+                    <path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                </svg>
+            }
+            .into_any(),
+            Tab::Entries => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 3h7l4 4v14H7z" />
+                    <path d="M14 3v4h4M10 12h5M10 16h5" />
+                </svg>
+            }
+            .into_any(),
+            Tab::Updates => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5" />
+                </svg>
+            }
+            .into_any(),
+        }
+    }
+}
 
 #[component]
 pub fn SettingsPage() -> impl IntoView {
@@ -211,11 +283,75 @@ pub fn SettingsPage() -> impl IntoView {
             .unwrap_or_default()
     };
 
-    view! {
-        <main class="settings">
-            {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
-            <h1>"Réglages"</h1>
+    // Onglet affiché : celui demandé dans l'adresse (`?tab=ai`), sinon Général.
+    let tab = RwSignal::new(
+        util::window()
+            .location()
+            .hash()
+            .ok()
+            .and_then(|hash| {
+                hash.split_once('?')
+                    .and_then(|(_, query)| util::query_param(query, "tab"))
+            })
+            .and_then(|name| Tab::parse(&name))
+            .unwrap_or(Tab::General),
+    );
+    let update = RwSignal::new(None::<UpdateStatus>);
+    spawn_local(async move {
+        if let Ok(loaded) = api::update_status().await {
+            update.set(Some(loaded));
+        }
+    });
+    let update_available = move || {
+        update.with(|update| {
+            update
+                .as_ref()
+                .is_some_and(|update| update.available.is_some())
+        })
+    };
 
+    let show_tab = move |next: Tab| {
+        if tab.get_untracked() == next {
+            return;
+        }
+        if recording.get_untracked() {
+            cancel_recording();
+        }
+        status.set(None);
+        tab.set(next);
+    };
+    // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
+    api::on_settings_tab(move |name| {
+        if let Some(next) = Tab::parse(&name) {
+            show_tab(next);
+        }
+    });
+    // Flèches gauche et droite, Début et Fin : d'un onglet à l'autre au clavier.
+    let on_tab_key = move |event: ev::KeyboardEvent| {
+        let count = Tab::ALL.len();
+        let index = Tab::ALL
+            .iter()
+            .position(|item| *item == tab.get_untracked())
+            .unwrap_or(0);
+        let next = match event.key().as_str() {
+            "ArrowRight" => Tab::ALL[(index + 1) % count],
+            "ArrowLeft" => Tab::ALL[(index + count - 1) % count],
+            "Home" => Tab::ALL[0],
+            "End" => Tab::ALL[count - 1],
+            _ => return,
+        };
+        event.prevent_default();
+        show_tab(next);
+        if let Some(button) = util::document()
+            .get_element_by_id(&format!("tab-{}", next.id()))
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = button.focus();
+        }
+    };
+
+    let general_panel = move || {
+        view! {
             <section class="card" aria-labelledby="shortcut-title">
                 <h2 id="shortcut-title">"Raccourci clavier"</h2>
                 <p class="help">"Il ouvre la barre de recherche depuis n'importe quelle app. Le choix s'applique tout de suite."</p>
@@ -316,9 +452,11 @@ pub fn SettingsPage() -> impl IntoView {
                     "Lancer DBB à l'ouverture de session"
                 </label>
             </section>
+        }
+    };
 
-            {ai_section(settings, status)}
-
+    let entries_panel = move || {
+        view! {
             <section class="card" aria-labelledby="data-title">
                 <h2 id="data-title">"Tes fiches"</h2>
                 <p class="help">
@@ -326,9 +464,10 @@ pub fn SettingsPage() -> impl IntoView {
                     " sur cet ordinateur, dans une base SQLite."
                 </p>
                 <button type="button" class="button" on:click=open_folder>{file_manager}</button>
+                {move || settings.get().map(|s| view! {
+                    <p class="help small data-path">"Emplacement : " <code>{s.data_dir}</code></p>
+                })}
             </section>
-
-            {updates_section()}
 
             <section class="card" aria-labelledby="sync-title">
                 <h2 id="sync-title">"Synchronisation"</h2>
@@ -336,17 +475,61 @@ pub fn SettingsPage() -> impl IntoView {
                     "Bientôt : connecte DBB à ton serveur pour retrouver tes fiches sur tous tes ordinateurs."
                 </p>
             </section>
+        }
+    };
+
+    view! {
+        <main class="settings">
+            {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
+            <h1 class="sr-only">"Réglages"</h1>
+
+            <nav class="tabs" role="tablist" aria-label="Rubriques des réglages" on:keydown=on_tab_key>
+                {Tab::ALL
+                    .into_iter()
+                    .map(|item| {
+                        view! {
+                            <button
+                                type="button"
+                                role="tab"
+                                id=format!("tab-{}", item.id())
+                                class="tab"
+                                class:active=move || tab.get() == item
+                                aria-selected=move || (tab.get() == item).to_string()
+                                aria-controls="tab-panel"
+                                tabindex=move || if tab.get() == item { "0" } else { "-1" }
+                                on:click=move |_| show_tab(item)
+                            >
+                                {item.icon()}
+                                <span>{item.label()}</span>
+                                {move || {
+                                    (item == Tab::Updates && update_available()).then(|| view! {
+                                        <span class="tab-dot" aria-hidden="true"></span>
+                                        <span class="sr-only">" (nouvelle version disponible)"</span>
+                                    })
+                                }}
+                            </button>
+                        }
+                    })
+                    .collect_view()}
+            </nav>
+
+            <div
+                id="tab-panel"
+                class="tab-panel"
+                role="tabpanel"
+                aria-labelledby=move || format!("tab-{}", tab.get().id())
+            >
+                {move || match tab.get() {
+                    Tab::General => general_panel().into_any(),
+                    Tab::Ai => ai_section(settings, status).into_any(),
+                    Tab::Entries => entries_panel().into_any(),
+                    Tab::Updates => updates_section(update).into_any(),
+                }}
+            </div>
 
             <p class="status" class:error=move || status.with(|s| s.as_ref().is_some_and(|s| s.0)) role="status" aria-live="polite">
                 {move || status.get().map(|(_, message)| message)}
             </p>
-
-            <footer class="about">
-                {move || settings.get().map(|s| view! {
-                    <p>"Base : " <code>{s.data_dir}</code></p>
-                    <p>"DBB version " {s.version}</p>
-                })}
-            </footer>
         </main>
     }
 }
@@ -588,7 +771,7 @@ fn ai_section(
         <section class="card" aria-labelledby="ai-title">
             <h2 id="ai-title">"Assistant IA"</h2>
             <p class="help">
-                "Dans l'éditeur, le bouton IA rédige ou complète la fiche, puis surligne ce qu'il a écrit. Le texte est alors envoyé au fournisseur choisi, facturé à l'usage avec ta clé."
+                "Dans l'éditeur, le bouton IA ouvre une petite conversation : l'IA rédige ou modifie la fiche et surligne ce qu'elle a écrit, ou répond à tes questions. Chaque message est envoyé au fournisseur choisi, avec la fiche et la fin de la conversation, et facturé à l'usage avec ta clé."
             </p>
             <div class="segmented provider-switch" role="group" aria-label="Fournisseur d'IA">
                 {AiProvider::ALL
@@ -678,7 +861,7 @@ fn ai_section(
                                             {(model.id == current.default_model()).then(|| view! { <span class="badge">"recommandé"</span> })}
                                         </span>
                                         <span class="model-detail">
-                                            {format!("{} · environ {} par fiche", model.description, util::typical_draft_cost(&model))}
+                                            {format!("{} · environ {} par message", model.description, util::typical_draft_cost(&model))}
                                         </span>
                                     </label>
                                 </div>
@@ -698,16 +881,9 @@ fn ai_section(
 }
 
 /// Version installée et mises à jour.
-fn updates_section() -> impl IntoView {
-    let update = RwSignal::new(None::<UpdateStatus>);
+fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
     let busy = RwSignal::new(false);
     let error = RwSignal::new(None::<String>);
-    spawn_local(async move {
-        match api::update_status().await {
-            Ok(loaded) => update.set(Some(loaded)),
-            Err(err) => error.set(Some(err)),
-        }
-    });
 
     let check = move |_| {
         busy.set(true);

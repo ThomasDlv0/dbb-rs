@@ -8,7 +8,7 @@ DBB est une app de bureau pour macOS, Windows et Linux, écrite entièrement en 
 
 - **Barre de recherche globale** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt+Espace</kbd> sur Windows et Linux. Le raccourci se change en un clic dans le menu de l'icône ou dans les réglages, qui permettent aussi d'enregistrer n'importe quelle autre combinaison.
 - **Menu de l'icône** (barre des menus sur Mac, zone de notification ailleurs) : rechercher, nouvelle fiche, choix du raccourci, lancement à l'ouverture de session, nombre de fiches, accès à la base. `dbb --settings` ouvre directement les réglages, `dbb --new` une nouvelle fiche.
-- **Bouton IA** dans l'éditeur, en haut à droite du texte (ou <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd>), avec **Claude ou ChatGPT** au choix : colle des notes brutes, un message d'erreur ou la sortie d'une commande, ou dis simplement ce qu'il faut changer, et l'IA rédige la fiche ou complète celle en cours. Ce qu'elle a écrit est **surligné** (fond bleuté et barre dans la marge) : tu gardes ou tu annules en un clic. Il faut une clé d'API [Claude](https://platform.claude.com/settings/keys) ou [OpenAI](https://platform.openai.com/api-keys), rangée dans le trousseau du système ; l'API est facturée à l'usage, à part des abonnements Claude et ChatGPT. Le fournisseur et le modèle se choisissent dans les réglages, avec le coût estimé par fiche, et le coût réel s'affiche après chaque rédaction.
+- **Bouton IA** dans l'éditeur, en haut à droite du texte (ou <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd>), avec **Claude ou ChatGPT** au choix : une petite conversation qui garde le fil tant que la fiche est ouverte. Colle des notes brutes, un message d'erreur ou la sortie d'une commande, demande une modification (« ajoute la cause », « plus court ») ou pose une question : l'IA rédige ou modifie la fiche, ou répond simplement. Ce qu'elle a écrit est **surligné** (fond bleuté et barre dans la marge) : tu gardes ou tu annules en un clic. Il faut une clé d'API [Claude](https://platform.claude.com/settings/keys) ou [OpenAI](https://platform.openai.com/api-keys), rangée dans le trousseau du système ; l'API est facturée à l'usage, à part des abonnements Claude et ChatGPT. Le fournisseur et le modèle se choisissent dans les Réglages (onglet Assistant IA), avec le coût estimé par message ; le coût réel s'affiche sous chaque réponse.
 - **Recherche instantanée** dans les titres, contenus et tags, sans tenir compte des accents ni des majuscules : `cert` trouve « certificat », `#docker` filtre par tag.
 - **Trois types de fiches** : problème → solution, note de cours, commande. Le contenu s'écrit en Markdown, avec aperçu.
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
@@ -47,8 +47,8 @@ Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publ
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | enregistrer |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | enregistrer et fermer |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | basculer entre écriture et aperçu |
-| Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la bulle IA |
-| Bulle IA | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | lancer la rédaction |
+| Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |
+| Conversation IA | <kbd>Entrée</kbd> | envoyer le message (<kbd>Maj</kbd> + <kbd>Entrée</kbd> : nouvelle ligne) |
 
 ## Feuille de route
 

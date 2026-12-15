@@ -27,7 +27,7 @@ const NEW_ARG: &str = "--new";
 /// Ouvre la fenêtre demandée par les arguments de la ligne de commande.
 fn open_requested_window(app: &tauri::AppHandle, args: &[String]) -> tauri::Result<()> {
     if args.iter().any(|arg| arg == SETTINGS_ARG) {
-        windows::open_settings(app)
+        windows::open_settings(app, None)
     } else if args.iter().any(|arg| arg == NEW_ARG) {
         windows::open_editor(app, None, None)
     } else if !args.iter().any(|arg| arg == HIDDEN_ARG) {
@@ -105,7 +105,7 @@ fn main() {
             commands::ai_save_key,
             commands::ai_remove_key,
             commands::ai_set_model,
-            commands::ai_draft,
+            commands::ai_chat,
             commands::update_status,
             commands::check_for_update,
             commands::install_update,

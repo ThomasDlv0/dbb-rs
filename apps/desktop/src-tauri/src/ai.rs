@@ -1,4 +1,5 @@
-//! Assistant IA : rédige ou complète une fiche avec Claude (Anthropic) ou ChatGPT (OpenAI).
+//! Assistant IA de l'éditeur : une petite conversation avec Claude (Anthropic) ou ChatGPT
+//! (OpenAI) qui rédige, modifie ou commente la fiche ouverte.
 //!
 //! Les clés d'API sont rangées dans le trousseau du système (Trousseau d'accès sur Mac,
 //! Gestionnaire d'identification sous Windows, Secret Service sous Linux). Elles ne passent
@@ -7,8 +8,8 @@
 use std::time::Duration;
 
 use dbb_types::{
-    normalize_tags, AiDraft, AiModel, AiProvider, AiRequest, AiSettings, EntryInput, EntryKind,
-    ProviderSettings,
+    normalize_tags, AiEntry, AiModel, AiProvider, AiReply, AiRequest, AiRole, AiSettings,
+    EntryInput, EntryKind, ProviderSettings,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -18,11 +19,20 @@ use crate::state::AppState;
 const KEYRING_SERVICE: &str = "io.github.thomasdlv0.dbb";
 const PROVIDER_SETTING: &str = "ai_provider";
 /// Au-delà, le texte est sans doute collé par erreur (et coûterait cher).
-const MAX_SOURCE_CHARS: usize = 60_000;
+const MAX_MESSAGE_CHARS: usize = 60_000;
+/// Contexte gardé de la conversation : les derniers messages seulement, et abrégés. La
+/// fiche à jour est envoyée à chaque fois, elle contient déjà l'essentiel des échanges.
+const HISTORY_MESSAGES: usize = 10;
+const HISTORY_MESSAGE_CHARS: usize = 1_500;
 
-const SYSTEM_PROMPT: &str = r###"Tu aides à remplir DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes. Tu rédiges UNE fiche claire, en français, que la personne relira avant de l'enregistrer.
+const SYSTEM_PROMPT: &str = r###"Tu es l'assistant de DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes. Dans l'éditeur d'une fiche, tu discutes en français avec la personne qui l'écrit et tu l'aides à la rédiger. Elle relit tout avant d'enregistrer.
 
-Le texte fourni peut contenir des notes brutes à intégrer (message d'erreur, sortie de terminal, échange, notes de cours), une consigne (« ajoute la cause », « plus court », « fais-en une note de cours »), ou les deux : applique la consigne et intègre les notes.
+Son message peut contenir des notes brutes à intégrer (message d'erreur, sortie de terminal, échange, notes de cours), une consigne (« ajoute la cause », « plus court », « fais-en une note de cours »), une question, ou un mélange.
+
+Ta réponse :
+- "update" : true si tu modifies la fiche ; false si tu réponds seulement (question, explication, ou demande de précision quand la consigne est ambiguë : mieux vaut une question courte qu'une modification hasardeuse).
+- "reply" : une ou deux phrases, sans Markdown ni formule de politesse : ce que tu as changé, ou ta réponse.
+- Si "update" vaut true : la fiche complète et à jour dans "kind", "title", "tags" et "body". Si "update" vaut false : le type actuel dans "kind", et "title", "tags", "body" vides.
 
 Choisis le type :
 - "fix" : un problème rencontré et sa solution (erreur, panne, bug, configuration).
@@ -37,10 +47,11 @@ Le contenu ("body") est en Markdown :
 Règles :
 - Titre court et précis (moins de 80 caractères), avec les mots qu'on taperait pour retrouver la fiche.
 - 2 à 5 tags en minuscules, sans « # » (par exemple : docker, nginx, réseau).
-- Recopie exactement les commandes, chemins, messages d'erreur et noms présents dans le texte. N'invente ni commande ni fait absent du texte ; s'il manque une information importante, signale-le en une phrase dans la fiche.
+- Recopie exactement les commandes, chemins, messages d'erreur et noms fournis. N'invente ni commande ni fait ; s'il manque une information importante, dis-le dans "reply".
 - Remplace tout mot de passe, clé d'API, jeton ou autre secret par SECRET_MASQUÉ.
-- Pas de phrase d'introduction ni de conclusion : uniquement la fiche.
-- Si une fiche existante est fournie, garde toutes ses informations et sa structure, et ne modifie que ce qui est nécessaire."###;
+- Dans "body", uniquement la fiche : pas de phrase d'introduction ni de conclusion.
+- Quand la fiche existe déjà, garde toutes ses informations et sa structure, et ne change que ce qui est demandé.
+- La conversation passée sert de contexte. La fiche actuelle en tient déjà compte, et la personne a pu la retoucher à la main depuis : c'est elle qui fait foi."###;
 
 // ---------------------------------------------------------------------------------------
 // Réglages et clés
@@ -167,22 +178,9 @@ fn keyring_error(err: keyring::Error) -> String {
 // Rédaction
 // ---------------------------------------------------------------------------------------
 
-/// Demande à l'IA choisie dans les réglages une fiche à partir du texte fourni.
-pub async fn draft(state: &AppState, request: AiRequest) -> Result<AiDraft, String> {
-    let has_current = request
-        .current
-        .as_ref()
-        .is_some_and(|current| !current.body.trim().is_empty() || !current.title.trim().is_empty());
-    if request.source.trim().is_empty() && !has_current {
-        return Err("Colle d'abord un texte, ou dis ce qu'il faut faire.".into());
-    }
-    if request.source.chars().count() > MAX_SOURCE_CHARS {
-        return Err(format!(
-            "Le texte est trop long ({} caractères) : garde l'essentiel, {} caractères au plus.",
-            request.source.chars().count(),
-            MAX_SOURCE_CHARS
-        ));
-    }
+/// Envoie le nouveau message à l'IA choisie dans les réglages, avec un peu de contexte.
+pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, String> {
+    validate(&request)?;
 
     let settings = settings(state);
     let provider = settings.provider;
@@ -218,48 +216,93 @@ pub async fn draft(state: &AppState, request: AiRequest) -> Result<AiDraft, Stri
     }
 }
 
-/// Le format imposé à la réponse : une fiche en JSON.
-fn draft_schema() -> Value {
+/// Le dernier message doit être une demande, ni vide ni démesurée.
+fn validate(request: &AiRequest) -> Result<(), String> {
+    let Some(last) = request
+        .messages
+        .last()
+        .filter(|message| message.role == AiRole::User && !message.text.trim().is_empty())
+    else {
+        return Err("Écris d'abord ce que l'IA doit faire, ou colle tes notes.".into());
+    };
+    let length = last.text.chars().count();
+    if length > MAX_MESSAGE_CHARS {
+        return Err(format!(
+            "Le message est trop long ({length} caractères) : garde l'essentiel, {MAX_MESSAGE_CHARS} caractères au plus."
+        ));
+    }
+    Ok(())
+}
+
+/// Le format imposé à la réponse.
+fn reply_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
+            "update": { "type": "boolean" },
+            "reply": { "type": "string" },
             "kind": { "type": "string", "enum": ["fix", "note", "snippet"] },
             "title": { "type": "string" },
             "tags": { "type": "array", "items": { "type": "string" } },
             "body": { "type": "string" }
         },
-        "required": ["kind", "title", "tags", "body"],
+        "required": ["update", "reply", "kind", "title", "tags", "body"],
         "additionalProperties": false
     })
 }
 
+/// Tout tient dans un seul message : les échanges précédents (abrégés), la fiche telle
+/// qu'elle est à l'écran, puis la nouvelle demande. Rejouer la conversation tour par tour
+/// obligerait à renvoyer à Claude ses blocs de réflexion intacts, qu'on ne garde pas ; et
+/// la fiche à jour porte déjà l'essentiel du contexte.
 fn user_message(request: &AiRequest) -> String {
+    let (last, history) = request
+        .messages
+        .split_last()
+        .map(|(last, history)| (last.text.trim(), history))
+        .unwrap_or(("", &[]));
     let mut message = String::new();
-    let instruction = request.instruction.trim();
-    if !instruction.is_empty() {
-        message.push_str(&format!("Consigne : {instruction}\n\n"));
+
+    let recent = &history[history.len().saturating_sub(HISTORY_MESSAGES)..];
+    if !recent.is_empty() {
+        message.push_str("Conversation jusqu'ici (messages anciens abrégés) :\n");
+        for past in recent {
+            let speaker = match past.role {
+                AiRole::User => "Utilisateur",
+                AiRole::Assistant => "Toi",
+            };
+            message.push_str(&format!("{speaker} : {}\n", abridged(&past.text)));
+        }
+        message.push('\n');
     }
-    if let Some(current) = request
+
+    match request
         .current
         .as_ref()
         .filter(|current| !current.body.trim().is_empty() || !current.title.trim().is_empty())
     {
-        message.push_str(&describe_current(current));
+        Some(current) => message.push_str(&describe_current(current)),
+        None => message.push_str("La fiche est encore vide.\n\n"),
     }
-    let source = request.source.trim();
-    if source.is_empty() {
-        message.push_str("Améliore cette fiche.");
-    } else {
-        message.push_str("Texte fourni :\n\"\"\"\n");
-        message.push_str(source);
-        message.push_str("\n\"\"\"");
-    }
+
+    message.push_str("Nouveau message :\n\"\"\"\n");
+    message.push_str(last);
+    message.push_str("\n\"\"\"");
     message
+}
+
+fn abridged(text: &str) -> String {
+    let text = text.trim();
+    if text.chars().count() <= HISTORY_MESSAGE_CHARS {
+        return text.to_string();
+    }
+    let kept: String = text.chars().take(HISTORY_MESSAGE_CHARS).collect();
+    format!("{kept} […]")
 }
 
 fn describe_current(current: &EntryInput) -> String {
     format!(
-        "Fiche existante :\nType : {}\nTitre : {}\nTags : {}\nContenu :\n{}\n\n",
+        "Fiche actuelle :\nType : {}\nTitre : {}\nTags : {}\nContenu :\n{}\n\n",
         current.kind.as_str(),
         current.title.trim(),
         current.tags.join(", "),
@@ -268,29 +311,40 @@ fn describe_current(current: &EntryInput) -> String {
 }
 
 #[derive(Deserialize)]
-struct DraftFields {
+struct ReplyFields {
+    update: bool,
+    reply: String,
     kind: String,
     title: String,
     tags: Vec<String>,
     body: String,
 }
 
-/// Transforme le JSON renvoyé par l'IA en brouillon de fiche.
-fn draft_from_json(
+/// Transforme le JSON renvoyé par l'IA en réponse pour l'éditeur.
+fn reply_from_json(
     json_text: &str,
     provider: AiProvider,
     model: String,
     input_tokens: u64,
     output_tokens: u64,
-) -> Result<AiDraft, String> {
-    let fields: DraftFields = serde_json::from_str(json_text)
-        .map_err(|_| "La fiche renvoyée par l'IA est illisible.".to_string())?;
+) -> Result<AiReply, String> {
+    let fields: ReplyFields = serde_json::from_str(json_text)
+        .map_err(|_| "La réponse de l'IA est illisible.".to_string())?;
     let cost_usd = AiModel::find(provider, &model).cost(input_tokens, output_tokens);
-    Ok(AiDraft {
+    let entry = (fields.update && !fields.body.trim().is_empty()).then(|| AiEntry {
         kind: EntryKind::parse(&fields.kind).unwrap_or_default(),
         title: fields.title.trim().to_string(),
         tags: normalize_tags(fields.tags),
         body: fields.body.trim().to_string() + "\n",
+    });
+    let reply = match fields.reply.trim() {
+        "" if entry.is_some() => "Fiche mise à jour.".to_string(),
+        "" => "Je n'ai rien changé.".to_string(),
+        reply => reply.to_string(),
+    };
+    Ok(AiReply {
+        reply,
+        entry,
         provider,
         model,
         input_tokens,
@@ -353,9 +407,9 @@ mod anthropic {
             "messages": [{ "role": "user", "content": user_message(request) }],
             "output_config": {
                 // Mettre en forme une fiche ne demande pas de longue réflexion : plus rapide
-                // et moins cher.
+                // et moins cher, ce qui compte dans une conversation.
                 "effort": "low",
-                "format": { "type": "json_schema", "schema": draft_schema() }
+                "format": { "type": "json_schema", "schema": reply_schema() }
             }
         });
         if supports_fallbacks(model) {
@@ -400,7 +454,7 @@ mod anthropic {
         cache_read_input_tokens: Option<u64>,
     }
 
-    pub(super) fn parse(text: &str) -> Result<AiDraft, String> {
+    pub(super) fn parse(text: &str) -> Result<AiReply, String> {
         let response: Response = serde_json::from_str(text)
             .map_err(|_| "Réponse inattendue de l'API Claude.".to_string())?;
         match response.stop_reason.as_deref() {
@@ -415,19 +469,19 @@ mod anthropic {
             }
             _ => {}
         }
-        // Avec un format imposé, la réponse est un bloc de texte contenant le JSON de la
-        // fiche (d'éventuels blocs de réflexion le précèdent).
+        // Avec un format imposé, la réponse est un bloc de texte contenant le JSON
+        // (d'éventuels blocs de réflexion le précèdent).
         let json_text = response
             .content
             .iter()
             .find(|block| block["type"] == "text")
             .and_then(|block| block["text"].as_str())
-            .ok_or_else(|| "Claude n'a pas renvoyé de fiche.".to_string())?;
+            .ok_or_else(|| "Claude n'a pas répondu.".to_string())?;
         let usage = &response.usage;
         let input_tokens = usage.input_tokens
             + usage.cache_creation_input_tokens.unwrap_or(0)
             + usage.cache_read_input_tokens.unwrap_or(0);
-        draft_from_json(
+        reply_from_json(
             json_text,
             AiProvider::Claude,
             response.model,
@@ -470,7 +524,7 @@ mod openai {
             ],
             "response_format": {
                 "type": "json_schema",
-                "json_schema": { "name": "fiche", "strict": true, "schema": draft_schema() }
+                "json_schema": { "name": "reponse", "strict": true, "schema": reply_schema() }
             },
             "reasoning_effort": "low",
             "max_completion_tokens": 16000
@@ -514,14 +568,14 @@ mod openai {
         completion_tokens: u64,
     }
 
-    pub(super) fn parse(text: &str) -> Result<AiDraft, String> {
+    pub(super) fn parse(text: &str) -> Result<AiReply, String> {
         let response: Response = serde_json::from_str(text)
             .map_err(|_| "Réponse inattendue de l'API ChatGPT.".to_string())?;
         let choice = response
             .choices
             .into_iter()
             .next()
-            .ok_or_else(|| "ChatGPT n'a pas renvoyé de fiche.".to_string())?;
+            .ok_or_else(|| "ChatGPT n'a pas répondu.".to_string())?;
         if choice.message.refusal.is_some() {
             return Err(
                 "ChatGPT a refusé de traiter ce texte. Retire les passages sensibles ou reformule."
@@ -536,8 +590,8 @@ mod openai {
         let json_text = choice
             .message
             .content
-            .ok_or_else(|| "ChatGPT n'a pas renvoyé de fiche.".to_string())?;
-        draft_from_json(
+            .ok_or_else(|| "ChatGPT n'a pas répondu.".to_string())?;
+        reply_from_json(
             &json_text,
             AiProvider::Openai,
             response.model,
@@ -565,12 +619,27 @@ mod openai {
 
 #[cfg(test)]
 mod tests {
+    use dbb_types::AiMessage;
+
     use super::*;
 
-    fn request(source: &str) -> AiRequest {
+    fn user(text: &str) -> AiMessage {
+        AiMessage {
+            role: AiRole::User,
+            text: text.into(),
+        }
+    }
+
+    fn assistant(text: &str) -> AiMessage {
+        AiMessage {
+            role: AiRole::Assistant,
+            text: text.into(),
+        }
+    }
+
+    fn request(text: &str) -> AiRequest {
         AiRequest {
-            source: source.into(),
-            instruction: "fais court".into(),
+            messages: vec![user(text)],
             current: None,
         }
     }
@@ -587,9 +656,11 @@ mod tests {
         );
         assert_eq!(body["fallbacks"], "default");
         assert!(body.get("thinking").is_none());
+        // Un seul message : la conversation y est résumée.
+        assert_eq!(body["messages"].as_array().unwrap().len(), 1);
         let message = body["messages"][0]["content"].as_str().unwrap();
-        assert!(message.contains("Consigne : fais court"));
-        assert!(message.contains("nginx plante"));
+        assert!(message.contains("La fiche est encore vide."));
+        assert!(message.ends_with("Nouveau message :\n\"\"\"\nnginx plante\n\"\"\""));
         assert!(anthropic::body("claude-haiku-5-5", &request("x"))
             .get("fallbacks")
             .is_none());
@@ -610,50 +681,113 @@ mod tests {
     }
 
     #[test]
-    fn current_entry_is_sent_for_completion() {
-        let mut req = request("");
-        req.current = Some(EntryInput {
-            id: None,
-            kind: EntryKind::Snippet,
-            title: "Lister les conteneurs".into(),
-            body: "docker ps".into(),
-            tags: vec!["docker".into()],
-        });
-        let message = user_message(&req);
-        assert!(message.contains("Fiche existante"));
-        assert!(message.contains("docker ps"));
-        assert!(message.ends_with("Améliore cette fiche."));
+    fn the_conversation_and_the_current_entry_give_the_context() {
+        let request = AiRequest {
+            messages: vec![
+                user("docker ps ne marche pas"),
+                assistant("J'ai créé la fiche."),
+                user("ajoute la cause"),
+            ],
+            current: Some(EntryInput {
+                id: None,
+                kind: EntryKind::Snippet,
+                title: "Lister les conteneurs".into(),
+                body: "docker ps".into(),
+                tags: vec!["docker".into()],
+            }),
+        };
+        let message = user_message(&request);
+        assert!(message.starts_with("Conversation jusqu'ici"));
+        assert!(
+            message.contains("Utilisateur : docker ps ne marche pas\nToi : J'ai créé la fiche.\n")
+        );
+        assert!(message.contains("Fiche actuelle :\nType : snippet\nTitre : Lister les conteneurs"));
+        assert!(message.ends_with("\"\"\"\najoute la cause\n\"\"\""));
+        // La nouvelle demande n'apparaît qu'une fois, à la fin.
+        assert_eq!(message.matches("ajoute la cause").count(), 1);
     }
 
-    fn fiche_json() -> String {
+    #[test]
+    fn only_a_short_recent_history_is_kept() {
+        let mut messages: Vec<AiMessage> = (0..30)
+            .map(|index| {
+                if index % 2 == 0 {
+                    user(&format!("demande {index}"))
+                } else {
+                    assistant(&format!("réponse {index}"))
+                }
+            })
+            .collect();
+        messages[25] = assistant(&"x".repeat(5_000));
+        messages.push(user("dernière"));
+        let message = user_message(&AiRequest {
+            messages,
+            current: None,
+        });
+        assert!(!message.contains("demande 18 "));
+        assert!(!message.contains("réponse 19\n"));
+        assert!(message.contains("demande 20\n"));
+        assert!(message.contains("réponse 29\n"));
+        assert!(message.contains(&format!("Toi : {} […]", "x".repeat(HISTORY_MESSAGE_CHARS))));
+        assert!(!message.contains(&"x".repeat(HISTORY_MESSAGE_CHARS + 1)));
+    }
+
+    #[test]
+    fn a_message_is_required_and_bounded() {
+        assert!(validate(&request("  ")).is_err());
+        assert!(validate(&AiRequest::default()).is_err());
+        let mut ends_with_reply = request("bonjour");
+        ends_with_reply.messages.push(assistant("salut"));
+        assert!(validate(&ends_with_reply).is_err());
+        assert!(validate(&request(&"a".repeat(MAX_MESSAGE_CHARS + 1)))
+            .unwrap_err()
+            .contains("trop long"));
+        assert!(validate(&request("ajoute la cause")).is_ok());
+    }
+
+    fn reply_json(update: bool) -> String {
         json!({
+            "update": update,
+            "reply": "J'ai ajouté la cause.",
             "kind": "fix",
-            "title": " Port 80 occupé ",
-            "tags": ["Nginx", "#linux", "nginx"],
-            "body": "## Problème\n\nLe port est pris."
+            "title": if update { " Port 80 occupé " } else { "" },
+            "tags": if update { vec!["Nginx", "#linux", "nginx"] } else { vec![] },
+            "body": if update { "## Problème\n\nLe port est pris." } else { "" }
+        })
+        .to_string()
+    }
+
+    fn claude_response(json_text: String) -> String {
+        json!({
+            "model": "claude-haiku-5-5",
+            "stop_reason": "end_turn",
+            "content": [
+                { "type": "thinking", "thinking": "" },
+                { "type": "text", "text": json_text }
+            ],
+            "usage": { "input_tokens": 2000, "output_tokens": 1000 }
         })
         .to_string()
     }
 
     #[test]
     fn claude_response_is_parsed_with_its_cost() {
-        let response = json!({
-            "model": "claude-haiku-5-5",
-            "stop_reason": "end_turn",
-            "content": [
-                { "type": "thinking", "thinking": "" },
-                { "type": "text", "text": fiche_json() }
-            ],
-            "usage": { "input_tokens": 2000, "output_tokens": 1000 }
-        })
-        .to_string();
-        let draft = anthropic::parse(&response).unwrap();
-        assert_eq!(draft.kind, EntryKind::Fix);
-        assert_eq!(draft.title, "Port 80 occupé");
-        assert_eq!(draft.tags, vec!["nginx", "linux"]);
-        assert!(draft.body.starts_with("## Problème"));
-        assert_eq!(draft.provider, AiProvider::Claude);
-        assert!((draft.cost_usd - 0.0007).abs() < 1e-9);
+        let reply = anthropic::parse(&claude_response(reply_json(true))).unwrap();
+        assert_eq!(reply.reply, "J'ai ajouté la cause.");
+        let entry = reply.entry.unwrap();
+        assert_eq!(entry.kind, EntryKind::Fix);
+        assert_eq!(entry.title, "Port 80 occupé");
+        assert_eq!(entry.tags, vec!["nginx", "linux"]);
+        assert!(entry.body.starts_with("## Problème"));
+        assert_eq!(reply.provider, AiProvider::Claude);
+        assert!((reply.cost_usd - 0.0007).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_answer_without_update_leaves_the_entry_alone() {
+        let reply = anthropic::parse(&claude_response(reply_json(false))).unwrap();
+        assert!(reply.entry.is_none());
+        assert_eq!(reply.reply, "J'ai ajouté la cause.");
     }
 
     #[test]
@@ -661,16 +795,16 @@ mod tests {
         let response = json!({
             "model": "gpt-6-luna-2026-05-18",
             "choices": [{
-                "message": { "role": "assistant", "content": fiche_json(), "refusal": null },
+                "message": { "role": "assistant", "content": reply_json(true), "refusal": null },
                 "finish_reason": "stop"
             }],
             "usage": { "prompt_tokens": 2000, "completion_tokens": 1000 }
         })
         .to_string();
-        let draft = openai::parse(&response).unwrap();
-        assert_eq!(draft.title, "Port 80 occupé");
-        assert_eq!(draft.provider, AiProvider::Openai);
-        assert!((draft.cost_usd - 0.0007).abs() < 1e-9);
+        let reply = openai::parse(&response).unwrap();
+        assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
+        assert_eq!(reply.provider, AiProvider::Openai);
+        assert!((reply.cost_usd - 0.0007).abs() < 1e-9);
     }
 
     #[test]

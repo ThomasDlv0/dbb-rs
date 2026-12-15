@@ -4,7 +4,7 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    AiDraft, AiProvider, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
 };
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
@@ -73,9 +73,9 @@ pub async fn open_editor(
 }
 
 #[tauri::command]
-pub async fn open_settings(app: AppHandle) -> CommandResult<()> {
+pub async fn open_settings(app: AppHandle, tab: Option<String>) -> CommandResult<()> {
     windows::hide_palette(&app);
-    windows::open_settings(&app).map_err(message)
+    windows::open_settings(&app, tab.as_deref()).map_err(message)
 }
 
 #[tauri::command]
@@ -186,10 +186,10 @@ pub async fn ai_set_model(
     Ok(current_settings(&app, &state))
 }
 
-/// Demande à l'IA un brouillon de fiche, ou de compléter la fiche en cours.
+/// Envoie un message à l'assistant IA de l'éditeur, qui modifie la fiche ou répond.
 #[tauri::command]
-pub async fn ai_draft(state: State<'_, AppState>, request: AiRequest) -> CommandResult<AiDraft> {
-    ai::draft(&state, request).await
+pub async fn ai_chat(state: State<'_, AppState>, request: AiRequest) -> CommandResult<AiReply> {
+    ai::chat(&state, request).await
 }
 
 /// Met le raccourci global en pause pendant l'enregistrement d'un nouveau.

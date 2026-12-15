@@ -1,9 +1,13 @@
 //! L'éditeur de fiche : titre, type, tags, contenu en Markdown avec aperçu, et un bouton
-//! IA (Claude ou ChatGPT) qui rédige ou complète la fiche puis surligne ce qu'il a écrit.
+//! IA qui ouvre une petite conversation avec Claude ou ChatGPT. L'IA rédige ou modifie la
+//! fiche, et ce qu'elle a écrit est surligné jusqu'à ce qu'on le garde ou l'annule.
 
 use std::time::Duration;
 
-use dbb_types::{parse_tags, AiModel, AiProvider, AiRequest, AiSettings, EntryInput, EntryKind};
+use dbb_types::{
+    parse_tags, AiMessage, AiModel, AiProvider, AiRequest, AiRole, AiSettings, EntryInput,
+    EntryKind,
+};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -43,6 +47,41 @@ struct BeforeAi {
     body: String,
 }
 
+/// Un message de la conversation avec l'IA, tel qu'affiché dans la bulle.
+#[derive(Clone, PartialEq)]
+struct ChatMessage {
+    role: AiRole,
+    text: String,
+    /// Sous une réponse de l'IA : le modèle et le coût.
+    meta: Option<String>,
+    /// La réponse a modifié la fiche.
+    changed: bool,
+    /// Erreur affichée dans la conversation, jamais renvoyée à l'IA.
+    error: bool,
+}
+
+impl ChatMessage {
+    fn user(text: String) -> Self {
+        Self {
+            role: AiRole::User,
+            text,
+            meta: None,
+            changed: false,
+            error: false,
+        }
+    }
+
+    fn error(text: String) -> Self {
+        Self {
+            role: AiRole::Assistant,
+            text,
+            meta: None,
+            changed: false,
+            error: true,
+        }
+    }
+}
+
 #[component]
 pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let is_new = id.is_none();
@@ -67,15 +106,16 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let title_ref = NodeRef::<leptos::html::Input>::new();
     let body_ref = NodeRef::<leptos::html::Textarea>::new();
 
-    // Bouton IA.
+    // Bouton IA : une petite conversation, gardée tant que la fiche est ouverte.
     let ai_open = RwSignal::new(false);
     let ai_prompt = RwSignal::new(String::new());
     let ai_busy = RwSignal::new(false);
-    let ai_error = RwSignal::new(None::<String>);
     let ai_settings = RwSignal::new(None::<AiSettings>);
+    let ai_messages = RwSignal::new(Vec::<ChatMessage>::new());
     let before_ai = RwSignal::new(None::<BeforeAi>);
     let ai_summary = RwSignal::new(None::<String>);
     let prompt_ref = NodeRef::<leptos::html::Textarea>::new();
+    let chat_ref = NodeRef::<leptos::html::Div>::new();
     let backdrop_ref = NodeRef::<leptos::html::Div>::new();
 
     if let Some(id) = id {
@@ -222,38 +262,42 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             })
     };
 
+    let focus_prompt = move || {
+        request_animation_frame(move || {
+            if let Some(area) = prompt_ref.get_untracked() {
+                fit_height(&area);
+                let _ = area.focus();
+            }
+        });
+    };
+
     let toggle_ai = move || {
         if ai_open.get_untracked() {
-            if !ai_busy.get_untracked() {
-                ai_open.set(false);
-            }
+            // Une réponse en cours arrivera quand même dans la conversation.
+            ai_open.set(false);
             return;
         }
-        ai_error.set(None);
         ai_open.set(true);
         spawn_local(async move {
             if let Ok(settings) = api::get_settings().await {
                 ai_settings.set(Some(settings.ai));
             }
         });
-        request_animation_frame(move || {
-            if let Some(area) = prompt_ref.get_untracked() {
-                let _ = area.focus();
-            }
-        });
+        focus_prompt();
     };
 
     let switch_provider = move |provider: AiProvider| {
         spawn_local(async move {
             match api::ai_set_provider(provider).await {
                 Ok(settings) => ai_settings.set(Some(settings.ai)),
-                Err(err) => ai_error.set(Some(err)),
+                Err(err) => ai_messages.update(|messages| messages.push(ChatMessage::error(err))),
             }
         });
     };
 
-    let generate = move || {
-        if ai_busy.get_untracked() {
+    let send = move || {
+        let text = ai_prompt.get_untracked().trim().to_string();
+        if ai_busy.get_untracked() || text.is_empty() {
             return;
         }
         let snapshot = BeforeAi {
@@ -262,9 +306,20 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             tags: tags.get_untracked(),
             body: body.get_untracked(),
         };
+        ai_messages.update(|messages| messages.push(ChatMessage::user(text)));
+        ai_prompt.set(String::new());
+        focus_prompt();
         let request = AiRequest {
-            source: ai_prompt.get_untracked(),
-            instruction: String::new(),
+            messages: ai_messages.with_untracked(|messages| {
+                messages
+                    .iter()
+                    .filter(|message| !message.error)
+                    .map(|message| AiMessage {
+                        role: message.role,
+                        text: message.text.clone(),
+                    })
+                    .collect()
+            }),
             current: has_content().then(|| EntryInput {
                 id: None,
                 kind: snapshot.kind,
@@ -274,39 +329,98 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }),
         };
         ai_busy.set(true);
-        ai_error.set(None);
         spawn_local(async move {
-            match api::ai_draft(&request).await {
-                Ok(draft) => {
-                    // Plusieurs passages de l'IA d'affilée : on compare toujours avec la
-                    // fiche d'avant le premier, pour surligner tout ce qu'elle a écrit.
-                    if before_ai.with_untracked(Option::is_none) {
-                        before_ai.set(Some(snapshot));
-                    }
-                    title_text.set(draft.title);
-                    kind.set(draft.kind);
-                    tags.set(draft.tags.join(", "));
-                    body.set(draft.body);
-                    mark_dirty();
-                    preview.set(false);
-                    ai_prompt.set(String::new());
-                    ai_open.set(false);
-                    status.set(None);
-                    let model = if draft.model == "démo" {
-                        "le mode démo".to_string()
+            match api::ai_chat(&request).await {
+                Ok(reply) => {
+                    let (model, by) = if reply.model == "démo" {
+                        ("Mode démo".to_string(), "le mode démo".to_string())
                     } else {
-                        AiModel::find(draft.provider, &draft.model).name.to_string()
+                        let name = AiModel::find(reply.provider, &reply.model).name.to_string();
+                        (name.clone(), name)
                     };
-                    ai_summary.set(Some(format!(
-                        "Écrit par {model} · {}",
-                        util::format_cost(draft.cost_usd)
-                    )));
+                    let changed = reply.entry.is_some();
+                    if let Some(entry) = reply.entry {
+                        // Plusieurs modifications d'affilée : on compare toujours avec la
+                        // fiche d'avant la première, pour surligner tout ce que l'IA a écrit.
+                        if before_ai.with_untracked(Option::is_none) {
+                            before_ai.set(Some(snapshot));
+                        }
+                        title_text.set(entry.title);
+                        kind.set(entry.kind);
+                        tags.set(entry.tags.join(", "));
+                        body.set(entry.body);
+                        mark_dirty();
+                        preview.set(false);
+                        status.set(None);
+                        ai_summary.set(Some(format!("Fiche modifiée par {by}")));
+                    }
+                    ai_messages.update(|messages| {
+                        messages.push(ChatMessage {
+                            role: AiRole::Assistant,
+                            text: reply.reply,
+                            meta: Some(format!("{model} · {}", util::format_cost(reply.cost_usd))),
+                            changed,
+                            error: false,
+                        })
+                    });
                 }
-                Err(err) => ai_error.set(Some(err)),
+                Err(err) => ai_messages.update(|messages| messages.push(ChatMessage::error(err))),
             }
             ai_busy.set(false);
+            if ai_open.get_untracked() {
+                focus_prompt();
+            }
         });
     };
+
+    // Renvoie le dernier message après une erreur.
+    let retry = move || {
+        if ai_busy.get_untracked() {
+            return;
+        }
+        let last = ai_messages.with_untracked(|messages| {
+            messages
+                .iter()
+                .rev()
+                .find(|message| message.role == AiRole::User)
+                .map(|message| message.text.clone())
+        });
+        let Some(text) = last else {
+            return;
+        };
+        ai_messages.update(|messages| {
+            while messages.last().is_some_and(|message| message.error) {
+                messages.pop();
+            }
+            if messages
+                .last()
+                .is_some_and(|message| message.role == AiRole::User)
+            {
+                messages.pop();
+            }
+        });
+        ai_prompt.set(text);
+        send();
+    };
+
+    let new_conversation = move || {
+        if !ai_busy.get_untracked() {
+            ai_messages.set(Vec::new());
+            focus_prompt();
+        }
+    };
+
+    // La conversation reste calée sur le dernier message.
+    Effect::new(move |_| {
+        ai_open.track();
+        ai_messages.track();
+        ai_busy.track();
+        request_animation_frame(move || {
+            if let Some(chat) = chat_ref.get_untracked() {
+                chat.set_scroll_top(chat.scroll_height());
+            }
+        });
+    });
 
     // Annuler : la fiche revient à son état d'avant l'IA.
     let undo_ai = move || {
@@ -363,11 +477,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
         let primary = util::primary_modifier(&event);
         let key = event.key();
-        // Tant que la bulle IA est ouverte, ⌘↵ rédige et Échap la ferme.
+        // Tant que la bulle IA est ouverte, ⌘↵ envoie le message et Échap la ferme.
         if ai_open.get_untracked() {
             if primary && key == "Enter" {
                 event.prevent_default();
-                generate();
+                send();
                 return;
             }
             if key == "Escape" {
@@ -416,12 +530,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     };
 
     let mod_key = util::mod_key();
-    let popover = AiPopover {
+    let chat = AiChat {
         prompt: ai_prompt,
         busy: ai_busy,
-        error: ai_error,
         settings: ai_settings,
+        messages: ai_messages,
         prompt_ref,
+        chat_ref,
+    };
+    let actions = AiActions {
+        send,
+        retry,
+        new_conversation,
+        switch_provider,
     };
 
     view! {
@@ -567,7 +688,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         </svg>
                         "IA"
                     </button>
-                    {move || ai_open.get().then(|| ai_popover(popover, has_content(), mod_key, generate, switch_provider))}
+                    {move || ai_open.get().then(|| ai_popover(chat, actions, has_content()))}
                 </div>
             </div>
 
@@ -607,31 +728,51 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     }
 }
 
-/// Les signaux de la bulle IA.
+/// Les signaux de la conversation avec l'IA.
 #[derive(Clone, Copy)]
-struct AiPopover {
+struct AiChat {
     prompt: RwSignal<String>,
     busy: RwSignal<bool>,
-    error: RwSignal<Option<String>>,
     settings: RwSignal<Option<AiSettings>>,
+    messages: RwSignal<Vec<ChatMessage>>,
     prompt_ref: NodeRef<leptos::html::Textarea>,
+    chat_ref: NodeRef<leptos::html::Div>,
 }
 
-/// La petite bulle qui s'ouvre sous le bouton IA.
+/// Ce que les boutons de la bulle déclenchent.
+#[derive(Clone, Copy)]
+struct AiActions<Send, Retry, Reset, Switch> {
+    send: Send,
+    retry: Retry,
+    new_conversation: Reset,
+    switch_provider: Switch,
+}
+
+/// La bulle qui s'ouvre sous le bouton IA : la conversation, puis le champ du message.
 fn ai_popover(
-    signals: AiPopover,
+    chat: AiChat,
+    actions: AiActions<
+        impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn(AiProvider) + Copy + Send + Sync + 'static,
+    >,
     has_content: bool,
-    mod_key: &'static str,
-    generate: impl Fn() + Copy + 'static,
-    switch_provider: impl Fn(AiProvider) + Copy + 'static,
 ) -> impl IntoView {
-    let AiPopover {
+    let AiChat {
         prompt,
         busy,
-        error,
         settings,
+        messages,
         prompt_ref,
-    } = signals;
+        chat_ref,
+    } = chat;
+    let AiActions {
+        send,
+        retry,
+        new_conversation,
+        switch_provider,
+    } = actions;
     let provider = move || {
         settings.with(|settings| {
             settings
@@ -659,17 +800,36 @@ fn ai_popover(
     };
     let open_settings = move |_| {
         spawn_local(async {
-            let _ = api::open_settings().await;
+            let _ = api::open_settings(Some("ai")).await;
         })
     };
-    let placeholder = if has_content {
-        "Dis ce qu'il faut faire (« ajoute la cause », « plus court »…) ou colle des notes à intégrer"
+    let placeholder = move || {
+        if !messages.with(Vec::is_empty) {
+            "Réponds, ou demande une autre modification…"
+        } else if has_content {
+            "Dis ce qu'il faut changer (« ajoute la cause », « plus court »…) ou pose une question"
+        } else {
+            "Colle tes notes ou un message d'erreur, ou décris la fiche à écrire"
+        }
+    };
+    let keys_hint = if util::is_mac() {
+        "↵ envoyer · ⇧↵ nouvelle ligne"
     } else {
-        "Colle tes notes, un message d'erreur, la sortie d'une commande… ou décris la fiche à écrire"
+        "Entrée : envoyer · Maj+Entrée : nouvelle ligne"
+    };
+    let on_key_down = move |event: ev::KeyboardEvent| {
+        let plain_enter = event.key() == "Enter"
+            && !event.shift_key()
+            && !event.alt_key()
+            && !util::primary_modifier(&event);
+        if plain_enter && !event.is_composing() {
+            event.prevent_default();
+            send();
+        }
     };
 
     view! {
-        <div id="ai-popover" class="ai-popover" role="dialog" aria-label="Écrire avec l'IA" aria-busy=move || busy.get().to_string()>
+        <div id="ai-popover" class="ai-popover" role="dialog" aria-label="Conversation avec l'IA">
             <div class="ai-popover-head">
                 <div class="segmented tiny" role="group" aria-label="Fournisseur d'IA">
                     {AiProvider::ALL
@@ -690,7 +850,20 @@ fn ai_popover(
                         })
                         .collect_view()}
                 </div>
-                <span class="ai-model">{model_line}</span>
+                <span class="ai-model" title="Modèle choisi dans les Réglages, et coût estimé d'un message">{model_line}</span>
+                <button
+                    type="button"
+                    class="icon-button"
+                    title="Nouvelle conversation"
+                    aria-label="Nouvelle conversation"
+                    disabled=move || busy.get() || messages.with(Vec::is_empty)
+                    on:click=move |_| new_conversation()
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+                        <path d="M4.5 4.5v4h4" />
+                    </svg>
+                </button>
             </div>
             {move || {
                 missing_key().then(|| view! {
@@ -700,28 +873,139 @@ fn ai_popover(
                     </p>
                 })
             }}
-            <label for="ai-prompt" class="sr-only">"Ce que l'IA doit écrire"</label>
-            <textarea
-                id="ai-prompt"
-                node_ref=prompt_ref
-                class="ai-prompt"
-                rows="4"
-                spellcheck="false"
-                placeholder=placeholder
-                prop:value=move || prompt.get()
-                on:input=move |event| prompt.set(event_target_value(&event))
-                disabled=move || busy.get()
-            ></textarea>
-            <p class="ai-error" role="alert">{move || error.get()}</p>
-            <div class="ai-popover-foot">
-                <span class="ai-privacy">
-                    {move || format!("Envoyé à {} : n'y mets pas de secrets.", provider().company())}
-                </span>
-                <button type="button" class="button small primary" disabled=move || busy.get() on:click=move |_| generate()>
-                    {move || if busy.get() { "Rédaction…" } else { "Rédiger" }}
-                    <kbd>{mod_key}" ↵"</kbd>
+            <div class="ai-chat" node_ref=chat_ref role="log" aria-label="Messages">
+                {move || {
+                    messages.with(Vec::is_empty).then(|| view! {
+                        <p class="ai-empty">
+                            "L'IA lit la fiche et garde le fil de la conversation tant qu'elle est ouverte. "
+                            "Ce qu'elle modifie est surligné."
+                        </p>
+                    })
+                }}
+                {move || messages.get().into_iter().map(|message| chat_bubble(message, retry)).collect_view()}
+                {move || {
+                    busy.get().then(|| view! {
+                        <div class="ai-msg assistant ai-typing" role="status">
+                            <span class="sr-only">"L'IA écrit…"</span>
+                            <i></i><i></i><i></i>
+                        </div>
+                    })
+                }}
+            </div>
+            <div class="ai-compose">
+                <label for="ai-prompt" class="sr-only">"Message pour l'IA"</label>
+                <textarea
+                    id="ai-prompt"
+                    node_ref=prompt_ref
+                    class="ai-prompt"
+                    rows="1"
+                    spellcheck="false"
+                    placeholder=placeholder
+                    prop:value=move || prompt.get()
+                    on:input=move |event| {
+                        prompt.set(event_target_value(&event));
+                        if let Some(area) = prompt_ref.get_untracked() {
+                            fit_height(&area);
+                        }
+                    }
+                    on:keydown=on_key_down
+                ></textarea>
+                <button
+                    type="button"
+                    class="ai-send"
+                    aria-label="Envoyer"
+                    title="Envoyer"
+                    disabled=move || busy.get() || prompt.with(|text| text.trim().is_empty())
+                    on:click=move |_| send()
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 19V5" />
+                        <path d="M6 11l6-6 6 6" />
+                    </svg>
                 </button>
             </div>
+            <p class="ai-privacy">
+                {move || format!("Envoyé à {} : n'y mets pas de secrets.", provider().company())}
+                <span class="ai-keys">{keys_hint}</span>
+            </p>
         </div>
+    }
+}
+
+/// Un message de la conversation.
+fn chat_bubble(
+    message: ChatMessage,
+    retry: impl Fn() + Copy + Send + Sync + 'static,
+) -> impl IntoView {
+    let ChatMessage {
+        role,
+        text,
+        meta,
+        changed,
+        error,
+    } = message;
+    let from_user = role == AiRole::User;
+    let text = if from_user { shortened(&text) } else { text };
+    view! {
+        <div class="ai-msg" class:user=from_user class:assistant=!from_user class:error=error>
+            <span class="sr-only">{if from_user { "Toi : " } else { "IA : " }}</span>
+            <p class="ai-msg-text">{text}</p>
+            {meta.map(|meta| view! {
+                <p class="ai-msg-meta">
+                    {changed.then(|| view! { <span class="ai-changed">"Fiche modifiée"</span> " · " })}
+                    {meta}
+                </p>
+            })}
+            {error.then(|| view! {
+                <button type="button" class="link-button" on:click=move |_| retry()>"Réessayer"</button>
+            })}
+        </div>
+    }
+}
+
+/// Les longs textes collés (journaux, sorties de commande) sont abrégés dans la bulle ; ils
+/// sont envoyés en entier.
+fn shortened(text: &str) -> String {
+    const MAX_LINES: usize = 10;
+    const MAX_CHARS: usize = 600;
+    let mut lines = text.lines();
+    let mut shown: String = lines
+        .by_ref()
+        .take(MAX_LINES)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut cut = lines.next().is_some();
+    if shown.chars().count() > MAX_CHARS {
+        shown = shown.chars().take(MAX_CHARS).collect();
+        cut = true;
+    }
+    if cut {
+        shown.push_str(" […]");
+    }
+    shown
+}
+
+/// Le champ du message grandit avec le texte, jusqu'à une hauteur maximale fixée en CSS.
+fn fit_height(area: &web_sys::HtmlTextAreaElement) {
+    // `style` désigne aussi une méthode de Leptos : on appelle celle du DOM.
+    let style = web_sys::HtmlElement::style(area);
+    let _ = style.set_property("height", "auto");
+    let _ = style.set_property("height", &format!("{}px", area.scroll_height()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_pasted_text_is_shortened_in_the_bubble() {
+        assert_eq!(shortened("ajoute la cause"), "ajoute la cause");
+        let log: String = (1..=30).map(|i| format!("ligne {i}\n")).collect();
+        let shown = shortened(&log);
+        assert!(shown.starts_with("ligne 1\nligne 2"));
+        assert!(shown.contains("ligne 10"));
+        assert!(!shown.contains("ligne 11"));
+        assert!(shown.ends_with(" […]"));
+        assert!(shortened(&"x".repeat(2_000)).chars().count() < 610);
     }
 }

@@ -18,6 +18,8 @@ const SETTINGS: &str = "settings";
 /// Événement envoyé à l'interface chaque fois que la barre de recherche s'affiche :
 /// elle remet alors le curseur dans le champ et actualise les résultats.
 const PALETTE_SHOWN_EVENT: &str = "palette-shown";
+/// Événement envoyé aux Réglages déjà ouverts pour qu'ils changent d'onglet.
+const SETTINGS_TAB_EVENT: &str = "settings-tab";
 
 /// Délai pendant lequel on ignore la perte de focus juste après l'affichage : certains
 /// systèmes envoient un « focus perdu » parasite au moment où la fenêtre apparaît.
@@ -135,20 +137,25 @@ pub fn open_editor(
     window.set_focus()
 }
 
-pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
+/// Ouvre les Réglages, sur un onglet précis si besoin (`general`, `ai`, `entries`,
+/// `updates`). Déjà ouverts, ils passent devant et changent d'onglet.
+pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(SETTINGS) {
+        if let Some(tab) = tab {
+            app.emit_to(SETTINGS, SETTINGS_TAB_EVENT, tab)?;
+        }
         return bring_to_front(&window);
     }
-    let window = WebviewWindowBuilder::new(
-        app,
-        SETTINGS,
-        WebviewUrl::App("index.html#/settings".into()),
-    )
-    .title("Réglages — DBB")
-    .inner_size(620.0, 600.0)
-    .min_inner_size(480.0, 420.0)
-    .center()
-    .build()?;
+    let url = match tab {
+        Some(tab) => format!("index.html#/settings?tab={}", encode_component(tab)),
+        None => "index.html#/settings".to_string(),
+    };
+    let window = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
+        .title("Réglages — DBB")
+        .inner_size(620.0, 600.0)
+        .min_inner_size(480.0, 420.0)
+        .center()
+        .build()?;
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
     let handle = app.clone();
     window.on_window_event(move |event| {

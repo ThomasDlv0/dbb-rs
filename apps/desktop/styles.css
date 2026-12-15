@@ -782,7 +782,7 @@ mark {
 .settings {
   max-width: 640px;
   margin: 0 auto;
-  padding: var(--s5);
+  padding: 0 var(--s5) var(--s5);
 }
 
 .settings h1 {
@@ -838,20 +838,75 @@ mark {
   accent-color: var(--primary);
 }
 
-.about {
-  margin-top: var(--s5);
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.about p {
-  margin: 0 0 var(--s1);
-}
-
-.about code {
+.data-path code {
   font-family: var(--mono);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+/* Onglets des Réglages : une barre d'icônes, à la manière des réglages macOS. */
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: var(--s1);
+  margin: 0 calc(var(--s5) * -1) var(--s4);
+  padding: var(--s3) var(--s5);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 92px;
+  padding: var(--s2) var(--s3);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.tab svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.tab.active {
+  font-weight: 600;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.tab-dot {
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 17px);
+  width: 8px;
+  height: 8px;
+  background: #ff9500;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .help.small {
@@ -1130,19 +1185,45 @@ kbd.shortcut {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  width: min(420px, calc(100vw - 48px));
+  width: min(440px, calc(100vw - 48px));
+  max-height: calc(100vh - 300px);
   padding: var(--s3);
+  color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-l);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.28);
 }
 
 .ai-popover-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s2);
+}
+
+.ai-popover-head .ai-model {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.ai-popover-head .icon-button {
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
+}
+
+.ai-popover-head .icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ai-popover-head .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .segmented.tiny {
@@ -1174,39 +1255,185 @@ kbd.shortcut {
   border-radius: var(--radius-s);
 }
 
+/* La conversation */
+
+.ai-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 0;
+  max-height: 340px;
+  margin: 0 calc(var(--s3) * -1);
+  padding: var(--s1) var(--s3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ai-empty {
+  margin: var(--s1) 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.ai-msg {
+  max-width: 88%;
+  padding: var(--s2) var(--s3);
+  font-size: 13.5px;
+  line-height: 1.45;
+  border-radius: 14px;
+}
+
+.ai-msg.user {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg));
+  border-bottom-right-radius: 4px;
+}
+
+.ai-msg.assistant {
+  align-self: flex-start;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.ai-msg.error {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.ai-msg-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-msg-meta {
+  margin: var(--s1) 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ai-changed {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.link-button {
+  margin-top: var(--s1);
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* « L'IA écrit… » : trois points qui s'allument tour à tour. */
+.ai-typing {
+  display: flex;
+  gap: 4px;
+  padding: 12px var(--s3);
+}
+
+.ai-typing i {
+  width: 6px;
+  height: 6px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  opacity: 0.35;
+  animation: ai-typing 1.2s ease-in-out infinite;
+}
+
+.ai-typing i:nth-of-type(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-typing i:nth-of-type(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes ai-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Le champ du message */
+
+.ai-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
 .ai-prompt {
-  width: 100%;
-  min-height: 84px;
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  max-height: 160px;
   padding: var(--s2) var(--s3);
   font: inherit;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--text);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  resize: vertical;
+  border-radius: 12px;
+  resize: none;
+  overflow-y: auto;
 }
 
 .ai-prompt::placeholder {
   color: var(--text-muted);
 }
 
-.ai-error {
-  margin: 0;
-  font-size: 13px;
-  color: var(--danger);
+.ai-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--on-primary);
+  background: var(--primary);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
 }
 
-.ai-error:empty {
-  display: none;
+.ai-send:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
-.ai-popover-foot {
+.ai-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-send svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ai-privacy {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--s2);
+  gap: var(--s1) var(--s3);
+  margin: 0;
 }
 
 .ai-review {
