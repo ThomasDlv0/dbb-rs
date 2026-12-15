@@ -1,6 +1,6 @@
-//! La fenêtre Réglages : raccourci clavier, lancement au démarrage, infos.
+//! La fenêtre Réglages : raccourci clavier, lancement au démarrage, fiches.
 
-use dbb_types::Settings;
+use dbb_types::{AiModel, AiProvider, Settings, UpdateStatus, SHORTCUT_PRESETS};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -10,43 +10,136 @@ use crate::{api, util};
 #[component]
 pub fn SettingsPage() -> impl IntoView {
     let settings = RwSignal::new(None::<Settings>);
-    let draft = RwSignal::new(String::new());
+    // Dernier message affiché : (erreur ?, texte).
     let status = RwSignal::new(None::<(bool, String)>);
+    // Enregistrement d'un raccourci personnalisé : en cours ?, combinaison captée,
+    // touches de modification tenues en ce moment, conseil affiché sous le champ.
+    let recording = RwSignal::new(false);
+    // (raccourci, nom de la touche tel qu'écrit sur le clavier de l'utilisateur)
+    let captured = RwSignal::new(None::<(String, Option<String>)>);
+    let held = RwSignal::new(None::<String>);
+    let hint = RwSignal::new(None::<String>);
+    let capture_ref = NodeRef::<leptos::html::Input>::new();
+    let mac = util::is_mac();
 
     spawn_local(async move {
         match api::get_settings().await {
-            Ok(loaded) => {
-                draft.set(loaded.shortcut.clone());
-                settings.set(Some(loaded));
-            }
+            Ok(loaded) => settings.set(Some(loaded)),
             Err(err) => status.set(Some((true, err))),
         }
     });
 
-    let capture = move |event: ev::KeyboardEvent| {
-        // Tab reste libre pour naviguer au clavier, Échap pour fermer.
-        if matches!(event.key().as_str(), "Tab" | "Escape") {
-            return;
+    let current_shortcut = move || {
+        settings.with(|settings| {
+            settings
+                .as_ref()
+                .map(|settings| settings.shortcut.clone())
+                .unwrap_or_default()
+        })
+    };
+    let is_current = move |accelerator: &str| {
+        dbb_types::same_shortcut(accelerator, &current_shortcut(), util::is_mac())
+    };
+    let is_preset = move || SHORTCUT_PRESETS.iter().any(|preset| is_current(preset));
+
+    let reset_recorder = move || {
+        captured.set(None);
+        held.set(None);
+        hint.set(None);
+    };
+
+    let apply_shortcut = move |accelerator: String, label: Option<String>| {
+        spawn_local(async move {
+            match api::set_shortcut(&accelerator, label.as_deref()).await {
+                Ok(saved) => {
+                    let message = format!(
+                        "Raccourci enregistré : {}",
+                        util::pretty_shortcut_labeled(
+                            &saved.shortcut,
+                            saved.shortcut_label.as_deref()
+                        )
+                    );
+                    settings.set(Some(saved));
+                    recording.set(false);
+                    reset_recorder();
+                    status.set(Some((false, message)));
+                }
+                Err(err) => {
+                    // Les boutons radio reviennent sur le raccourci réellement actif.
+                    settings.update(|_| {});
+                    status.set(Some((true, err)));
+                }
+            }
+        });
+    };
+
+    let start_recording = move || {
+        reset_recorder();
+        status.set(None);
+        recording.set(true);
+        request_animation_frame(move || {
+            if let Some(input) = capture_ref.get_untracked() {
+                let _ = input.focus();
+            }
+        });
+    };
+
+    let cancel_recording = move || {
+        recording.set(false);
+        reset_recorder();
+        // Les boutons radio reviennent sur le raccourci actif, qui est réactivé.
+        settings.update(|_| {});
+        spawn_local(api::resume_shortcut());
+    };
+
+    let on_key_down = move |event: ev::KeyboardEvent| {
+        match event.key().as_str() {
+            // Tab reste libre pour naviguer au clavier.
+            "Tab" => return,
+            "Escape" => {
+                event.prevent_default();
+                event.stop_propagation();
+                cancel_recording();
+                return;
+            }
+            _ => event.prevent_default(),
         }
-        event.prevent_default();
-        if let Some(accelerator) = accelerator_from_event(&event) {
-            draft.set(accelerator);
+        match read_combination(&event) {
+            Combination::Complete { accelerator, label } => {
+                captured.set(Some((accelerator, label)));
+                held.set(None);
+                hint.set(None);
+            }
+            Combination::TooCommon { combo, suggestion } => {
+                hint.set(Some(format!(
+                    "{combo} est déjà utilisé par beaucoup d'apps (ou sert à taper des caractères). Ajoute une deuxième touche, par exemple {suggestion}."
+                )));
+            }
+            Combination::Modifiers(modifiers) => {
+                held.set((!modifiers.is_empty()).then_some(modifiers));
+                hint.set(None);
+            }
+            Combination::NeedsModifier(key) => {
+                let modifiers = if mac {
+                    "⌘, ⌃ ou ⌥"
+                } else {
+                    "Ctrl, Alt ou Win"
+                };
+                hint.set(Some(format!("Ajoute {modifiers} à « {key} » : une touche seule bloquerait la frappe normale.")));
+            }
+            Combination::Unsupported(key) => {
+                hint.set(Some(format!(
+                    "« {key} » ne peut pas servir de raccourci : choisis une lettre, un chiffre, Espace, une flèche ou une touche F."
+                )));
+            }
         }
     };
 
-    let changed = move || settings.with(|s| s.as_ref().is_some_and(|s| s.shortcut != draft.get()));
-
-    let save_shortcut = move |_| {
-        let accelerator = draft.get_untracked();
-        spawn_local(async move {
-            match api::set_shortcut(&accelerator).await {
-                Ok(saved) => {
-                    settings.set(Some(saved));
-                    status.set(Some((false, "Raccourci enregistré.".into())));
-                }
-                Err(err) => status.set(Some((true, err))),
-            }
-        });
+    // Quand on relâche les touches de modification sans finir la combinaison.
+    let on_key_up = move |event: ev::KeyboardEvent| {
+        if !(event.ctrl_key() || event.alt_key() || event.shift_key() || event.meta_key()) {
+            held.set(None);
+        }
     };
 
     let toggle_autostart = move |event: ev::Event| {
@@ -67,13 +160,56 @@ pub fn SettingsPage() -> impl IntoView {
         });
     };
 
+    let open_folder = move |_| {
+        spawn_local(async move {
+            if let Err(err) = api::open_data_folder().await {
+                status.set(Some((true, err)));
+            }
+        });
+    };
+
+    // Échap annule l'enregistrement en cours, sinon ferme la fenêtre.
     let _ = window_event_listener(ev::keydown, move |event| {
-        if event.key() == "Escape" {
+        if event.key() != "Escape" {
+            return;
+        }
+        if recording.get_untracked() {
+            cancel_recording();
+        } else {
             spawn_local(async {
                 let _ = api::close_window().await;
             });
         }
     });
+
+    let file_manager = if mac {
+        "Afficher dans le Finder"
+    } else {
+        "Afficher dans l'explorateur de fichiers"
+    };
+    let recorder_help = if mac {
+        "Appuie sur la combinaison voulue, par exemple ⌃ ⌥ K : une ou plusieurs touches ⌘, ⌃, ⌥ et ⇧ avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler."
+    } else {
+        "Appuie sur la combinaison voulue, par exemple Ctrl+Alt+K : une ou plusieurs touches Ctrl, Alt, Maj et Win avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler."
+    };
+    let reserved_note = if mac {
+        "Certaines combinaisons sont réservées par macOS, comme ⌘ Espace (Spotlight) ou ⌃ Espace (langue du clavier) : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui."
+    } else {
+        "Certaines combinaisons sont réservées par le système, comme Win+L ou Ctrl+Alt+Suppr : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui."
+    };
+
+    let recorder_value = move || {
+        captured
+            .get()
+            .map(|(accelerator, label)| {
+                util::pretty_shortcut_labeled(&accelerator, label.as_deref())
+            })
+            .or_else(|| {
+                held.get()
+                    .map(|modifiers| format!("{} …", util::pretty_shortcut(&modifiers)))
+            })
+            .unwrap_or_default()
+    };
 
     view! {
         <main class="settings">
@@ -82,24 +218,91 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="card" aria-labelledby="shortcut-title">
                 <h2 id="shortcut-title">"Raccourci clavier"</h2>
-                <p class="help" id="shortcut-help">
-                    "Il ouvre la barre de recherche depuis n'importe quelle app. Clique dans le champ, puis appuie sur la combinaison voulue."
-                </p>
-                <div class="row">
-                    <label for="shortcut" class="sr-only">"Raccourci"</label>
-                    <input
-                        id="shortcut"
-                        class="shortcut-input"
-                        type="text"
-                        readonly=true
-                        aria-describedby="shortcut-help"
-                        prop:value=move || util::pretty_shortcut(&draft.get())
-                        on:keydown=capture
-                    />
-                    <button type="button" class="button primary" disabled=move || !changed() on:click=save_shortcut>
-                        "Enregistrer"
-                    </button>
-                </div>
+                <p class="help">"Il ouvre la barre de recherche depuis n'importe quelle app. Le choix s'applique tout de suite."</p>
+                <fieldset class="choices">
+                    <legend class="sr-only">"Choisir le raccourci"</legend>
+                    {SHORTCUT_PRESETS
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, preset)| {
+                            let id = format!("shortcut-{index}");
+                            view! {
+                                <div class="choice">
+                                    <input
+                                        type="radio"
+                                        id=id.clone()
+                                        name="shortcut"
+                                        prop:checked=move || !recording.get() && is_current(preset)
+                                        on:change=move |_| apply_shortcut(preset.to_string(), None)
+                                    />
+                                    <label for=id>
+                                        <kbd class="shortcut">{util::pretty_shortcut(preset)}</kbd>
+                                        {(index == 0).then(|| view! { <span class="badge">"par défaut"</span> })}
+                                    </label>
+                                </div>
+                            }
+                        })
+                        .collect_view()}
+                    <div class="choice">
+                        <input
+                            type="radio"
+                            id="shortcut-custom"
+                            name="shortcut"
+                            prop:checked=move || recording.get() || !is_preset()
+                            on:change=move |_| start_recording()
+                        />
+                        <label for="shortcut-custom">
+                            "Autre combinaison"
+                            {move || {
+                                (!recording.get() && !is_preset())
+                                    .then(|| {
+                                        let label = settings.with(|s| s.as_ref().and_then(|s| s.shortcut_label.clone()));
+                                        view! { <kbd class="shortcut">{util::pretty_shortcut_labeled(&current_shortcut(), label.as_deref())}</kbd> }
+                                    })
+                            }}
+                        </label>
+                    </div>
+                </fieldset>
+
+                {move || {
+                    recording.get().then(|| view! {
+                        <div class="recorder">
+                            <p class="help" id="recorder-help">{recorder_help}</p>
+                            <div class="row">
+                                <input
+                                    node_ref=capture_ref
+                                    class="shortcut-input listening"
+                                    type="text"
+                                    readonly=true
+                                    aria-describedby="recorder-help"
+                                    aria-label="Nouvelle combinaison"
+                                    placeholder="Appuie sur ta combinaison…"
+                                    prop:value=recorder_value
+                                    on:keydown=on_key_down
+                                    on:keyup=on_key_up
+                                    on:focus=move |_| spawn_local(api::suspend_shortcut())
+                                    on:blur=move |_| spawn_local(api::resume_shortcut())
+                                />
+                                <button
+                                    type="button"
+                                    class="button primary"
+                                    disabled=move || captured.with(Option::is_none)
+                                    on:click=move |_| {
+                                        if let Some((accelerator, label)) = captured.get_untracked() {
+                                            apply_shortcut(accelerator, label);
+                                        }
+                                    }
+                                >
+                                    "Utiliser"
+                                </button>
+                                <button type="button" class="button" on:click=move |_| cancel_recording()>"Annuler"</button>
+                            </div>
+                            <p class="recorder-hint" role="status" aria-live="polite">{move || hint.get()}</p>
+                        </div>
+                    })
+                }}
+
+                <p class="help small">{reserved_note}</p>
             </section>
 
             <section class="card" aria-labelledby="startup-title">
@@ -114,10 +317,23 @@ pub fn SettingsPage() -> impl IntoView {
                 </label>
             </section>
 
+            {ai_section(settings, status)}
+
+            <section class="card" aria-labelledby="data-title">
+                <h2 id="data-title">"Tes fiches"</h2>
+                <p class="help">
+                    {move || settings.with(|s| s.as_ref().map(|s| entries_label(s.entry_count)).unwrap_or_default())}
+                    " sur cet ordinateur, dans une base SQLite."
+                </p>
+                <button type="button" class="button" on:click=open_folder>{file_manager}</button>
+            </section>
+
+            {updates_section()}
+
             <section class="card" aria-labelledby="sync-title">
                 <h2 id="sync-title">"Synchronisation"</h2>
                 <p class="help">
-                    "Bientôt : connecte DBB à ton serveur pour retrouver tes fiches sur tous tes ordinateurs, et laisse Claude les enrichir."
+                    "Bientôt : connecte DBB à ton serveur pour retrouver tes fiches sur tous tes ordinateurs."
                 </p>
             </section>
 
@@ -127,7 +343,7 @@ pub fn SettingsPage() -> impl IntoView {
 
             <footer class="about">
                 {move || settings.get().map(|s| view! {
-                    <p>"Fiches enregistrées dans " <code>{s.data_dir}</code></p>
+                    <p>"Base : " <code>{s.data_dir}</code></p>
                     <p>"DBB version " {s.version}</p>
                 })}
             </footer>
@@ -135,39 +351,460 @@ pub fn SettingsPage() -> impl IntoView {
     }
 }
 
-/// Transforme une combinaison de touches en raccourci compris par l'app
-/// (`Alt+Space`, `Control+Shift+K`…). Renvoie `None` tant que la combinaison est incomplète.
-fn accelerator_from_event(event: &web_sys::KeyboardEvent) -> Option<String> {
+fn entries_label(count: i64) -> String {
+    match count {
+        0 => "Aucune fiche".to_string(),
+        1 => "1 fiche".to_string(),
+        count => format!("{count} fiches"),
+    }
+}
+
+/// Ce que donne une touche pressée dans l'enregistreur.
+enum Combination {
+    /// Raccourci complet, au format compris par l'app (`Control+Alt+K`), avec le nom de la
+    /// touche tel qu'il est écrit sur le clavier (sur un clavier AZERTY, `KeyZ` est un « W »).
+    Complete {
+        accelerator: String,
+        label: Option<String>,
+    },
+    /// Seulement des touches de modification pour l'instant (`Command+Shift`).
+    Modifiers(String),
+    /// Une touche valable, mais sans ⌘/⌃/⌥ (ou Ctrl/Alt/Win) : refusée.
+    NeedsModifier(String),
+    /// Une seule touche de modification avec une lettre (⌘ W, ⌥ E…) : déjà prise partout.
+    TooCommon { combo: String, suggestion: String },
+    /// Une touche qui ne peut pas servir de raccourci.
+    Unsupported(String),
+}
+
+/// Nom de la touche tel qu'il est écrit sur le clavier (lettres, chiffres, ponctuation).
+/// Sur Mac, ⌥ change le caractère produit : on ne peut alors pas s'y fier.
+fn keyboard_label(event: &web_sys::KeyboardEvent, mac: bool) -> Option<String> {
+    if mac && event.alt_key() {
+        return None;
+    }
+    let key = event.key();
+    let mut chars = key.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if !c.is_whitespace() && !c.is_control() => {
+            Some(c.to_uppercase().collect())
+        }
+        _ => None,
+    }
+}
+
+/// Lit la combinaison en cours. La touche est identifiée par sa position sur le clavier
+/// (`event.code`), comme le fait le système pour les raccourcis globaux.
+fn read_combination(event: &web_sys::KeyboardEvent) -> Combination {
+    let mac = util::is_mac();
+    let mut modifiers: Vec<&str> = Vec::new();
+    if event.ctrl_key() {
+        modifiers.push("Control");
+    }
+    if event.alt_key() {
+        modifiers.push("Alt");
+    }
+    if event.shift_key() {
+        modifiers.push("Shift");
+    }
+    if event.meta_key() {
+        modifiers.push(if mac { "Command" } else { "Super" });
+    }
+
     let code = event.code();
     let key = match code.as_str() {
         "ShiftLeft" | "ShiftRight" | "ControlLeft" | "ControlRight" | "AltLeft" | "AltRight"
-        | "MetaLeft" | "MetaRight" | "" => return None,
+        | "MetaLeft" | "MetaRight" | "OSLeft" | "OSRight" | "CapsLock" | "Fn" | "" => {
+            return Combination::Modifiers(modifiers.join("+"));
+        }
         letter if letter.starts_with("Key") => letter[3..].to_string(),
         digit if digit.starts_with("Digit") => digit[5..].to_string(),
         function if function.starts_with('F') && function[1..].parse::<u8>().is_ok() => {
             function.to_string()
         }
         "Space" | "Enter" | "Backquote" | "Minus" | "Equal" | "BracketLeft" | "BracketRight"
-        | "Backslash" | "Semicolon" | "Quote" | "Comma" | "Period" | "Slash" => code.clone(),
-        _ => return None,
+        | "Backslash" | "Semicolon" | "Quote" | "Comma" | "Period" | "Slash" | "ArrowUp"
+        | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown" => {
+            code.clone()
+        }
+        _ => {
+            let key = event.key();
+            let shown = if key.chars().count() <= 12 && !key.trim().is_empty() {
+                key
+            } else {
+                code
+            };
+            return Combination::Unsupported(shown);
+        }
     };
-    let mut parts: Vec<&str> = Vec::new();
-    if event.ctrl_key() {
-        parts.push("Control");
+
+    let is_function_key = key.starts_with('F') && key.len() > 1;
+    // Lettres, chiffres et ponctuation : leur nom dépend de la disposition du clavier.
+    let is_character_key = code.starts_with("Key")
+        || code.starts_with("Digit")
+        || matches!(
+            code.as_str(),
+            "Backquote"
+                | "Minus"
+                | "Equal"
+                | "BracketLeft"
+                | "BracketRight"
+                | "Backslash"
+                | "Semicolon"
+                | "Quote"
+                | "Comma"
+                | "Period"
+                | "Slash"
+        );
+    let label = if is_character_key {
+        keyboard_label(event, mac)
+    } else {
+        None
+    };
+    let shown_key = label.clone().unwrap_or_else(|| util::pretty_shortcut(&key));
+
+    // Maj seule ne suffit pas : Maj+K bloquerait la frappe des majuscules partout.
+    let has_strong_modifier = event.ctrl_key() || event.alt_key() || event.meta_key();
+    if !has_strong_modifier && !is_function_key {
+        return Combination::NeedsModifier(shown_key);
     }
-    if event.alt_key() {
-        parts.push("Alt");
+
+    let mut accelerator_parts = modifiers.clone();
+    accelerator_parts.push(&key);
+    let accelerator = accelerator_parts.join("+");
+
+    // ⌘ W, Ctrl+C, ⌥ E… : une seule touche de modification avec une lettre est déjà
+    // utilisée par presque toutes les apps, ou sert à taper un caractère spécial.
+    if is_character_key && modifiers.len() < 2 {
+        let extra = if !event.shift_key() {
+            "Shift"
+        } else if !event.alt_key() {
+            "Alt"
+        } else {
+            "Control"
+        };
+        let suggestion = format!("{extra}+{accelerator}");
+        return Combination::TooCommon {
+            combo: util::pretty_shortcut_labeled(&accelerator, label.as_deref()),
+            suggestion: util::pretty_shortcut_labeled(&suggestion, label.as_deref()),
+        };
     }
-    if event.shift_key() {
-        parts.push("Shift");
+    Combination::Complete { accelerator, label }
+}
+
+/// Section « Assistant IA » : fournisseur (Claude ou ChatGPT), clé d'API (rangée dans le
+/// trousseau du système) et modèle.
+fn ai_section(
+    settings: RwSignal<Option<Settings>>,
+    status: RwSignal<Option<(bool, String)>>,
+) -> impl IntoView {
+    let key_input = RwSignal::new(String::new());
+    let saving = RwSignal::new(false);
+    let ai = move || {
+        settings.with(|settings| {
+            settings
+                .as_ref()
+                .map(|settings| settings.ai.clone())
+                .unwrap_or_default()
+        })
+    };
+    let provider = move || ai().provider;
+    let provider_untracked = move || {
+        settings.with_untracked(|settings| {
+            settings
+                .as_ref()
+                .map(|settings| settings.ai.provider)
+                .unwrap_or_default()
+        })
+    };
+
+    let report = move |result: Result<Settings, String>, message: Option<String>| match result {
+        Ok(saved) => {
+            settings.set(Some(saved));
+            status.set(message.map(|message| (false, message)));
+        }
+        Err(err) => {
+            settings.update(|_| {});
+            status.set(Some((true, err)));
+        }
+    };
+
+    let choose_provider = move |chosen: AiProvider| {
+        key_input.set(String::new());
+        spawn_local(async move {
+            let result = api::ai_set_provider(chosen).await;
+            report(
+                result,
+                Some(format!(
+                    "Le bouton IA utilise maintenant {}.",
+                    chosen.label()
+                )),
+            );
+        });
+    };
+
+    let save_key = move |event: ev::SubmitEvent| {
+        event.prevent_default();
+        let key = key_input.get_untracked();
+        let chosen = provider_untracked();
+        saving.set(true);
+        spawn_local(async move {
+            let result = api::ai_save_key(chosen, &key).await;
+            if result.is_ok() {
+                key_input.set(String::new());
+            }
+            report(
+                result,
+                Some("Clé enregistrée dans le trousseau du système.".into()),
+            );
+            saving.set(false);
+        });
+    };
+
+    let remove_key = move |_| {
+        let chosen = provider_untracked();
+        spawn_local(async move {
+            let result = api::ai_remove_key(chosen).await;
+            report(result, Some("Clé supprimée du trousseau.".into()));
+        });
+    };
+
+    let choose_model = move |model: AiModel| {
+        spawn_local(async move {
+            let result = api::ai_set_model(model.provider, model.id).await;
+            report(result, Some(format!("Modèle choisi : {}.", model.name)));
+        });
+    };
+
+    let open_keys_page = move |event: ev::MouseEvent| {
+        event.prevent_default();
+        let url = provider_untracked().keys_url();
+        spawn_local(async move {
+            let _ = api::open_url(url).await;
+        });
+    };
+
+    view! {
+        <section class="card" aria-labelledby="ai-title">
+            <h2 id="ai-title">"Assistant IA"</h2>
+            <p class="help">
+                "Dans l'éditeur, le bouton IA rédige ou complète la fiche, puis surligne ce qu'il a écrit. Le texte est alors envoyé au fournisseur choisi, facturé à l'usage avec ta clé."
+            </p>
+            <div class="segmented provider-switch" role="group" aria-label="Fournisseur d'IA">
+                {AiProvider::ALL
+                    .into_iter()
+                    .map(|option| {
+                        view! {
+                            <button
+                                type="button"
+                                class="segment"
+                                class:active=move || provider() == option
+                                aria-pressed=move || (provider() == option).to_string()
+                                on:click=move |_| choose_provider(option)
+                            >
+                                {option.label()}
+                            </button>
+                        }
+                    })
+                    .collect_view()}
+            </div>
+
+            {move || {
+                let current = provider();
+                let provider_settings = ai().get(current).clone();
+                if provider_settings.has_key {
+                    view! {
+                        <div class="key-status">
+                            <span class="badge ok">{format!("Clé {} enregistrée", current.company())}</span>
+                            <code>{format!("{}…{}", current.key_prefix(), provider_settings.key_hint.unwrap_or_default())}</code>
+                            <button type="button" class="button small" on:click=remove_key>"Supprimer"</button>
+                        </div>
+                    }
+                        .into_any()
+                } else {
+                    view! {
+                        <form class="row" on:submit=save_key>
+                            <label for="api-key" class="sr-only">{format!("Clé d'API {}", current.company())}</label>
+                            <input
+                                id="api-key"
+                                class="text-input"
+                                type="password"
+                                autocomplete="off"
+                                spellcheck="false"
+                                placeholder=format!("Clé d'API {} : {}…", current.company(), current.key_prefix())
+                                prop:value=move || key_input.get()
+                                on:input=move |event| key_input.set(event_target_value(&event))
+                            />
+                            <button
+                                type="submit"
+                                class="button primary"
+                                disabled=move || saving.get() || key_input.with(|key| key.trim().is_empty())
+                            >
+                                "Enregistrer la clé"
+                            </button>
+                        </form>
+                        <p class="help small">
+                            "Crée une clé sur "
+                            <a href=current.keys_url() on:click=open_keys_page>{current.keys_url().trim_start_matches("https://").split('/').next().unwrap_or_default().to_string()}</a>
+                            "."
+                        </p>
+                    }
+                        .into_any()
+                }
+            }}
+
+            <fieldset class="choices models">
+                <legend class="choices-title">"Modèle"</legend>
+                {move || {
+                    let current = provider();
+                    let chosen = ai().get(current).model.clone();
+                    AiModel::of(current)
+                        .enumerate()
+                        .map(|(index, model)| {
+                            let id = format!("model-{}-{index}", current.as_str());
+                            let checked = chosen == model.id;
+                            view! {
+                                <div class="choice">
+                                    <input
+                                        type="radio"
+                                        id=id.clone()
+                                        name="model"
+                                        prop:checked=checked
+                                        on:change=move |_| choose_model(model)
+                                    />
+                                    <label for=id class="model-choice">
+                                        <span class="model-line">
+                                            <span class="model-name">{model.name}</span>
+                                            {(model.id == current.default_model()).then(|| view! { <span class="badge">"recommandé"</span> })}
+                                        </span>
+                                        <span class="model-detail">
+                                            {format!("{} · environ {} par fiche", model.description, util::typical_draft_cost(&model))}
+                                        </span>
+                                    </label>
+                                </div>
+                            }
+                        })
+                        .collect_view()
+                }}
+            </fieldset>
+            <p class="help small">
+                {move || match provider() {
+                    AiProvider::Claude => "Avec un abonnement Claude Max ou Ultra, des crédits API mensuels sont inclus : active-les dans les réglages de facturation de claude.ai.",
+                    AiProvider::Openai => "L'API d'OpenAI est facturée à part de l'abonnement ChatGPT : ajoute du crédit sur platform.openai.com.",
+                }}
+            </p>
+        </section>
     }
-    if event.meta_key() {
-        parts.push(if util::is_mac() { "Command" } else { "Super" });
+}
+
+/// Version installée et mises à jour.
+fn updates_section() -> impl IntoView {
+    let update = RwSignal::new(None::<UpdateStatus>);
+    let busy = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    spawn_local(async move {
+        match api::update_status().await {
+            Ok(loaded) => update.set(Some(loaded)),
+            Err(err) => error.set(Some(err)),
+        }
+    });
+
+    let check = move |_| {
+        busy.set(true);
+        error.set(None);
+        spawn_local(async move {
+            match api::check_for_update().await {
+                Ok(loaded) => update.set(Some(loaded)),
+                Err(err) => error.set(Some(err)),
+            }
+            busy.set(false);
+        });
+    };
+    let install = move |_| {
+        busy.set(true);
+        error.set(None);
+        update.update(|update| {
+            if let Some(update) = update {
+                update.installing = true;
+            }
+        });
+        spawn_local(async move {
+            // En cas de succès, DBB redémarre : on ne revient ici qu'en cas d'erreur.
+            if let Err(err) = api::install_update().await {
+                error.set(Some(err));
+                if let Ok(loaded) = api::update_status().await {
+                    update.set(Some(loaded));
+                }
+            }
+            busy.set(false);
+        });
+    };
+
+    let summary = move || {
+        update.with(|update| match update {
+            None => String::new(),
+            Some(update) if update.installing => {
+                "Téléchargement et installation en cours : DBB va redémarrer.".to_string()
+            }
+            Some(update) => match &update.available {
+                Some(version) => format!(
+                    "La version {version} est disponible. Tu as la {}.",
+                    update.current
+                ),
+                None if update.checked_at.is_some() => {
+                    format!("DBB est à jour (version {}).", update.current)
+                }
+                None => format!("Version {} installée.", update.current),
+            },
+        })
+    };
+    let failure = move || {
+        error
+            .get()
+            .or_else(|| update.with(|update| update.as_ref().and_then(|u| u.error.clone())))
+    };
+    let available = move || {
+        update.with(|update| {
+            update
+                .as_ref()
+                .is_some_and(|update| update.available.is_some())
+        })
+    };
+    let where_icon = if util::is_mac() {
+        "sur son icône dans la barre des menus"
+    } else {
+        "sur son icône dans la zone de notification"
+    };
+
+    view! {
+        <section class="card" aria-labelledby="updates-title">
+            <h2 id="updates-title">"Mises à jour"</h2>
+            <p class="help">
+                "DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. "
+                "Quand c'est le cas, une pastille orange apparaît " {where_icon} "."
+            </p>
+            <p class="update-summary" role="status" aria-live="polite">
+                {move || available().then(|| view! { <span class="update-dot" aria-hidden="true"></span> })}
+                {summary}
+            </p>
+            {move || failure().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
+            {move || {
+                if available() {
+                    view! {
+                        <button type="button" class="button primary" disabled=move || busy.get() on:click=install>
+                            "Installer et redémarrer"
+                        </button>
+                    }
+                        .into_any()
+                } else {
+                    view! {
+                        <button type="button" class="button" disabled=move || busy.get() on:click=check>
+                            {move || if busy.get() { "Recherche…" } else { "Rechercher une mise à jour" }}
+                        </button>
+                    }
+                        .into_any()
+                }
+            }}
+        </section>
     }
-    // Une touche seule n'est acceptée que pour F1…F24.
-    if parts.is_empty() && !key.starts_with('F') {
-        return None;
-    }
-    parts.push(&key);
-    Some(parts.join("+"))
 }

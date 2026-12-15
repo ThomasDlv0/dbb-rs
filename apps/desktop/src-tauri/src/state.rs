@@ -1,7 +1,7 @@
 //! État partagé par les commandes et les fenêtres.
 
 use std::path::PathBuf;
-use std::sync::atomic::AtomicI64;
+use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
 
 use dbb_store::Store;
@@ -12,6 +12,8 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// Raccourci global enregistré, par exemple `Alt+Space`.
     pub shortcut: Mutex<String>,
+    /// Vrai pendant l'enregistrement d'un nouveau raccourci : l'actuel est désactivé.
+    pub shortcut_suspended: AtomicBool,
     /// Moment (en ms) où la barre de recherche a été affichée pour la dernière fois.
     pub palette_shown_at: AtomicI64,
 }
@@ -22,6 +24,7 @@ impl AppState {
             store: Mutex::new(store),
             data_dir,
             shortcut: Mutex::new(String::new()),
+            shortcut_suspended: AtomicBool::new(false),
             palette_shown_at: AtomicI64::new(0),
         }
     }

@@ -59,55 +59,32 @@ pub fn mod_key() -> &'static str {
 
 /// Rend un raccourci lisible : `Alt+Space` devient `⌥ Espace` sur Mac, `Alt+Espace` ailleurs.
 pub fn pretty_shortcut(accelerator: &str) -> String {
-    let mac = is_mac();
-    let parts: Vec<String> = accelerator
-        .split('+')
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let name = match part.to_ascii_lowercase().as_str() {
-                "alt" | "option" => {
-                    if mac {
-                        "⌥"
-                    } else {
-                        "Alt"
-                    }
-                }
-                "shift" => {
-                    if mac {
-                        "⇧"
-                    } else {
-                        "Maj"
-                    }
-                }
-                "control" | "ctrl" => {
-                    if mac {
-                        "⌃"
-                    } else {
-                        "Ctrl"
-                    }
-                }
-                "command" | "cmd" | "super" | "meta" => {
-                    if mac {
-                        "⌘"
-                    } else {
-                        "Win"
-                    }
-                }
-                "commandorcontrol" | "cmdorctrl" => {
-                    if mac {
-                        "⌘"
-                    } else {
-                        "Ctrl"
-                    }
-                }
-                "space" => "Espace",
-                _ => part,
-            };
-            name.to_string()
-        })
-        .collect();
-    parts.join(if mac { " " } else { "+" })
+    dbb_types::pretty_shortcut(accelerator, is_mac())
+}
+
+/// Un coût en dollars, lisible : « 4 centimes », « 0,1 centime », « 1,25 $ ».
+pub fn format_cost(usd: f64) -> String {
+    let cents = usd * 100.0;
+    if cents < 0.05 {
+        "moins de 0,1 centime".to_string()
+    } else if cents < 1.0 {
+        format!("{} centime", format!("{cents:.1}").replace('.', ","))
+    } else if cents < 100.0 {
+        let rounded = cents.round() as u64;
+        format!("{rounded} centime{}", if rounded > 1 { "s" } else { "" })
+    } else {
+        format!("{} $", format!("{usd:.2}").replace('.', ","))
+    }
+}
+
+/// Coût habituel d'une fiche rédigée par un modèle (≈ 2 500 tokens envoyés, 1 500 produits).
+pub fn typical_draft_cost(model: &dbb_types::AiModel) -> String {
+    format_cost(model.cost(2_500, 1_500))
+}
+
+/// Comme [`pretty_shortcut`], avec le nom de la touche tel qu'écrit sur le clavier.
+pub fn pretty_shortcut_labeled(accelerator: &str, label: Option<&str>) -> String {
+    dbb_types::pretty_shortcut_labeled(accelerator, label, is_mac())
 }
 
 /// Échappe un texte pour l'insérer dans du HTML.
@@ -186,6 +163,14 @@ pub fn query_param(query: &str, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn costs_are_readable() {
+        assert_eq!(format_cost(0.04), "4 centimes");
+        assert_eq!(format_cost(0.001), "0,1 centime");
+        assert_eq!(format_cost(0.0001), "moins de 0,1 centime");
+        assert_eq!(format_cost(1.234), "1,23 $");
+    }
 
     #[test]
     fn highlight_escapes_and_marks() {

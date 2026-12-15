@@ -4,7 +4,9 @@
 //! Tauri n'existe pas : les appels utilisent alors des fiches d'exemple en mémoire, et un
 //! bandeau « mode démo » le signale.
 
-use dbb_types::{Entry, EntryInput, SearchHit, Settings};
+use dbb_types::{
+    AiDraft, AiProvider, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -15,11 +17,30 @@ use crate::util;
 extern "C" {
     #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke, catch)]
     async fn tauri_invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "event"], js_name = listen, catch)]
+    async fn tauri_listen(
+        event: &str,
+        handler: &Closure<dyn FnMut(JsValue)>,
+    ) -> Result<JsValue, JsValue>;
 }
 
 /// Vrai quand l'interface tourne dans l'app de bureau.
 pub fn in_app() -> bool {
     js_sys::Reflect::has(&util::window(), &JsValue::from_str("__TAURI__")).unwrap_or(false)
+}
+
+/// Appelle `callback` chaque fois que l'app affiche la barre de recherche.
+pub fn on_palette_shown(callback: impl Fn() + 'static) {
+    if !in_app() {
+        return;
+    }
+    let handler = Closure::<dyn FnMut(JsValue)>::new(move |_event: JsValue| callback());
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = tauri_listen("palette-shown", &handler).await;
+        // L'écoute dure toute la vie de la fenêtre : on ne libère jamais ce gestionnaire.
+        handler.forget();
+    });
 }
 
 async fn call<A: Serialize, R: DeserializeOwned>(command: &str, args: &A) -> Result<R, String> {
@@ -155,18 +176,21 @@ pub async fn get_settings() -> Result<Settings, String> {
     call("get_settings", &NoArgs {}).await
 }
 
-pub async fn set_shortcut(shortcut: &str) -> Result<Settings, String> {
+/// Change le raccourci global. `label` : nom de la touche tel qu'écrit sur le clavier.
+pub async fn set_shortcut(shortcut: &str, label: Option<&str>) -> Result<Settings, String> {
     if !in_app() {
         return Ok(Settings {
             shortcut: shortcut.to_string(),
+            shortcut_label: label.map(str::to_string),
             ..demo::settings()
         });
     }
     #[derive(Serialize)]
     struct Args<'a> {
         shortcut: &'a str,
+        label: Option<&'a str>,
     }
-    call("set_shortcut", &Args { shortcut }).await
+    call("set_shortcut", &Args { shortcut, label }).await
 }
 
 pub async fn set_autostart(enabled: bool) -> Result<Settings, String> {
@@ -183,6 +207,138 @@ pub async fn set_autostart(enabled: bool) -> Result<Settings, String> {
     call("set_autostart", &Args { enabled }).await
 }
 
+/// Met le raccourci global en pause (pendant l'enregistrement d'un nouveau).
+pub async fn suspend_shortcut() {
+    if in_app() {
+        let _: Result<(), String> = call("suspend_shortcut", &NoArgs {}).await;
+    }
+}
+
+/// Réactive le raccourci global mis en pause.
+pub async fn resume_shortcut() {
+    if in_app() {
+        let _: Result<(), String> = call("resume_shortcut", &NoArgs {}).await;
+    }
+}
+
+/// Montre la base de fiches dans le Finder (ou l'explorateur de fichiers).
+pub async fn open_data_folder() -> Result<(), String> {
+    if !in_app() {
+        return Ok(());
+    }
+    call("open_data_folder", &NoArgs {}).await
+}
+
+/// Choisit le fournisseur utilisé par le bouton IA.
+pub async fn ai_set_provider(provider: AiProvider) -> Result<Settings, String> {
+    if !in_app() {
+        return Ok(demo::update_ai(|ai| ai.provider = provider));
+    }
+    #[derive(Serialize)]
+    struct Args {
+        provider: AiProvider,
+    }
+    call("ai_set_provider", &Args { provider }).await
+}
+
+/// Range une clé d'API dans le trousseau du système.
+pub async fn ai_save_key(provider: AiProvider, key: &str) -> Result<Settings, String> {
+    if !in_app() {
+        let hint: String = key
+            .chars()
+            .rev()
+            .take(4)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        return Ok(demo::update_ai(|ai| {
+            let settings = match provider {
+                AiProvider::Claude => &mut ai.claude,
+                AiProvider::Openai => &mut ai.openai,
+            };
+            settings.has_key = true;
+            settings.key_hint = Some(hint);
+        }));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        provider: AiProvider,
+        key: &'a str,
+    }
+    call("ai_save_key", &Args { provider, key }).await
+}
+
+pub async fn ai_remove_key(provider: AiProvider) -> Result<Settings, String> {
+    if !in_app() {
+        return Ok(demo::update_ai(|ai| {
+            let settings = match provider {
+                AiProvider::Claude => &mut ai.claude,
+                AiProvider::Openai => &mut ai.openai,
+            };
+            settings.has_key = false;
+            settings.key_hint = None;
+        }));
+    }
+    #[derive(Serialize)]
+    struct Args {
+        provider: AiProvider,
+    }
+    call("ai_remove_key", &Args { provider }).await
+}
+
+pub async fn ai_set_model(provider: AiProvider, model: &str) -> Result<Settings, String> {
+    if !in_app() {
+        let model = model.to_string();
+        return Ok(demo::update_ai(move |ai| match provider {
+            AiProvider::Claude => ai.claude.model = model,
+            AiProvider::Openai => ai.openai.model = model,
+        }));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        provider: AiProvider,
+        model: &'a str,
+    }
+    call("ai_set_model", &Args { provider, model }).await
+}
+
+/// Demande à l'IA un brouillon de fiche, ou de compléter la fiche en cours.
+pub async fn ai_draft(request: &AiRequest) -> Result<AiDraft, String> {
+    if !in_app() {
+        return Ok(demo::draft(request));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        request: &'a AiRequest,
+    }
+    call("ai_draft", &Args { request }).await
+}
+
+/// Où en sont les mises à jour de DBB.
+pub async fn update_status() -> Result<UpdateStatus, String> {
+    if !in_app() {
+        return Ok(demo::update_status());
+    }
+    call("update_status", &NoArgs {}).await
+}
+
+/// Cherche tout de suite une nouvelle version.
+pub async fn check_for_update() -> Result<UpdateStatus, String> {
+    if !in_app() {
+        return Ok(demo::update_status());
+    }
+    call("check_for_update", &NoArgs {}).await
+}
+
+/// Installe la nouvelle version ; DBB redémarre, l'appel ne revient qu'en cas d'erreur.
+pub async fn install_update() -> Result<(), String> {
+    if !in_app() {
+        return Err("Le mode démo ne s'installe pas.".to_string());
+    }
+    call("install_update", &NoArgs {}).await
+}
+
 /// Données d'exemple pour le mode démo (interface ouverte dans un navigateur).
 mod demo {
     use std::cell::RefCell;
@@ -195,6 +351,17 @@ mod demo {
 
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
+        static AI: RefCell<dbb_types::AiSettings> = RefCell::new(dbb_types::AiSettings {
+            provider: dbb_types::AiProvider::Claude,
+            claude: dbb_types::ProviderSettings {
+                model: dbb_types::AiProvider::Claude.default_model().to_string(),
+                ..Default::default()
+            },
+            openai: dbb_types::ProviderSettings {
+                model: dbb_types::AiProvider::Openai.default_model().to_string(),
+                ..Default::default()
+            },
+        });
     }
 
     fn now() -> i64 {
@@ -336,6 +503,55 @@ mod demo {
             autostart: false,
             data_dir: "(mode démo, rien n'est enregistré)".to_string(),
             version: "démo".to_string(),
+            entry_count: ENTRIES.with(|entries| entries.borrow().len() as i64),
+            shortcut_label: None,
+            ai: AI.with(|ai| ai.borrow().clone()),
+        }
+    }
+
+    /// En mode démo, une mise à jour fictive est disponible, pour voir l'interface.
+    pub fn update_status() -> dbb_types::UpdateStatus {
+        dbb_types::UpdateStatus {
+            current: "0.1.0".to_string(),
+            available: Some("0.2.0".to_string()),
+            checked_at: Some(0),
+            ..Default::default()
+        }
+    }
+
+    /// Modifie les réglages IA du mode démo et renvoie les réglages à jour.
+    pub fn update_ai(change: impl FnOnce(&mut dbb_types::AiSettings)) -> Settings {
+        AI.with(|ai| change(&mut ai.borrow_mut()));
+        settings()
+    }
+
+    /// Brouillon factice : en mode démo, rien n'est envoyé à l'IA.
+    pub fn draft(request: &dbb_types::AiRequest) -> dbb_types::AiDraft {
+        let first_line = request
+            .source
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or("Fiche de démonstration");
+        let current_body = request
+            .current
+            .as_ref()
+            .map(|current| current.body.trim().to_string())
+            .unwrap_or_default();
+        dbb_types::AiDraft {
+            kind: EntryKind::Fix,
+            title: first_line.trim().chars().take(70).collect(),
+            tags: vec!["demo".to_string()],
+            body: format!(
+                "{current_body}\n\n## Ajout de l'IA\n\n{}\n\nBrouillon de démonstration : dans l'app, l'IA rédige ici la vraie fiche.\n",
+                request.source.trim()
+            )
+            .trim_start()
+            .to_string(),
+            provider: AI.with(|ai| ai.borrow().provider),
+            model: "démo".to_string(),
+            input_tokens: 0,
+            output_tokens: 0,
+            cost_usd: 0.0,
         }
     }
 

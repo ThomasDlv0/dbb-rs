@@ -1,0 +1,149 @@
+name: Release
+
+# Publier une nouvelle version de DBB :
+#   1. monter `version` dans le Cargo.toml de la racine (section [workspace.package]) ;
+#   2. committer, puis : git tag v0.2.0 && git push origin main v0.2.0
+# Ce workflow construit l'app pour macOS, Windows et Linux, signe les paquets de mise à
+# jour et publie la release. Les DBB déjà installés la proposent alors d'eux-mêmes
+# (pastille orange sur l'icône du menu).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    name: Préparer la release
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.release.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond à la version de l'app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version du Cargo.toml."
+            exit 1
+          fi
+
+      - name: Créer la release en brouillon
+        id: release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = process.env.GITHUB_REF_NAME;
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: tag,
+              name: `DBB ${tag}`,
+              draft: true,
+              prerelease: false,
+              body: [
+                "## Installer DBB",
+                "",
+                "- **Mac** (Apple Silicon et Intel) : le fichier `.dmg`. Glisse DBB dans Applications.",
+                "- **Windows** : le fichier `-setup.exe`.",
+                "- **Linux** : le fichier `.AppImage` (ou `.deb` pour Debian et Ubuntu).",
+                "",
+                "Au premier lancement, ton système peut afficher un avertissement car l'app n'est pas signée par un éditeur reconnu : la marche à suivre est dans le [README](https://github.com/" + context.repo.owner + "/" + context.repo.repo + "#installer-dbb).",
+                "",
+                "Déjà installé ? DBB se met à jour tout seul : une pastille orange apparaît sur son icône dans la barre des menus.",
+              ].join("\n"),
+            });
+            return data.id;
+
+  build:
+    name: Construire (${{ matrix.name }})
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
+            args: --target universal-apple-darwin --bundles app,dmg
+          - name: Windows
+            os: windows-latest
+            rust-targets: wasm32-unknown-unknown
+            args: --bundles nsis
+          - name: Linux
+            os: ubuntu-22.04
+            rust-targets: wasm32-unknown-unknown
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev patchelf xdg-utils
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      # L'interface (Rust compilé en WebAssembly) se construit avec Trunk.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Installer la CLI Tauri
+        run: npm install --global @tauri-apps/cli@2.13.1
+
+      - name: Construire, signer et joindre à la release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Clé privée qui signe les mises à jour (secret du dépôt, sans mot de passe).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: apps/desktop
+          tauriScript: tauri
+          releaseId: ${{ needs.create-release.outputs.release-id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          updaterJsonPreferNsis: true
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+  publish:
+    name: Publier la release
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      # Publiée seulement quand les trois systèmes sont prêts : les apps installées ne
+      # voient jamais une release incomplète.
+      - uses: actions/github-script@v7
+        env:
+          RELEASE_ID: ${{ needs.create-release.outputs.release-id }}
+        with:
+          script: |
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number(process.env.RELEASE_ID),
+              draft: false,
+              make_latest: "true",
+            });

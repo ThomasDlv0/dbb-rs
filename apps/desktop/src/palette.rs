@@ -197,13 +197,21 @@ pub fn Palette() -> impl IntoView {
         }
     });
 
-    // Quand la barre réapparaît : curseur dans le champ, texte sélectionné, résultats à jour.
-    let _ = window_event_listener(ev::focus, move |_| {
+    // Chaque fois que l'app affiche la barre : curseur dans le champ, texte sélectionné et
+    // résultats à jour (une fiche a pu être ajoutée ou modifiée entre-temps).
+    api::on_palette_shown(move || {
         if let Some(input) = input_ref.get_untracked() {
             let _ = input.focus();
             input.select();
         }
         run_search();
+    });
+
+    // Revenir sur la fenêtre remet aussi le curseur dans le champ.
+    let _ = window_event_listener(ev::focus, move |_| {
+        if let Some(input) = input_ref.get_untracked() {
+            let _ = input.focus();
+        }
     });
 
     Effect::new(move |_| {
@@ -283,6 +291,23 @@ pub fn Palette() -> impl IntoView {
                         <path d="M12 5v14M5 12h14" />
                     </svg>
                 </button>
+                <button
+                    type="button"
+                    class="icon-button"
+                    title=format!("Réglages ({mod_key} ,)")
+                    aria-label="Réglages"
+                    on:click=move |_| {
+                        spawn_local(async {
+                            let _ = api::open_settings().await;
+                        })
+                    }
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                        <circle cx="15" cy="7" r="2" />
+                        <circle cx="9" cy="17" r="2" />
+                    </svg>
+                </button>
             </div>
 
             {move || error.get().map(|message| view! { <p class="error-banner" role="alert">{message}</p> })}
@@ -320,6 +345,7 @@ pub fn Palette() -> impl IntoView {
                 </span>
                 <span><kbd>{mod_key}</kbd><kbd>"↵"</kbd>" modifier"</span>
                 <span><kbd>{mod_key}</kbd><kbd>"N"</kbd>" nouvelle fiche"</span>
+                <span><kbd>{mod_key}</kbd><kbd>","</kbd>" réglages"</span>
                 <span><kbd>"Échap"</kbd>" fermer"</span>
             </footer>
             <div class="toast" role="status" aria-live="polite">{move || toast.get()}</div>

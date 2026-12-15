@@ -33,5 +33,16 @@
     "macOS": {
       "minimumSystemVersion": "11.0"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU5MzUzODdDNDhGNjRDNDcKUldSSFRQWklmRGcxV1c3SjFTUE9nYnBXQzFuSGdkUW9iZDJLc1FnTzFtb1VhVTNCUDB5cTdpUloK",
+      "endpoints": [
+        "https://github.com/ThomasDlv0/dbb-rs/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

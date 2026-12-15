@@ -5,14 +5,19 @@ use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
 
+use crate::shortcut;
 use crate::state::AppState;
 
 const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
+
+/// Événement envoyé à l'interface chaque fois que la barre de recherche s'affiche :
+/// elle remet alors le curseur dans le champ et actualise les résultats.
+const PALETTE_SHOWN_EVENT: &str = "palette-shown";
 
 /// Délai pendant lequel on ignore la perte de focus juste après l'affichage : certains
 /// systèmes envoient un « focus perdu » parasite au moment où la fenêtre apparaît.
@@ -63,6 +68,7 @@ pub fn show_palette(app: &AppHandle) {
     place_on_active_screen(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = app.emit(PALETTE_SHOWN_EVENT, ());
 }
 
 pub fn hide_palette(app: &AppHandle) {
@@ -143,6 +149,13 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
     .min_inner_size(480.0, 420.0)
     .center()
     .build()?;
+    // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            shortcut::resume(&handle);
+        }
+    });
     window.set_focus()
 }
 

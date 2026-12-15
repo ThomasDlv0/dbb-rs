@@ -3,14 +3,16 @@
 //! Elles sont toutes asynchrones : Tauri les exécute alors hors du fil principal, ce qui
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
-use dbb_types::{Entry, EntryInput, SearchHit, Settings};
+use dbb_types::{
+    AiDraft, AiProvider, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+};
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{shortcut, windows};
+use crate::{ai, shortcut, tray, updater, windows};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -38,13 +40,26 @@ pub async fn get_entry(state: State<'_, AppState>, id: String) -> CommandResult<
 }
 
 #[tauri::command]
-pub async fn save_entry(state: State<'_, AppState>, input: EntryInput) -> CommandResult<Entry> {
-    state.store()?.save(input).map_err(message)
+pub async fn save_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: EntryInput,
+) -> CommandResult<Entry> {
+    let entry = state.store()?.save(input).map_err(message)?;
+    // Le menu de l'icône affiche le nombre de fiches.
+    tray::refresh(&app);
+    Ok(entry)
 }
 
 #[tauri::command]
-pub async fn delete_entry(state: State<'_, AppState>, id: String) -> CommandResult<()> {
-    state.store()?.delete(&id).map_err(message)
+pub async fn delete_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CommandResult<()> {
+    state.store()?.delete(&id).map_err(message)?;
+    tray::refresh(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -102,8 +117,11 @@ pub async fn set_shortcut(
     app: AppHandle,
     state: State<'_, AppState>,
     shortcut: String,
+    label: Option<String>,
 ) -> CommandResult<Settings> {
-    shortcut::change(&app, &shortcut)?;
+    let result = shortcut::change(&app, &shortcut, label.as_deref());
+    tray::refresh(&app);
+    result?;
     Ok(current_settings(&app, &state))
 }
 
@@ -120,7 +138,98 @@ pub async fn set_autostart(
         autolaunch.disable()
     };
     result.map_err(message)?;
+    tray::refresh(&app);
     Ok(current_settings(&app, &state))
+}
+
+/// Choisit le fournisseur utilisé par le bouton IA (Claude ou ChatGPT).
+#[tauri::command]
+pub async fn ai_set_provider(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    provider: AiProvider,
+) -> CommandResult<Settings> {
+    ai::set_provider(&state, provider)?;
+    Ok(current_settings(&app, &state))
+}
+
+/// Range une clé d'API dans le trousseau du système.
+#[tauri::command]
+pub async fn ai_save_key(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    provider: AiProvider,
+    key: String,
+) -> CommandResult<Settings> {
+    ai::save_key(&state, provider, &key)?;
+    Ok(current_settings(&app, &state))
+}
+
+#[tauri::command]
+pub async fn ai_remove_key(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    provider: AiProvider,
+) -> CommandResult<Settings> {
+    ai::remove_key(&state, provider)?;
+    Ok(current_settings(&app, &state))
+}
+
+#[tauri::command]
+pub async fn ai_set_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    provider: AiProvider,
+    model: String,
+) -> CommandResult<Settings> {
+    ai::set_model(&state, provider, &model)?;
+    Ok(current_settings(&app, &state))
+}
+
+/// Demande à l'IA un brouillon de fiche, ou de compléter la fiche en cours.
+#[tauri::command]
+pub async fn ai_draft(state: State<'_, AppState>, request: AiRequest) -> CommandResult<AiDraft> {
+    ai::draft(&state, request).await
+}
+
+/// Met le raccourci global en pause pendant l'enregistrement d'un nouveau.
+#[tauri::command]
+pub async fn suspend_shortcut(app: AppHandle) -> CommandResult<()> {
+    shortcut::suspend(&app);
+    Ok(())
+}
+
+/// Réactive le raccourci global après un enregistrement annulé.
+#[tauri::command]
+pub async fn resume_shortcut(app: AppHandle) -> CommandResult<()> {
+    shortcut::resume(&app);
+    Ok(())
+}
+
+/// Montre la base de fiches dans le Finder (ou l'explorateur de fichiers).
+#[tauri::command]
+pub async fn open_data_folder(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
+    app.opener()
+        .reveal_item_in_dir(state.data_dir.join("dbb.sqlite3"))
+        .map_err(message)
+}
+
+/// Où en sont les mises à jour (version installée, version disponible).
+#[tauri::command]
+pub async fn update_status(app: AppHandle) -> CommandResult<UpdateStatus> {
+    Ok(updater::status(&app))
+}
+
+/// Cherche tout de suite une nouvelle version.
+#[tauri::command]
+pub async fn check_for_update(app: AppHandle) -> CommandResult<UpdateStatus> {
+    Ok(updater::check(&app).await)
+}
+
+/// Installe la nouvelle version puis relance DBB.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> CommandResult<()> {
+    updater::install(&app).await
 }
 
 fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
@@ -133,5 +242,12 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         data_dir: state.data_dir.display().to_string(),
         version: app.package_info().version.to_string(),
+        entry_count: state
+            .store()
+            .ok()
+            .and_then(|store| store.count().ok())
+            .unwrap_or(0),
+        shortcut_label: shortcut::label(state),
+        ai: ai::settings(state),
     }
 }

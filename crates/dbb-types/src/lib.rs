@@ -13,6 +13,15 @@ pub const HIGHLIGHT_END: char = '\u{3}';
 /// Raccourci clavier par défaut pour ouvrir la barre de recherche.
 pub const DEFAULT_SHORTCUT: &str = "Alt+Space";
 
+/// Raccourcis proposés dans le menu et les réglages. Ils utilisent la barre d'espace, au
+/// même endroit sur tous les claviers (AZERTY, QWERTY…), et évitent ceux réservés par les
+/// systèmes (⌘ Espace : Spotlight, ⌃ Espace : changement de langue du clavier sur Mac).
+pub const SHORTCUT_PRESETS: [&str; 3] = [
+    DEFAULT_SHORTCUT,
+    "Alt+Shift+Space",
+    "Shift+CommandOrControl+Space",
+];
+
 /// Le type d'une fiche.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -118,6 +127,376 @@ pub struct Settings {
     /// Dossier où l'app range sa base de données.
     pub data_dir: String,
     pub version: String,
+    /// Nombre de fiches enregistrées.
+    pub entry_count: i64,
+    /// Nom de la touche du raccourci tel qu'il est écrit sur le clavier de l'utilisateur
+    /// (sur un clavier AZERTY, la touche notée `KeyZ` porte un « W »).
+    pub shortcut_label: Option<String>,
+    /// Réglages de l'assistant IA (Claude ou ChatGPT).
+    pub ai: AiSettings,
+}
+
+/// Où en sont les mises à jour de l'app (publiées sur GitHub Releases).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct UpdateStatus {
+    /// Version installée.
+    pub current: String,
+    /// Version plus récente disponible, s'il y en a une.
+    pub available: Option<String>,
+    /// Notes de la nouvelle version.
+    pub notes: Option<String>,
+    /// Vrai pendant une vérification.
+    pub checking: bool,
+    /// Vrai pendant le téléchargement et l'installation.
+    pub installing: bool,
+    /// Dernière erreur, à afficher telle quelle.
+    pub error: Option<String>,
+    /// Date de la dernière vérification réussie, en millisecondes depuis 1970.
+    pub checked_at: Option<i64>,
+}
+
+/// Fournisseur de l'assistant IA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiProvider {
+    /// Claude, d'Anthropic.
+    #[default]
+    Claude,
+    /// ChatGPT (modèles GPT), d'OpenAI.
+    Openai,
+}
+
+impl AiProvider {
+    pub const ALL: [AiProvider; 2] = [AiProvider::Claude, AiProvider::Openai];
+
+    /// Identifiant stable, utilisé dans les réglages.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "claude",
+            AiProvider::Openai => "openai",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|provider| provider.as_str() == value)
+    }
+
+    /// Nom affiché.
+    pub fn label(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "Claude",
+            AiProvider::Openai => "ChatGPT",
+        }
+    }
+
+    /// Entreprise qui reçoit le texte envoyé.
+    pub fn company(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "Anthropic",
+            AiProvider::Openai => "OpenAI",
+        }
+    }
+
+    /// Début de toute clé d'API de ce fournisseur.
+    pub fn key_prefix(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "sk-ant-",
+            AiProvider::Openai => "sk-",
+        }
+    }
+
+    /// Page où l'on crée une clé d'API.
+    pub fn keys_url(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "https://platform.claude.com/settings/keys",
+            AiProvider::Openai => "https://platform.openai.com/api-keys",
+        }
+    }
+
+    /// Modèle utilisé tant qu'on n'en a pas choisi d'autre.
+    pub fn default_model(self) -> &'static str {
+        match self {
+            AiProvider::Claude => "claude-opus-5-5",
+            AiProvider::Openai => "gpt-6.2-sol",
+        }
+    }
+}
+
+/// Modèles proposés, du plus capable au plus économique, avec leur prix en dollars par
+/// million de tokens (entrée, sortie).
+pub const AI_MODELS: [AiModel; 6] = [
+    AiModel {
+        provider: AiProvider::Claude,
+        id: "claude-opus-5-5",
+        name: "Claude Opus 5.5",
+        description: "le plus capable",
+        input_price: 4.0,
+        output_price: 20.0,
+    },
+    AiModel {
+        provider: AiProvider::Claude,
+        id: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        description: "équilibré",
+        input_price: 2.0,
+        output_price: 10.0,
+    },
+    AiModel {
+        provider: AiProvider::Claude,
+        id: "claude-haiku-5-5",
+        name: "Claude Haiku 5.5",
+        description: "le plus rapide et le moins cher",
+        input_price: 0.10,
+        output_price: 0.50,
+    },
+    AiModel {
+        provider: AiProvider::Openai,
+        id: "gpt-6.3-astra",
+        name: "GPT-6.3 Astra",
+        description: "le plus capable",
+        input_price: 8.0,
+        output_price: 40.0,
+    },
+    AiModel {
+        provider: AiProvider::Openai,
+        id: "gpt-6.2-sol",
+        name: "GPT-6.2 Sol",
+        description: "équilibré",
+        input_price: 2.0,
+        output_price: 10.0,
+    },
+    AiModel {
+        provider: AiProvider::Openai,
+        id: "gpt-6-luna",
+        name: "GPT-6 Luna",
+        description: "le plus rapide et le moins cher",
+        input_price: 0.10,
+        output_price: 0.50,
+    },
+];
+
+/// Un modèle d'IA proposé dans les réglages.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AiModel {
+    pub provider: AiProvider,
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    /// Prix en dollars par million de tokens envoyés.
+    pub input_price: f64,
+    /// Prix en dollars par million de tokens produits.
+    pub output_price: f64,
+}
+
+impl AiModel {
+    /// Les modèles d'un fournisseur, dans l'ordre d'affichage.
+    pub fn of(provider: AiProvider) -> impl Iterator<Item = AiModel> {
+        AI_MODELS
+            .into_iter()
+            .filter(move |model| model.provider == provider)
+    }
+
+    /// Retrouve un modèle par son identifiant, même daté (`gpt-6.2-sol-2026-06-01`) ;
+    /// à défaut, le modèle par défaut du fournisseur.
+    pub fn find(provider: AiProvider, id: &str) -> AiModel {
+        Self::of(provider)
+            .find(|model| id == model.id || id.starts_with(&format!("{}-", model.id)))
+            .or_else(|| Self::of(provider).find(|model| model.id == provider.default_model()))
+            .unwrap_or(AI_MODELS[0])
+    }
+
+    /// Coût en dollars d'un appel.
+    pub fn cost(&self, input_tokens: u64, output_tokens: u64) -> f64 {
+        (input_tokens as f64 * self.input_price + output_tokens as f64 * self.output_price)
+            / 1_000_000.0
+    }
+}
+
+/// Réglages d'un fournisseur, tels qu'affichés dans la fenêtre Réglages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ProviderSettings {
+    /// Vrai si une clé d'API est enregistrée (la clé elle-même ne quitte jamais l'app native).
+    pub has_key: bool,
+    /// Les 4 derniers caractères de la clé, pour la reconnaître.
+    pub key_hint: Option<String>,
+    /// Identifiant du modèle choisi.
+    pub model: String,
+}
+
+/// Réglages de l'assistant IA.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct AiSettings {
+    /// Fournisseur utilisé par le bouton IA de l'éditeur.
+    pub provider: AiProvider,
+    pub claude: ProviderSettings,
+    pub openai: ProviderSettings,
+}
+
+impl AiSettings {
+    pub fn get(&self, provider: AiProvider) -> &ProviderSettings {
+        match provider {
+            AiProvider::Claude => &self.claude,
+            AiProvider::Openai => &self.openai,
+        }
+    }
+
+    /// Le modèle choisi pour le fournisseur actif.
+    pub fn current_model(&self) -> AiModel {
+        AiModel::find(self.provider, &self.get(self.provider).model)
+    }
+}
+
+/// Brouillon de fiche rédigé par l'IA, à relire avant d'enregistrer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AiDraft {
+    pub kind: EntryKind,
+    pub title: String,
+    pub tags: Vec<String>,
+    pub body: String,
+    pub provider: AiProvider,
+    /// Modèle qui a répondu.
+    pub model: String,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Coût estimé de l'appel, en dollars.
+    pub cost_usd: f64,
+}
+
+/// Ce que l'éditeur envoie pour demander une fiche à l'IA.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct AiRequest {
+    /// Notes brutes à intégrer, ou consigne (« ajoute la cause », « plus court »…).
+    pub source: String,
+    /// Consigne supplémentaire, facultative.
+    pub instruction: String,
+    /// La fiche en cours d'édition, si elle a déjà du contenu : l'IA la complète.
+    pub current: Option<EntryInput>,
+}
+
+/// Rend un raccourci lisible, dans l'ordre habituel du système :
+/// `Alt+Space` devient `⌥ Espace` sur Mac et `Alt+Espace` ailleurs.
+pub fn pretty_shortcut(accelerator: &str, mac: bool) -> String {
+    pretty_shortcut_labeled(accelerator, None, mac)
+}
+
+/// Comme [`pretty_shortcut`], avec le nom de la touche tel qu'il est écrit sur le clavier
+/// de l'utilisateur quand on le connaît (`KeyZ` affiché « W » sur un clavier AZERTY).
+pub fn pretty_shortcut_labeled(accelerator: &str, key_label: Option<&str>, mac: bool) -> String {
+    let (modifiers, keys) = shortcut_parts(accelerator, mac);
+    let mut parts = modifiers;
+    match key_label.map(str::trim).filter(|label| !label.is_empty()) {
+        Some(label) if !keys.is_empty() => parts.push(label.to_uppercase()),
+        _ => parts.extend(keys),
+    }
+    parts.join(if mac { " " } else { "+" })
+}
+
+/// Sépare un raccourci en touches de modification (dans l'ordre du système) et touches.
+fn shortcut_parts(accelerator: &str, mac: bool) -> (Vec<String>, Vec<String>) {
+    let mut modifiers: Vec<(u8, &str)> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    for part in accelerator
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+    {
+        let modifier = match part.to_ascii_lowercase().as_str() {
+            "control" | "ctrl" => Some((0, if mac { "⌃" } else { "Ctrl" })),
+            "alt" | "option" => Some((1, if mac { "⌥" } else { "Alt" })),
+            "shift" => Some((2, if mac { "⇧" } else { "Maj" })),
+            "command" | "cmd" | "super" | "meta" => Some((3, if mac { "⌘" } else { "Win" })),
+            "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => {
+                Some(if mac { (3, "⌘") } else { (0, "Ctrl") })
+            }
+            _ => None,
+        };
+        match modifier {
+            Some(modifier) if !modifiers.contains(&modifier) => modifiers.push(modifier),
+            Some(_) => {}
+            None => keys.push(key_label(part)),
+        }
+    }
+    modifiers.sort_by_key(|(rank, _)| *rank);
+    let modifiers = modifiers
+        .into_iter()
+        .map(|(_, label)| label.to_string())
+        .collect();
+    (modifiers, keys)
+}
+
+/// Vrai si deux raccourcis désignent la même combinaison, quels que soient l'ordre et
+/// l'écriture (`Shift+Alt+Space` = `alt+shift+space`).
+pub fn same_shortcut(a: &str, b: &str, mac: bool) -> bool {
+    canonical_shortcut(a, mac) == canonical_shortcut(b, mac)
+}
+
+fn canonical_shortcut(accelerator: &str, mac: bool) -> Vec<String> {
+    let mut parts: Vec<String> = accelerator
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let lower = part.to_ascii_lowercase();
+            let canonical = match lower.as_str() {
+                "control" | "ctrl" => "control",
+                "alt" | "option" => "alt",
+                "shift" => "shift",
+                "command" | "cmd" | "super" | "meta" => "super",
+                "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => {
+                    if mac {
+                        "super"
+                    } else {
+                        "control"
+                    }
+                }
+                other => other
+                    .strip_prefix("key")
+                    .or_else(|| other.strip_prefix("digit"))
+                    .unwrap_or(other),
+            };
+            canonical.to_string()
+        })
+        .collect();
+    parts.sort();
+    parts.dedup();
+    parts
+}
+
+/// Nom affiché d'une touche (`Space` → `Espace`, `KeyK` → `K`, `Comma` → `,`…).
+fn key_label(key: &str) -> String {
+    let label = match key.to_ascii_lowercase().as_str() {
+        "space" => "Espace",
+        "enter" | "return" => "Entrée",
+        "backquote" => "`",
+        "minus" => "-",
+        "equal" => "=",
+        "bracketleft" => "[",
+        "bracketright" => "]",
+        "backslash" => "\\",
+        "semicolon" => ";",
+        "quote" => "'",
+        "comma" => ",",
+        "period" => ".",
+        "slash" => "/",
+        "arrowup" | "up" => "↑",
+        "arrowdown" | "down" => "↓",
+        "arrowleft" | "left" => "←",
+        "arrowright" | "right" => "→",
+        "home" => "Début",
+        "end" => "Fin",
+        "pageup" => "Page ↑",
+        "pagedown" => "Page ↓",
+        _ => {
+            let name = key
+                .strip_prefix("Key")
+                .or_else(|| key.strip_prefix("Digit"))
+                .unwrap_or(key);
+            return name.to_uppercase();
+        }
+    };
+    label.to_string()
 }
 
 /// Normalise des tags : minuscules, sans `#`, espaces remplacés par `-`, sans doublons.
@@ -173,5 +552,73 @@ mod tests {
             assert_eq!(EntryKind::parse(kind.as_str()), Some(kind));
         }
         assert_eq!(EntryKind::parse("autre"), None);
+    }
+
+    #[test]
+    fn shortcuts_are_shown_like_the_system_does() {
+        assert_eq!(pretty_shortcut("Alt+Space", true), "⌥ Espace");
+        assert_eq!(pretty_shortcut("Alt+Space", false), "Alt+Espace");
+        assert_eq!(
+            pretty_shortcut("Shift+CommandOrControl+Space", true),
+            "⇧ ⌘ Espace"
+        );
+        assert_eq!(
+            pretty_shortcut("Shift+CommandOrControl+Space", false),
+            "Ctrl+Maj+Espace"
+        );
+        assert_eq!(pretty_shortcut("Command+Control+KeyK", true), "⌃ ⌘ K");
+        assert_eq!(pretty_shortcut("Control+Alt+Comma", false), "Ctrl+Alt+,");
+    }
+
+    #[test]
+    fn shortcuts_compare_regardless_of_order_and_case() {
+        assert!(same_shortcut("Alt+Shift+Space", "shift+ALT+space", true));
+        assert!(same_shortcut(
+            "Shift+CommandOrControl+Space",
+            "Command+Shift+Space",
+            true
+        ));
+        assert!(!same_shortcut(
+            "Shift+CommandOrControl+Space",
+            "Super+Shift+Space",
+            false
+        ));
+        assert!(same_shortcut("Control+Alt+KeyK", "Control+Alt+K", false));
+        assert!(!same_shortcut("Alt+Space", "Alt+Shift+Space", true));
+    }
+
+    #[test]
+    fn shortcut_label_follows_the_keyboard_layout() {
+        assert_eq!(
+            pretty_shortcut_labeled("Command+Shift+Z", Some("w"), true),
+            "⇧ ⌘ W"
+        );
+        assert_eq!(
+            pretty_shortcut_labeled("Control+Alt+KeyQ", None, false),
+            "Ctrl+Alt+Q"
+        );
+        assert_eq!(
+            pretty_shortcut_labeled("Alt+Space", Some(" "), true),
+            "⌥ Espace"
+        );
+    }
+
+    #[test]
+    fn ai_cost_is_computed_per_million_tokens() {
+        let haiku = AiModel::find(AiProvider::Claude, "claude-haiku-5-5");
+        assert!((haiku.cost(2_000, 1_000) - 0.0007).abs() < 1e-9);
+        assert_eq!(
+            AiModel::find(AiProvider::Claude, "inconnu").id,
+            "claude-opus-5-5"
+        );
+        assert_eq!(
+            AiModel::find(AiProvider::Openai, "gpt-6.2-sol-2026-06-01").id,
+            "gpt-6.2-sol"
+        );
+        assert_eq!(
+            AiModel::find(AiProvider::Openai, "inconnu").id,
+            "gpt-6.2-sol"
+        );
+        assert_eq!(AiModel::of(AiProvider::Openai).count(), 3);
     }
 }

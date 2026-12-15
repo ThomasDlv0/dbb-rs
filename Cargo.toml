@@ -13,7 +13,7 @@ default-members = ["crates/dbb-types", "crates/dbb-store"]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-repository = "https://github.com/ThomasDlv0/dbb"
+repository = "https://github.com/ThomasDlv0/dbb-rs"
 
 [workspace.dependencies]
 dbb-types = { path = "crates/dbb-types" }

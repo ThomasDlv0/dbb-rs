@@ -5,6 +5,7 @@
 
 mod api;
 mod app;
+mod diff;
 mod editor;
 mod markdown;
 mod palette;

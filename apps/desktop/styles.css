@@ -854,6 +854,396 @@ mark {
   overflow-wrap: anywhere;
 }
 
+.help.small {
+  margin: var(--s3) 0 0;
+  font-size: 13px;
+}
+
+/* Choix du raccourci */
+
+.choices {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border-radius: var(--radius-s);
+}
+
+.choice:hover {
+  background: var(--bg-hover);
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.choice label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+kbd.shortcut {
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.badge {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kind-fix-text);
+  background: var(--kind-fix-bg);
+  border-radius: 999px;
+}
+
+.recorder {
+  margin-top: var(--s3);
+  padding: var(--s3);
+  background: var(--bg-subtle);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+}
+
+.recorder .help {
+  margin-bottom: var(--s2);
+}
+
+.shortcut-input.listening {
+  border: 2px solid var(--primary);
+}
+
+.shortcut-input.listening::placeholder {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.recorder-hint {
+  min-height: 1.5em;
+  margin: var(--s2) 0 0;
+  font-size: 13px;
+  color: var(--kind-snippet-text);
+}
+
+.recorder-hint:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+/* Petits boutons, champs texte communs */
+
+.button.small {
+  min-height: 30px;
+  padding: 0 var(--s3);
+  font-size: 13px;
+}
+
+.text-input {
+  flex: 1;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+
+.text-input::placeholder {
+  color: var(--text-muted);
+}
+
+.checkbox.small {
+  font-size: 14px;
+}
+
+/* Claude dans les réglages */
+
+.key-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.key-status code {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.badge.ok {
+  color: var(--kind-note-text);
+  background: var(--kind-note-bg);
+}
+
+.choices-title {
+  margin-top: var(--s4);
+  margin-bottom: var(--s1);
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.model-name {
+  font-weight: 600;
+}
+
+.model-detail {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Bouton IA de l'éditeur, bulle et surlignage de ce que l'IA a écrit */
+
+.editor-main {
+  position: relative;
+}
+
+.body-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* Le texte laisse de la place au bouton IA, en haut à droite. */
+.body-input {
+  position: relative;
+  z-index: 1;
+  padding-right: 96px;
+  background: transparent;
+}
+
+.body-input.with-backdrop {
+  overflow-y: scroll;
+}
+
+/* Fond derrière la zone de texte : mêmes lettres, invisibles, et lignes surlignées. */
+.body-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  padding: var(--s4) 96px var(--s4) var(--s5);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.65;
+  tab-size: 4;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+.backdrop-line {
+  margin: 0 -96px 0 calc(var(--s5) * -1);
+  padding: 0 96px 0 var(--s5);
+}
+
+.backdrop-line.ai {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.title-input.ai-touched,
+.tags-field input.ai-touched {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.title-input.ai-touched {
+  padding-left: var(--s3);
+}
+
+.ai-corner {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s4);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
+.ai-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 var(--s3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.ai-button:hover,
+.ai-button.active {
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg));
+}
+
+.ai-button svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.ai-button.busy svg {
+  animation: ai-spin 1.2s linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-popover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - 48px));
+  padding: var(--s3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.28);
+}
+
+.ai-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.segmented.tiny {
+  padding: 2px;
+}
+
+.segmented.tiny .segment {
+  min-height: 24px;
+  padding: 0 var(--s2);
+  font-size: 12px;
+}
+
+.ai-model,
+.ai-privacy {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ai-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  font-size: 13px;
+  color: var(--kind-snippet-text);
+  background: var(--kind-snippet-bg);
+  border-radius: var(--radius-s);
+}
+
+.ai-prompt {
+  width: 100%;
+  min-height: 84px;
+  padding: var(--s2) var(--s3);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  resize: vertical;
+}
+
+.ai-prompt::placeholder {
+  color: var(--text-muted);
+}
+
+.ai-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.ai-error:empty {
+  display: none;
+}
+
+.ai-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ai-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ai-review {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.ai-review-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ai-review .button {
+  flex: none;
+}
+
+.ai-review-mark {
+  flex: none;
+  width: 3px;
+  height: 18px;
+  background: var(--primary);
+  border-radius: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -861,4 +1251,52 @@ mark {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Choix du modèle Claude : nom et badge sur une ligne, détail en dessous. */
+
+.choices.models {
+  margin-top: var(--s4);
+}
+
+.choice label.model-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding: var(--s1) 0;
+}
+
+.model-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.provider-switch {
+  margin-bottom: var(--s3);
+}
+
+/* Mises à jour (Réglages) */
+
+.update-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  font-weight: 500;
+}
+
+.update-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: #ff9500;
+  border-radius: 50%;
+}
+
+.update-error {
+  margin: 0 0 var(--s3);
+  font-size: 13px;
+  color: var(--danger);
 }

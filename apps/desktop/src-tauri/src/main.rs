@@ -4,10 +4,12 @@
 // Pas de fenêtre de console sous Windows en version finale.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod commands;
 mod shortcut;
 mod state;
 mod tray;
+mod updater;
 mod windows;
 
 use tauri::Manager;
@@ -17,12 +19,35 @@ use tauri_plugin_global_shortcut::ShortcutState;
 /// Argument ajouté quand le système lance DBB à l'ouverture de session :
 /// l'app démarre alors sans afficher la barre de recherche.
 const HIDDEN_ARG: &str = "--hidden";
+/// `dbb --settings` ouvre directement les réglages.
+const SETTINGS_ARG: &str = "--settings";
+/// `dbb --new` ouvre directement une nouvelle fiche.
+const NEW_ARG: &str = "--new";
+
+/// Ouvre la fenêtre demandée par les arguments de la ligne de commande.
+fn open_requested_window(app: &tauri::AppHandle, args: &[String]) -> tauri::Result<()> {
+    if args.iter().any(|arg| arg == SETTINGS_ARG) {
+        windows::open_settings(app)
+    } else if args.iter().any(|arg| arg == NEW_ARG) {
+        windows::open_editor(app, None, None)
+    } else if !args.iter().any(|arg| arg == HIDDEN_ARG) {
+        windows::show_palette(app);
+        Ok(())
+    } else {
+        Ok(())
+    }
+}
 
 fn main() {
     tauri::Builder::default()
-        // Une seule instance : relancer DBB ouvre simplement la barre de recherche.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            windows::show_palette(app);
+        // Une seule instance : relancer DBB ouvre la barre de recherche (ou les réglages
+        // avec `--settings`, une nouvelle fiche avec `--new`) dans l'app déjà lancée.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == SETTINGS_ARG || arg == NEW_ARG) {
+                windows::show_palette(app);
+            } else if let Err(err) = open_requested_window(app, &args) {
+                eprintln!("DBB : {err}");
+            }
         }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -39,6 +64,7 @@ fn main() {
         ))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Sur Mac, DBB vit dans la barre des menus, sans icône dans le Dock.
             #[cfg(target_os = "macos")]
@@ -50,12 +76,12 @@ fn main() {
             app.manage(state::AppState::new(store, data_dir));
 
             windows::create_palette(app.handle())?;
-            tray::create(app.handle())?;
             shortcut::register_saved(app.handle());
+            tray::create(app.handle())?;
+            updater::start(app.handle());
 
-            if !std::env::args().any(|arg| arg == HIDDEN_ARG) {
-                windows::show_palette(app.handle());
-            }
+            let args: Vec<String> = std::env::args().collect();
+            open_requested_window(app.handle(), &args)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -72,6 +98,17 @@ fn main() {
             commands::get_settings,
             commands::set_shortcut,
             commands::set_autostart,
+            commands::open_data_folder,
+            commands::suspend_shortcut,
+            commands::resume_shortcut,
+            commands::ai_set_provider,
+            commands::ai_save_key,
+            commands::ai_remove_key,
+            commands::ai_set_model,
+            commands::ai_draft,
+            commands::update_status,
+            commands::check_for_update,
+            commands::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")
