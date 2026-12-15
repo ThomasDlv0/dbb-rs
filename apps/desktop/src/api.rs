@@ -5,7 +5,8 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, SyncStatus,
+    UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -45,6 +46,23 @@ pub fn on_settings_tab(callback: impl Fn(String) + 'static) {
             callback(tab);
         }
     });
+}
+
+/// La synchronisation a changé d'état (échange en cours, terminé, erreur).
+pub fn on_sync_status(callback: impl Fn(SyncStatus) + 'static) {
+    listen("sync-status", move |event| {
+        let status = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| serde_wasm_bindgen::from_value::<SyncStatus>(payload).ok());
+        if let Some(status) = status {
+            callback(status);
+        }
+    });
+}
+
+/// Des fiches sont arrivées d'un autre ordinateur.
+pub fn on_entries_changed(callback: impl Fn() + 'static) {
+    listen("entries-changed", move |_| callback());
 }
 
 /// Écoute un événement envoyé par l'app native.
@@ -339,6 +357,56 @@ pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
         request: &'a AiRequest,
     }
     call("ai_chat", &Args { request }).await
+}
+
+/// Où en est la synchronisation avec le serveur.
+pub async fn sync_status() -> Result<SyncStatus, String> {
+    if !in_app() {
+        return Ok(SyncStatus::default());
+    }
+    call("sync_status", &NoArgs {}).await
+}
+
+/// Connecte cet ordinateur à un compte du serveur DBB.
+pub async fn sync_login(
+    server: &str,
+    username: &str,
+    password: &str,
+) -> Result<SyncStatus, String> {
+    if !in_app() {
+        return Err("Le mode démo ne se connecte à aucun serveur.".to_string());
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        server: &'a str,
+        username: &'a str,
+        password: &'a str,
+    }
+    call(
+        "sync_login",
+        &Args {
+            server,
+            username,
+            password,
+        },
+    )
+    .await
+}
+
+/// Déconnecte cet ordinateur du serveur ; ses fiches restent ici.
+pub async fn sync_logout() -> Result<SyncStatus, String> {
+    if !in_app() {
+        return Ok(SyncStatus::default());
+    }
+    call("sync_logout", &NoArgs {}).await
+}
+
+/// Synchronise tout de suite.
+pub async fn sync_now() -> Result<SyncStatus, String> {
+    if !in_app() {
+        return Ok(SyncStatus::default());
+    }
+    call("sync_now", &NoArgs {}).await
 }
 
 /// Où en sont les mises à jour de DBB.

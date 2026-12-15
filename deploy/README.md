@@ -1,0 +1,68 @@
+# Serveur DBB
+
+Le serveur garde les fiches de chaque compte dans PostgreSQL et les synchronise entre
+les ordinateurs. Il tourne dans Docker, derrière nginx qui s'occupe du HTTPS, et
+n'écoute qu'en local (`127.0.0.1:14080`).
+
+| Fichier | Rôle |
+| --- | --- |
+| `compose.yaml` | le serveur, sa base PostgreSQL et la sauvegarde quotidienne |
+| `nginx-dbb.conf` | le site nginx (HTTP pour Let's Encrypt, puis HTTPS) |
+| `deploy.sh` | mise à jour du serveur vers une version publiée |
+
+## Première installation
+
+Sur le serveur, avec Docker, nginx et certbot déjà en place, et un enregistrement DNS
+`A` de l'adresse choisie vers le serveur :
+
+```bash
+sudo mkdir -p /srv/dbb/releases /srv/dbb/backups /var/www/dbb-acme
+sudo chown debian:debian /srv/dbb
+cp compose.yaml deploy.sh /srv/dbb/
+cd /srv/dbb
+printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:v0.3.0\n' "$(openssl rand -hex 24)" > .env
+chmod 600 .env
+./deploy.sh v0.3.0
+```
+
+Puis le site nginx : copier `nginx-dbb.conf` dans `/etc/nginx/sites-available/dbb` en
+remplaçant `dbb.exemple.fr` par l'adresse du serveur, n'activer d'abord que le bloc
+HTTP (port 80), obtenir le certificat, puis ajouter le bloc HTTPS. À chaque étape,
+`sudo nginx -t` avant `sudo systemctl reload nginx` :
+
+```bash
+sudo ln -s /etc/nginx/sites-available/dbb /etc/nginx/sites-enabled/dbb
+sudo certbot certonly --webroot -w /var/www/dbb-acme -d dbb.exemple.fr
+```
+
+## Comptes
+
+Personne ne peut s'inscrire seul : l'administrateur crée les comptes.
+
+```bash
+cd /srv/dbb
+docker compose exec server dbb-server user add thomas      # mot de passe demandé deux fois
+docker compose exec server dbb-server user list
+docker compose exec server dbb-server user passwd thomas   # déconnecte ses ordinateurs
+docker compose exec server dbb-server user delete thomas --yes
+```
+
+Ensuite, dans DBB : Réglages → Fiches → Synchronisation, avec l'adresse du serveur,
+l'identifiant et le mot de passe.
+
+## Mettre à jour
+
+Une fois une version publiée sur GitHub (tag `vX.Y.Z`) :
+
+```bash
+/srv/dbb/deploy.sh v0.3.1
+```
+
+## Sauvegardes
+
+Le service `backup` écrit chaque jour `backups/dbb-AAAA-MM-JJ.sql.gz` et garde les
+14 derniers jours. Pour restaurer dans une base vide :
+
+```bash
+gunzip -c backups/dbb-2026-12-15.sql.gz | docker compose exec -T db psql -U dbb -d dbb
+```

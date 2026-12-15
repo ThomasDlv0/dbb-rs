@@ -1,7 +1,7 @@
 //! La fenêtre Réglages, en onglets : Général (raccourci clavier, démarrage), Assistant IA,
 //! Fiches et Mises à jour.
 
-use dbb_types::{AiModel, AiProvider, Settings, UpdateStatus, SHORTCUT_PRESETS};
+use dbb_types::{AiModel, AiProvider, Settings, SyncStatus, UpdateStatus, SHORTCUT_PRESETS};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -302,6 +302,23 @@ pub fn SettingsPage() -> impl IntoView {
             update.set(Some(loaded));
         }
     });
+    // Synchronisation : l'état arrive au chargement, puis à chaque échange avec le serveur.
+    let sync = RwSignal::new(None::<SyncStatus>);
+    spawn_local(async move {
+        if let Ok(loaded) = api::sync_status().await {
+            sync.set(Some(loaded));
+        }
+    });
+    api::on_sync_status(move |status| {
+        sync.set(Some(status));
+        // Le nombre de fiches a pu changer.
+        spawn_local(async move {
+            if let Ok(loaded) = api::get_settings().await {
+                settings.set(Some(loaded));
+            }
+        });
+    });
+
     let update_available = move || {
         update.with(|update| {
             update
@@ -469,12 +486,7 @@ pub fn SettingsPage() -> impl IntoView {
                 })}
             </section>
 
-            <section class="card" aria-labelledby="sync-title">
-                <h2 id="sync-title">"Synchronisation"</h2>
-                <p class="help">
-                    "Bientôt : connecte DBB à ton serveur pour retrouver tes fiches sur tous tes ordinateurs."
-                </p>
-            </section>
+            {sync_section(sync)}
         }
     };
 
@@ -977,6 +989,190 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
                         <button type="button" class="button" disabled=move || busy.get() on:click=check>
                             {move || if busy.get() { "Recherche…" } else { "Rechercher une mise à jour" }}
                         </button>
+                    }
+                        .into_any()
+                }
+            }}
+        </section>
+    }
+}
+
+/// Connexion au serveur DBB et état de la synchronisation.
+fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
+    let server = RwSignal::new(String::new());
+    let username = RwSignal::new(String::new());
+    let password = RwSignal::new(String::new());
+    let busy = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+
+    // L'adresse du dernier serveur utilisé est déjà remplie.
+    Effect::new(move |_| {
+        let known = sync.with(|sync| sync.as_ref().and_then(|sync| sync.server.clone()));
+        if let Some(known) = known {
+            if server.with_untracked(String::is_empty) {
+                server.set(known);
+            }
+        }
+    });
+
+    let connected =
+        move || sync.with(|sync| sync.as_ref().is_some_and(|sync| sync.username.is_some()));
+
+    let connect = move |event: ev::SubmitEvent| {
+        event.prevent_default();
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        let (address, account, secret) = (
+            server.get_untracked(),
+            username.get_untracked(),
+            password.get_untracked(),
+        );
+        spawn_local(async move {
+            match api::sync_login(&address, &account, &secret).await {
+                Ok(status) => {
+                    password.set(String::new());
+                    sync.set(Some(status));
+                }
+                Err(err) => error.set(Some(err)),
+            }
+            busy.set(false);
+        });
+    };
+    let disconnect = move |_| {
+        spawn_local(async move {
+            if let Ok(status) = api::sync_logout().await {
+                sync.set(Some(status));
+            }
+        });
+    };
+    let sync_now = move |_| {
+        spawn_local(async move {
+            if let Ok(status) = api::sync_now().await {
+                sync.set(Some(status));
+            }
+        });
+    };
+
+    let host = move || {
+        sync.with(|sync| {
+            sync.as_ref()
+                .and_then(|sync| sync.server.clone())
+                .map(|server| {
+                    server
+                        .trim_start_matches("https://")
+                        .trim_start_matches("http://")
+                        .to_string()
+                })
+                .unwrap_or_default()
+        })
+    };
+    let account = move || {
+        sync.with(|sync| {
+            sync.as_ref()
+                .and_then(|sync| sync.username.clone())
+                .unwrap_or_default()
+        })
+    };
+    let state_line = move || {
+        sync.with(|sync| {
+            let Some(sync) = sync else {
+                return String::new();
+            };
+            if sync.syncing {
+                return "Synchronisation en cours…".to_string();
+            }
+            let mut line = match sync.last_sync {
+                Some(at) => format!("Synchronisé {}", util::relative_time(at)),
+                None => "Pas encore synchronisé".to_string(),
+            };
+            match sync.pending {
+                0 => {}
+                1 => line.push_str(" · 1 fiche à envoyer"),
+                count => line.push_str(&format!(" · {count} fiches à envoyer")),
+            }
+            line
+        })
+    };
+    let sync_error = move || {
+        error
+            .get()
+            .or_else(|| sync.with(|sync| sync.as_ref().and_then(|sync| sync.error.clone())))
+    };
+    let syncing = move || sync.with(|sync| sync.as_ref().is_some_and(|sync| sync.syncing));
+
+    view! {
+        <section class="card" aria-labelledby="sync-title">
+            <h2 id="sync-title">"Synchronisation"</h2>
+            {move || {
+                if connected() {
+                    view! {
+                        <p class="help">
+                            "Connecté à " <strong>{host}</strong> " avec le compte " <strong>{account}</strong> "."
+                        </p>
+                        <p class="sync-line" role="status" aria-live="polite">
+                            <span class="sync-dot" class:busy=syncing class:failed=move || sync_error().is_some() aria-hidden="true"></span>
+                            {state_line}
+                        </p>
+                        {move || sync_error().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
+                        <div class="row">
+                            <button type="button" class="button" disabled=syncing on:click=sync_now>"Synchroniser maintenant"</button>
+                            <button type="button" class="button" on:click=disconnect>"Se déconnecter"</button>
+                        </div>
+                    }
+                        .into_any()
+                } else {
+                    view! {
+                        <p class="help">
+                            "Retrouve tes fiches sur tous tes ordinateurs. Ton compte est créé sur le serveur par son administrateur."
+                        </p>
+                        <form class="sync-form" on:submit=connect>
+                            <label for="sync-server">"Adresse du serveur"</label>
+                            <input
+                                id="sync-server"
+                                class="text-input"
+                                type="text"
+                                inputmode="url"
+                                placeholder="https://dbb.exemple.fr"
+                                autocomplete="url"
+                                spellcheck="false"
+                                autocapitalize="none"
+                                prop:value=move || server.get()
+                                on:input=move |event| server.set(event_target_value(&event))
+                            />
+                            <label for="sync-username">"Identifiant"</label>
+                            <input
+                                id="sync-username"
+                                class="text-input"
+                                type="text"
+                                autocomplete="username"
+                                spellcheck="false"
+                                autocapitalize="none"
+                                prop:value=move || username.get()
+                                on:input=move |event| username.set(event_target_value(&event))
+                            />
+                            <label for="sync-password">"Mot de passe"</label>
+                            <input
+                                id="sync-password"
+                                class="text-input"
+                                type="password"
+                                autocomplete="current-password"
+                                prop:value=move || password.get()
+                                on:input=move |event| password.set(event_target_value(&event))
+                            />
+                            {move || sync_error().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
+                            <div class="row">
+                                <button type="submit" class="button primary" disabled=move || busy.get()>
+                                    {move || if busy.get() { "Connexion…" } else { "Se connecter" }}
+                                </button>
+                            </div>
+                        </form>
+                        <p class="help small">
+                            "Les fiches de cet ordinateur partiront sur ton compte, et celles de tes autres ordinateurs arriveront ici. "
+                            "Sans connexion, DBB marche comme avant, hors ligne."
+                        </p>
                     }
                         .into_any()
                 }

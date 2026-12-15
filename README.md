@@ -13,6 +13,7 @@ DBB est une app de bureau pour macOS, Windows et Linux, écrite entièrement en 
 - **Trois types de fiches** : problème → solution, note de cours, commande. Le contenu s'écrit en Markdown, avec aperçu.
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
 - **Fonctionne hors ligne** : les fiches sont dans une base SQLite sur ton ordinateur.
+- **Synchronisation entre ordinateurs** (facultative) : connecte DBB à ton serveur DBB dans Réglages → Fiches. Chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant.
 - Thème clair ou sombre selon le système, entièrement utilisable au clavier.
 
 ## Installer DBB
@@ -53,7 +54,7 @@ Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publ
 ## Feuille de route
 
 - [x] **Étape 1** : app locale (raccourci, recherche, saisie)
-- [ ] **Étape 2** : serveur Rust sur VPS, comptes utilisateurs, synchronisation entre ordinateurs
+- [x] **Étape 2** : serveur Rust sur VPS (PostgreSQL), comptes utilisateurs, synchronisation entre ordinateurs ([déploiement](deploy/README.md))
 - [x] **Étape 3** : installeurs Mac, Windows et Linux publiés automatiquement, mises à jour intégrées
 - [ ] **Étape 4** : connecteur MCP pour que Claude enregistre et retrouve les fiches
 
@@ -69,7 +70,9 @@ cargo install trunk tauri-cli --locked
 Sous Linux, installe aussi les [dépendances système de Tauri](https://tauri.app/start/prerequisites/) et `libdbus-1-dev` (trousseau du système).
 
 ```bash
-cargo test                          # à la racine : teste le stockage et la recherche
+cargo test                          # à la racine : teste le stockage, la recherche et le serveur
+DBB_TEST_DATABASE_URL=postgres://utilisateur@localhost:5432/postgres cargo test -p dbb-server
+                                    # tests de l'API avec une base PostgreSQL jetable
 cd apps/desktop
 cargo tauri dev                     # lance l'app en mode développement
 cargo tauri build                   # crée l'installeur
@@ -102,7 +105,9 @@ Tout est en Rust, y compris l'interface :
 | `crates/dbb-types` | types partagés : fiches, résultats, réglages |
 | `crates/dbb-store` | base SQLite locale et recherche plein texte (FTS5) |
 | `apps/desktop` | interface en [Leptos](https://leptos.dev), compilée en WebAssembly |
-| `apps/desktop/src-tauri` | app native [Tauri](https://tauri.app) : fenêtres, raccourci global, icône de menu |
+| `apps/desktop/src-tauri` | app native [Tauri](https://tauri.app) : fenêtres, raccourci global, icône de menu, synchronisation |
+| `crates/dbb-server` | serveur de synchronisation : API HTTP ([axum](https://github.com/tokio-rs/axum)), comptes, PostgreSQL |
+| `deploy` | déploiement du serveur : Docker Compose, nginx, sauvegardes |
 
 L'interface ne parle qu'aux commandes de l'app native (`src-tauri/src/commands.rs`) ; le Markdown des fiches est affiché sans jamais exécuter de HTML ni de script.
 

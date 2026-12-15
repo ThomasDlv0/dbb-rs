@@ -23,6 +23,7 @@ tauri-plugin-updater = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+gethostname = "1"
 
 # Trousseau du système pour les clés d'API (Claude, OpenAI).
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -52,3 +53,9 @@ keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[dev-dependencies]
+axum = "0.8"
+dbb-server = { path = "../../../crates/dbb-server" }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

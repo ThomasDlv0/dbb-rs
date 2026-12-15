@@ -29,6 +29,12 @@ impl AppState {
         }
     }
 
+    /// La base locale, pour la synchronisation qui la verrouille brièvement entre deux
+    /// échanges réseau.
+    pub fn store_lock(&self) -> &Mutex<Store> {
+        &self.store
+    }
+
     /// Accès exclusif à la base locale.
     pub fn store(&self) -> Result<MutexGuard<'_, Store>, String> {
         self.store

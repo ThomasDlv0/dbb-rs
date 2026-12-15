@@ -71,6 +71,8 @@ pub fn show_palette(app: &AppHandle) {
     let _ = window.show();
     let _ = window.set_focus();
     let _ = app.emit(PALETTE_SHOWN_EVENT, ());
+    // Les fiches modifiées sur un autre ordinateur arrivent pendant qu'on tape.
+    crate::sync::request_if_stale(app);
 }
 
 pub fn hide_palette(app: &AppHandle) {

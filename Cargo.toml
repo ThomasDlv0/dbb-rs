@@ -3,14 +3,16 @@ resolver = "2"
 members = [
     "crates/dbb-types",
     "crates/dbb-store",
+    "crates/dbb-server",
     "apps/desktop",
     "apps/desktop/src-tauri",
 ]
-# `cargo test` à la racine teste le cœur. L'app de bureau se construit avec `cargo tauri`.
-default-members = ["crates/dbb-types", "crates/dbb-store"]
+# `cargo test` à la racine teste le cœur et le serveur. L'app de bureau se construit avec
+# `cargo tauri`.
+default-members = ["crates/dbb-types", "crates/dbb-store", "crates/dbb-server"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.85"
 repository = "https://github.com/ThomasDlv0/dbb-rs"

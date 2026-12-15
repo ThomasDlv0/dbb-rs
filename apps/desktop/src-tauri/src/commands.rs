@@ -4,7 +4,8 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, SyncStatus,
+    UpdateStatus,
 };
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
@@ -12,7 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{ai, shortcut, tray, updater, windows};
+use crate::{ai, shortcut, sync, tray, updater, windows};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -48,6 +49,7 @@ pub async fn save_entry(
     let entry = state.store()?.save(input).map_err(message)?;
     // Le menu de l'icône affiche le nombre de fiches.
     tray::refresh(&app);
+    sync::request(&app);
     Ok(entry)
 }
 
@@ -59,6 +61,7 @@ pub async fn delete_entry(
 ) -> CommandResult<()> {
     state.store()?.delete(&id).map_err(message)?;
     tray::refresh(&app);
+    sync::request(&app);
     Ok(())
 }
 
@@ -212,6 +215,36 @@ pub async fn open_data_folder(app: AppHandle, state: State<'_, AppState>) -> Com
     app.opener()
         .reveal_item_in_dir(state.data_dir.join("dbb.sqlite3"))
         .map_err(message)
+}
+
+/// Où en est la synchronisation avec le serveur.
+#[tauri::command]
+pub async fn sync_status(app: AppHandle) -> CommandResult<SyncStatus> {
+    Ok(sync::status(&app))
+}
+
+/// Connecte cet ordinateur à un compte du serveur DBB.
+#[tauri::command]
+pub async fn sync_login(
+    app: AppHandle,
+    server: String,
+    username: String,
+    password: String,
+) -> CommandResult<SyncStatus> {
+    sync::login(&app, &server, &username, &password).await
+}
+
+/// Déconnecte cet ordinateur du serveur ; ses fiches restent ici.
+#[tauri::command]
+pub async fn sync_logout(app: AppHandle) -> CommandResult<SyncStatus> {
+    Ok(sync::logout(&app).await)
+}
+
+/// Synchronise tout de suite.
+#[tauri::command]
+pub async fn sync_now(app: AppHandle) -> CommandResult<SyncStatus> {
+    sync::request(&app);
+    Ok(sync::status(&app))
 }
 
 /// Où en sont les mises à jour (version installée, version disponible).

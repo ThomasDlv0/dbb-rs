@@ -1527,3 +1527,46 @@ kbd.shortcut {
   font-size: 13px;
   color: var(--danger);
 }
+
+/* Synchronisation (Réglages → Fiches) */
+
+.sync-form {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s3);
+}
+
+.sync-form label {
+  margin-top: var(--s2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sync-form .row {
+  margin-top: var(--s3);
+}
+
+.sync-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s3);
+  font-weight: 500;
+}
+
+.sync-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: #34c759;
+  border-radius: 50%;
+}
+
+.sync-dot.busy {
+  background: var(--primary);
+  animation: ai-typing 1.2s ease-in-out infinite;
+}
+
+.sync-dot.failed {
+  background: var(--danger);
+}

@@ -206,6 +206,8 @@ pub fn Palette() -> impl IntoView {
         }
         run_search();
     });
+    // Des fiches arrivent d'un autre ordinateur : les résultats se mettent à jour.
+    api::on_entries_changed(run_search);
 
     // Revenir sur la fenêtre remet aussi le curseur dans le champ.
     let _ = window_event_listener(ev::focus, move |_| {

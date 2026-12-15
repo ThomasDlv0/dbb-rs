@@ -1,0 +1,7 @@
+# Inutile pour construire le serveur, et lourd.
+target
+**/target
+.git
+apps/desktop/dist
+**/*.sqlite3*
+**/node_modules

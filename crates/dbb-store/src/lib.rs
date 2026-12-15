@@ -1,11 +1,11 @@
 //! Stockage local de DBB : une base SQLite avec recherche plein texte (FTS5).
 //!
 //! Chaque PC garde sa propre copie des fiches : la recherche est instantanée et marche
-//! hors ligne. Les colonnes `dirty` et `server_rev` préparent la synchronisation avec le
-//! serveur.
+//! hors ligne. Le module `sync` échange les modifications avec le serveur DBB.
 
 mod migrations;
 mod search;
+mod sync;
 
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

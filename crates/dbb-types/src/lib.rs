@@ -136,6 +136,96 @@ pub struct Settings {
     pub ai: AiSettings,
 }
 
+// ---------------------------------------------------------------------------------------
+// Synchronisation avec le serveur DBB
+// ---------------------------------------------------------------------------------------
+
+/// Version du protocole de synchronisation, vérifiée à la connexion.
+pub const SYNC_API_VERSION: u32 = 1;
+/// Nombre maximal de fiches envoyées ou reçues par échange.
+pub const SYNC_BATCH: usize = 200;
+
+/// Une fiche telle qu'elle voyage entre un ordinateur et le serveur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncEntry {
+    pub id: String,
+    pub kind: EntryKind,
+    pub title: String,
+    pub body: String,
+    pub tags: Vec<String>,
+    pub created_at: i64,
+    /// Date de la dernière modification : en cas de conflit, la plus récente gagne.
+    pub updated_at: i64,
+    /// Date de suppression : la fiche est alors supprimée sur tous les ordinateurs.
+    pub deleted_at: Option<i64>,
+}
+
+/// Un échange de synchronisation : les fiches modifiées sur cet ordinateur, et la
+/// dernière révision déjà reçue du serveur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SyncRequest {
+    pub since: i64,
+    pub changes: Vec<SyncEntry>,
+}
+
+/// La réponse du serveur : les fiches modifiées depuis `since` (ailleurs ou ici).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SyncResponse {
+    pub entries: Vec<SyncEntry>,
+    /// À renvoyer comme `since` au prochain échange.
+    pub cursor: i64,
+    /// Il reste des fiches à recevoir : refaire un échange tout de suite.
+    pub has_more: bool,
+}
+
+/// Connexion d'un ordinateur à un compte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginRequest {
+    pub username: String,
+    pub password: String,
+    /// Nom de l'ordinateur, pour reconnaître ses connexions.
+    pub device: String,
+}
+
+/// Jeton de connexion de cet ordinateur, à garder dans le trousseau du système.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginResponse {
+    pub token: String,
+    pub username: String,
+}
+
+/// Ce que le serveur dit de lui-même (`GET /api/v1/info`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerInfo {
+    /// Toujours `dbb` : permet de vérifier qu'on parle bien à un serveur DBB.
+    pub name: String,
+    pub version: String,
+    pub api: u32,
+}
+
+/// Erreur renvoyée par le serveur, avec un message lisible.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApiError {
+    pub error: String,
+}
+
+/// Où en est la synchronisation de cet ordinateur, pour les Réglages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SyncStatus {
+    /// Adresse du serveur, par exemple `https://dbb.exemple.fr`.
+    pub server: Option<String>,
+    /// Compte connecté ; aucun si cet ordinateur n'est pas connecté.
+    pub username: Option<String>,
+    /// Vrai pendant un échange avec le serveur.
+    pub syncing: bool,
+    /// Date de la dernière synchronisation réussie, en millisecondes depuis 1970.
+    pub last_sync: Option<i64>,
+    /// Fiches modifiées ici et pas encore envoyées.
+    pub pending: i64,
+    /// Dernière erreur, à afficher telle quelle.
+    pub error: Option<String>,
+}
+
 /// Où en sont les mises à jour de l'app (publiées sur GitHub Releases).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct UpdateStatus {

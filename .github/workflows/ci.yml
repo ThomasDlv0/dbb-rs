@@ -27,3 +27,35 @@ jobs:
 
       - name: Analyse de l'interface (WebAssembly)
         run: cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
+
+      - name: Analyse du cœur et du serveur
+        run: cargo clippy -p dbb-types -p dbb-store -p dbb-server --all-targets -- -D warnings
+
+  server:
+    name: Serveur avec PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dbbtest
+          POSTGRES_PASSWORD: dbbtest
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dbbtest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DBB_TEST_DATABASE_URL: postgres://dbbtest:dbbtest@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests de l'API avec une vraie base
+        run: cargo test -p dbb-server

@@ -8,6 +8,7 @@ mod ai;
 mod commands;
 mod shortcut;
 mod state;
+mod sync;
 mod tray;
 mod updater;
 mod windows;
@@ -79,6 +80,7 @@ fn main() {
             shortcut::register_saved(app.handle());
             tray::create(app.handle())?;
             updater::start(app.handle());
+            sync::start(app.handle());
 
             let args: Vec<String> = std::env::args().collect();
             open_requested_window(app.handle(), &args)?;
@@ -109,6 +111,10 @@ fn main() {
             commands::update_status,
             commands::check_for_update,
             commands::install_update,
+            commands::sync_status,
+            commands::sync_login,
+            commands::sync_logout,
+            commands::sync_now,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")
