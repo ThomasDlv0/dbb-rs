@@ -15,9 +15,9 @@ use dbb_types::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::secrets;
 use crate::state::AppState;
 
-const KEYRING_SERVICE: &str = "io.github.thomasdlv0.dbb";
 const PROVIDER_SETTING: &str = "ai_provider";
 /// Au-delà, le texte est sans doute collé par erreur (et coûterait cher).
 const MAX_MESSAGE_CHARS: usize = 60_000;
@@ -58,10 +58,11 @@ Règles :
 // Réglages et clés
 // ---------------------------------------------------------------------------------------
 
-fn keyring_account(provider: AiProvider) -> &'static str {
+/// Le nom de la clé d'un fournisseur parmi les secrets de DBB.
+fn secret_name(provider: AiProvider) -> &'static str {
     match provider {
-        AiProvider::Claude => "anthropic-api-key",
-        AiProvider::Openai => "openai-api-key",
+        AiProvider::Claude => secrets::CLAUDE_KEY,
+        AiProvider::Openai => secrets::OPENAI_KEY,
     }
 }
 
@@ -123,7 +124,7 @@ pub fn save_key(state: &AppState, provider: AiProvider, key: &str) -> Result<(),
             provider.key_prefix()
         ));
     }
-    entry(provider)?.set_password(key).map_err(keyring_error)?;
+    secrets::set(secret_name(provider), key)?;
     let hint: String = key
         .chars()
         .skip(key.chars().count().saturating_sub(4))
@@ -136,10 +137,7 @@ pub fn save_key(state: &AppState, provider: AiProvider, key: &str) -> Result<(),
 
 /// Retire la clé du trousseau.
 pub fn remove_key(state: &AppState, provider: AiProvider) -> Result<(), String> {
-    match entry(provider)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
-        Err(err) => return Err(keyring_error(err)),
-    }
+    secrets::remove(secret_name(provider))?;
     state
         .store()?
         .set_setting(&key_hint_setting(provider), "")
@@ -156,23 +154,13 @@ pub fn set_model(state: &AppState, provider: AiProvider, model: &str) -> Result<
         .map_err(|err| err.to_string())
 }
 
-fn entry(provider: AiProvider) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(KEYRING_SERVICE, keyring_account(provider)).map_err(keyring_error)
-}
-
 fn api_key(provider: AiProvider) -> Result<String, String> {
-    match entry(provider)?.get_password() {
-        Ok(key) => Ok(key),
-        Err(keyring::Error::NoEntry) => Err(format!(
+    secrets::get(secret_name(provider))?.ok_or_else(|| {
+        format!(
             "Ajoute d'abord ta clé d'API {} dans les Réglages.",
             provider.label()
-        )),
-        Err(err) => Err(keyring_error(err)),
-    }
-}
-
-fn keyring_error(err: keyring::Error) -> String {
-    format!("Trousseau du système inaccessible : {err}")
+        )
+    })
 }
 
 // ---------------------------------------------------------------------------------------

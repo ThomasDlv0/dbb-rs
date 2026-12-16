@@ -8,6 +8,7 @@ mod ai;
 mod appearance;
 mod commands;
 mod glass;
+mod secrets;
 mod shortcut;
 mod state;
 mod sync;

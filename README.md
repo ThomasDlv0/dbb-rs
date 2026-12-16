@@ -34,7 +34,7 @@ Télécharge la dernière version sur la [page des releases](https://github.com/
 
 **Mises à jour.** Ensuite, rien à faire : DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. Si oui, une **pastille orange** apparaît sur son icône dans la barre des menus (dans la zone de notification sous Windows et Linux) : clique sur l'icône, puis sur « Installer la mise à jour ». DBB la télécharge, l'installe et redémarre. Les Réglages montrent aussi la version installée, avec un bouton pour vérifier tout de suite.
 
-Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publié par le projet. Sur Mac, après une mise à jour, macOS peut demander une fois l'accès au trousseau, où DBB range ta clé d'API : choisis « Toujours autoriser ». Sous Linux, préfère l'AppImage pour profiter des mises à jour automatiques.
+Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publié par le projet. Sur Mac, après chaque mise à jour, macOS demande une fois l'accès au trousseau, où DBB range tes clés d'API et ton jeton de synchronisation (tous dans un seul élément) : choisis « Toujours autoriser ». DBB n'étant pas signé par un certificat d'Apple, macOS voit chaque nouvelle version comme une autre app. Sous Linux, préfère l'AppImage pour profiter des mises à jour automatiques.
 
 ## Raccourcis
 

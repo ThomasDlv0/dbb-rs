@@ -20,12 +20,10 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::secrets;
 use crate::state::AppState;
 use crate::tray;
 
-/// Le jeton est rangé dans le trousseau sous l'identifiant de l'app : une copie de test
-/// (autre identifiant) ne touche jamais au jeton de la vraie.
-const KEYRING_ACCOUNT: &str = "sync-token";
 /// Réglages de la synchronisation (dans la base locale).
 const SERVER_SETTING: &str = "sync_server";
 const USERNAME_SETTING: &str = "sync_username";
@@ -167,7 +165,7 @@ fn run_once(app: &AppHandle) {
         Err(SyncError::Disconnected(message)) => {
             // Jeton refusé (mot de passe changé, ordinateur déconnecté depuis le
             // serveur) : on oublie la connexion, les Réglages proposent de se reconnecter.
-            forget_token(app);
+            forget_token();
             set_setting(app, USERNAME_SETTING, "");
             set_run_status(app, false, Some(message));
         }
@@ -181,7 +179,7 @@ fn run_once(app: &AppHandle) {
 
 async fn exchange(app: &AppHandle) -> Result<bool, SyncError> {
     let server = setting(app, SERVER_SETTING).ok_or_else(not_connected)?;
-    let token = token(app).ok_or_else(not_connected)?;
+    let token = token().ok_or_else(not_connected)?;
     let client = client()?;
     exchange_with(
         app.state::<AppState>().store_lock(),
@@ -266,9 +264,7 @@ pub async fn login(
         .await
         .map_err(String::from)?;
 
-    keyring_entry(app)?
-        .set_password(&response.token)
-        .map_err(|err| format!("Trousseau du système inaccessible : {err}"))?;
+    secrets::set(secrets::SYNC_TOKEN, &response.token)?;
     // Autre compte ou autre serveur que la dernière fois : toutes les fiches de cet
     // ordinateur partent sur ce compte, et on reçoit tout le sien.
     let account = format!("{server}|{}", response.username);
@@ -293,7 +289,7 @@ pub async fn login(
 /// Déconnecte cet ordinateur. Ses fiches restent ici.
 pub async fn logout(app: &AppHandle) -> SyncStatus {
     if let (Some(server), Some(token), Ok(client)) =
-        (setting(app, SERVER_SETTING), token(app), client())
+        (setting(app, SERVER_SETTING), token(), client())
     {
         // Le serveur oublie ce jeton ; sans réseau, il expirera de lui-même côté app.
         let _ = client
@@ -303,7 +299,7 @@ pub async fn logout(app: &AppHandle) -> SyncStatus {
             .send()
             .await;
     }
-    forget_token(app);
+    forget_token();
     set_setting(app, USERNAME_SETTING, "");
     set_run_status(app, false, None);
     status(app)
@@ -443,19 +439,13 @@ fn device_name() -> String {
 // Trousseau et réglages
 // ---------------------------------------------------------------------------------------
 
-fn keyring_entry(app: &AppHandle) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(&app.config().identifier, KEYRING_ACCOUNT)
-        .map_err(|err| format!("Trousseau du système inaccessible : {err}"))
+/// Le jeton de connexion au serveur, rangé avec les autres secrets de DBB.
+fn token() -> Option<String> {
+    secrets::get(secrets::SYNC_TOKEN).ok().flatten()
 }
 
-fn token(app: &AppHandle) -> Option<String> {
-    keyring_entry(app).ok()?.get_password().ok()
-}
-
-fn forget_token(app: &AppHandle) {
-    if let Ok(entry) = keyring_entry(app) {
-        let _ = entry.delete_credential();
-    }
+fn forget_token() {
+    let _ = secrets::remove(secrets::SYNC_TOKEN);
 }
 
 fn setting(app: &AppHandle, key: &str) -> Option<String> {
