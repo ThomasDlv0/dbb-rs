@@ -784,7 +784,6 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     view! {
         <main
             class="editor"
-            data-glass="fill"
             class:ai-flash=move || ai_flash.get()
             aria-busy=move || loading.get().to_string()
             on:dragenter=on_drag_enter
@@ -797,6 +796,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     <p>"Dépose tes fichiers : ils seront joints à la conversation avec l'IA"</p>
                 </div>
             })}
+            // Sur le vrai verre de macOS : la capsule du haut (titre, boutons de la fenêtre),
+            // par laquelle on déplace la fenêtre, et le panneau dessous. Comme la barre de
+            // recherche, ce sont deux pièces de verre qui flottent.
+            <div class="glass-capsule" data-glass="top-stretch" data-tauri-drag-region></div>
+            <div class="glass-panel" data-glass="fill" aria-hidden="true"></div>
             // Sur Mac, la barre de titre fait partie de la fenêtre : on la saisit ici.
             <div class="titlebar" data-tauri-drag-region></div>
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}

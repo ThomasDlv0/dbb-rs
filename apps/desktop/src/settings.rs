@@ -631,13 +631,13 @@ pub fn SettingsPage() -> impl IntoView {
     };
 
     view! {
-        <main class="settings" data-glass="fill">
+        <main class="settings">
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
             <h1 class="sr-only">"Réglages"</h1>
 
-            // Sur Mac, la bande des rubriques sert aussi de barre de titre ; sur le vrai verre,
-            // elle ne défile pas avec la rubrique.
-            <div class="tabs-band" data-tauri-drag-region=mac.then_some("")>
+            // Sur Mac, la bande des rubriques sert aussi de barre de titre. Sur le vrai verre,
+            // c'est une capsule, avec un panneau dessous, comme la barre de recherche.
+            <div class="tabs-band" data-glass="top-stretch" data-tauri-drag-region=mac.then_some("")>
             <nav
                 class="tabs"
                 role="tablist"
@@ -676,6 +676,7 @@ pub fn SettingsPage() -> impl IntoView {
                     .collect_view()}
             </nav>
             </div>
+            <div class="glass-panel" data-glass="fill" aria-hidden="true"></div>
 
             <div
                 id="tab-panel"

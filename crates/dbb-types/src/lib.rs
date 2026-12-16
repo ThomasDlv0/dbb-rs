@@ -223,7 +223,9 @@ pub enum GlassAnchor {
     /// En haut à gauche, taille fixe.
     #[default]
     TopLeft,
-    /// Toute la fenêtre : la pièce s'étire avec elle.
+    /// En haut, s'étire avec la largeur de la fenêtre (une capsule).
+    TopStretch,
+    /// S'étire avec la fenêtre dans les deux sens (un panneau).
     Fill,
 }
 
@@ -231,6 +233,7 @@ impl GlassAnchor {
     /// Valeur de l'attribut `data-glass` (vide : en haut à gauche).
     pub fn parse(value: &str) -> Self {
         match value {
+            "top-stretch" => GlassAnchor::TopStretch,
             "fill" => GlassAnchor::Fill,
             _ => GlassAnchor::TopLeft,
         }
@@ -912,6 +915,7 @@ mod tests {
     fn glass_anchors_come_from_the_page_attribute() {
         use super::GlassAnchor;
         assert_eq!(GlassAnchor::parse("fill"), GlassAnchor::Fill);
+        assert_eq!(GlassAnchor::parse("top-stretch"), GlassAnchor::TopStretch);
         assert_eq!(GlassAnchor::parse(""), GlassAnchor::TopLeft);
         assert_eq!(GlassAnchor::parse("n'importe quoi"), GlassAnchor::TopLeft);
     }

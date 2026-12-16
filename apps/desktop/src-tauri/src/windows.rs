@@ -163,7 +163,7 @@ pub fn open_editor(
         // avec l'IA.
         .disable_drag_drop_handler()
         .center();
-    let window = mac_window(builder).build()?;
+    let window = mac_window(app, builder, EDITOR_CAPSULE_CENTER).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
     follow_glass(&window);
     window.set_focus()
@@ -194,14 +194,15 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     let (width, min_width) = if cfg!(target_os = "windows") {
         (820.0, 640.0)
     } else {
-        (640.0, 480.0)
+        // Assez large pour la capsule des quatre rubriques et les boutons de la fenêtre.
+        (640.0, 560.0)
     };
     let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
         .title("Réglages — DBB")
         .inner_size(width, 640.0)
         .min_inner_size(min_width, 440.0)
         .center();
-    let window = mac_window(builder).build()?;
+    let window = mac_window(app, builder, SETTINGS_CAPSULE_CENTER).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
     follow_glass(&window);
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
@@ -214,10 +215,9 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// La fenêtre est posée sur une plaque de verre, qui suit le thème clair ou sombre et
-/// s'oublie à sa fermeture.
+/// Le verre d'une fenêtre suit le thème clair ou sombre, et s'oublie à sa fermeture.
 fn follow_glass(window: &WebviewWindow) {
-    glass::fill(window);
+    glass::refresh(window);
     let handle = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::ThemeChanged(_) => glass::refresh(&handle),
@@ -226,18 +226,37 @@ fn follow_glass(window: &WebviewWindow) {
     });
 }
 
-/// Sur Mac : fond transparent (l'effet verre passe dessous) et barre de titre intégrée au
-/// contenu, avec les boutons de la fenêtre par-dessus. L'interface réserve leur place.
+/// Sur Mac : fond transparent (le verre passe dessous) et barre de titre intégrée au
+/// contenu, avec les boutons de la fenêtre par-dessus. Sur le vrai verre, ces boutons sont
+/// centrés dans la capsule du haut (`capsule_center` : son milieu, en points depuis le haut).
 fn mac_window<'a, R: tauri::Runtime, M: Manager<R>>(
+    app: &AppHandle,
     builder: WebviewWindowBuilder<'a, R, M>,
+    capsule_center: f64,
 ) -> WebviewWindowBuilder<'a, R, M> {
     #[cfg(target_os = "macos")]
-    let builder = builder
-        .transparent(true)
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true);
+    let builder = {
+        let builder = builder
+            .transparent(true)
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true);
+        if glass::active(app) {
+            // Réglé à l'œil : avec cette valeur, le centre des boutons tombe sur celui de la
+            // capsule.
+            builder.traffic_light_position(tauri::LogicalPosition::new(24.0, capsule_center + 2.0))
+        } else {
+            builder
+        }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, capsule_center);
     builder
 }
+
+/// Milieu de la capsule du haut de l'éditeur (8 points de marge, 52 de haut) et des
+/// Réglages (72 de haut), le même qu'en CSS.
+const EDITOR_CAPSULE_CENTER: f64 = 34.0;
+const SETTINGS_CAPSULE_CENTER: f64 = 44.0;
 
 fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
     window.unminimize()?;

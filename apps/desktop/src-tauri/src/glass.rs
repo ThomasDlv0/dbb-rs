@@ -1,14 +1,13 @@
 //! Le vrai Liquid Glass de macOS 26, comme dans l'app Rutile : des `NSGlassEffectView`
-//! posées sous la page, à la forme de ses pièces de verre (la capsule et le panneau de la
-//! barre de recherche ; une plaque sous toute la fenêtre de l'éditeur et des Réglages). La
-//! page est transparente à ces endroits ; le verre réfracte et reflète ce qui est derrière
-//! la fenêtre, ce qu'aucune page web ne peut faire.
+//! posées sous la page, à la forme de ses pièces de verre : dans chaque fenêtre, une capsule
+//! en haut et un panneau dessous, qui flottent. La page est transparente ; le verre
+//! réfracte et reflète ce qui est derrière la fenêtre, ce qu'aucune page web ne peut faire.
 //!
 //! Chaque page mesure ses pièces et les envoie (`window_glass`) : le verre suit la mise en
 //! page sans chiffres à recopier ici. Sur les versions de macOS qui n'ont pas ce verre et
 //! sur les autres systèmes, rien ne change.
 
-use dbb_types::{GlassAnchor, GlassShape, GlassStyle};
+use dbb_types::{GlassShape, GlassStyle};
 use tauri::{AppHandle, Manager, Theme, WebviewWindow};
 
 use crate::appearance;
@@ -46,29 +45,6 @@ pub fn set_shapes(window: &WebviewWindow, shapes: Vec<GlassShape>) {
         all.insert(window.label().to_string(), valid_shapes(shapes));
     }
     refresh(window);
-}
-
-/// Une plaque de verre sous toute la fenêtre (éditeur, Réglages), posée dès sa création
-/// pour qu'elle n'apparaisse jamais sans verre ; sa page la confirme ensuite.
-pub fn fill(window: &WebviewWindow) {
-    if !active(window.app_handle()) {
-        return;
-    }
-    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
-        return;
-    };
-    let size = size.to_logical::<f64>(scale);
-    set_shapes(
-        window,
-        vec![GlassShape {
-            x: 0.0,
-            y: 0.0,
-            width: size.width,
-            height: size.height,
-            radius: 0.0,
-            anchor: GlassAnchor::Fill,
-        }],
-    );
 }
 
 /// Oublie les pièces d'une fenêtre fermée.
@@ -111,11 +87,10 @@ pub fn refresh(window: &WebviewWindow) {
             .map(|theme| theme == Theme::Dark)
             .unwrap_or(true),
     };
-    // La barre de recherche n'est faite que de verre : l'ombre de la fenêtre, calculée sur
-    // une page presque vide, ne ferait que gêner. La barre classique garde la sienne.
-    if window.label() == PALETTE {
-        let _ = window.set_shadow(!active);
-    }
+    // Les fenêtres ne sont faites que de pièces de verre qui flottent : l'ombre de la
+    // fenêtre, calculée sur une page presque vide, ne ferait que gêner. Sans le vrai verre,
+    // elles gardent la leur.
+    let _ = window.set_shadow(!active);
 
     #[cfg(target_os = "macos")]
     {
@@ -211,23 +186,21 @@ mod mac {
             .find(|view| !view.isKindOfClass(NSGlassEffectView::class()))
     }
 
-    /// Pendant qu'on redimensionne la fenêtre, AppKit étire lui-même la plaque qui la remplit ;
-    /// la page envoie ensuite la forme exacte.
+    /// Pendant qu'on redimensionne la fenêtre, AppKit déplace et étire lui-même chaque pièce
+    /// comme la page le fait ; la page envoie ensuite la forme exacte.
     fn autoresizing(anchor: GlassAnchor, flipped: bool) -> NSAutoresizingMaskOptions {
+        // Rester en haut : la marge du bas varie (celle du haut si la vue est retournée).
+        let keep_top = if flipped {
+            NSAutoresizingMaskOptions::ViewMaxYMargin
+        } else {
+            NSAutoresizingMaskOptions::ViewMinYMargin
+        };
         match anchor {
+            GlassAnchor::TopLeft => keep_top | NSAutoresizingMaskOptions::ViewMaxXMargin,
+            GlassAnchor::TopStretch => keep_top | NSAutoresizingMaskOptions::ViewWidthSizable,
             GlassAnchor::Fill => {
                 NSAutoresizingMaskOptions::ViewWidthSizable
                     | NSAutoresizingMaskOptions::ViewHeightSizable
-            }
-            // Rester en haut à gauche : les marges de droite et du bas varient (celle du
-            // haut si la vue est retournée).
-            GlassAnchor::TopLeft => {
-                NSAutoresizingMaskOptions::ViewMaxXMargin
-                    | if flipped {
-                        NSAutoresizingMaskOptions::ViewMaxYMargin
-                    } else {
-                        NSAutoresizingMaskOptions::ViewMinYMargin
-                    }
             }
         }
     }
