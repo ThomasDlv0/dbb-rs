@@ -26,7 +26,10 @@ struct TestServer {
 
 /// Un serveur branché sur un schéma PostgreSQL rien qu'à lui.
 async fn server() -> Option<TestServer> {
-    let Ok(url) = std::env::var("DBB_TEST_DATABASE_URL") else {
+    let Some(url) = std::env::var("DBB_TEST_DATABASE_URL")
+        .ok()
+        .filter(|url| !url.is_empty())
+    else {
         eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
         return None;
     };

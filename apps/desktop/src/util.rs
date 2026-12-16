@@ -15,8 +15,32 @@ fn user_agent() -> String {
     window().navigator().user_agent().unwrap_or_default()
 }
 
+/// `mac`, `windows` ou `linux`. Dans un navigateur (mode démo), `?platform=windows` dans
+/// l'adresse permet de voir l'interface d'un autre système.
+pub fn platform() -> &'static str {
+    if !crate::api::in_app() {
+        let search = window().location().search().unwrap_or_default();
+        if let Some(forced) = query_param(search.trim_start_matches('?'), "platform") {
+            match forced.as_str() {
+                "mac" => return "mac",
+                "windows" => return "windows",
+                "linux" => return "linux",
+                _ => {}
+            }
+        }
+    }
+    let agent = user_agent();
+    if agent.contains("Mac") {
+        "mac"
+    } else if agent.contains("Windows") {
+        "windows"
+    } else {
+        "linux"
+    }
+}
+
 pub fn is_mac() -> bool {
-    user_agent().contains("Mac")
+    platform() == "mac"
 }
 
 /// Ajoute une classe sur `<html>`, pour adapter le style à la fenêtre ou au système.
@@ -28,15 +52,57 @@ pub fn add_root_class(class: &str) {
 
 /// Ajoute `mac`, `windows` ou `linux` sur `<html>`.
 pub fn tag_platform() {
-    let agent = user_agent();
-    let platform = if agent.contains("Mac") {
-        "mac"
-    } else if agent.contains("Windows") {
-        "windows"
-    } else {
-        "linux"
-    };
-    add_root_class(platform);
+    add_root_class(platform());
+}
+
+/// Ajoute ou retire une classe sur `<html>`.
+pub fn set_root_class(class: &str, present: bool) {
+    if let Some(root) = document().document_element() {
+        let classes = root.class_list();
+        let _ = if present {
+            classes.add_1(class)
+        } else {
+            classes.remove_1(class)
+        };
+    }
+}
+
+/// Effet verre (macOS) : la fenêtre le reçoit dans son adresse (`glass=1`), puis à chaque
+/// changement dans les Réglages. Les fonds deviennent alors translucides.
+pub fn apply_appearance() {
+    let from_url = window()
+        .location()
+        .hash()
+        .ok()
+        .and_then(|hash| {
+            hash.split_once('?')
+                .and_then(|(_, query)| query_param(query, "glass"))
+        })
+        .or_else(|| {
+            // Mode démo : `?glass=1` dans l'adresse.
+            let search = window().location().search().unwrap_or_default();
+            query_param(search.trim_start_matches('?'), "glass")
+        })
+        .is_some_and(|value| value == "1");
+    set_root_class("glass", from_url && is_mac());
+    crate::api::on_glass_changed(|enabled| set_root_class("glass", enabled && is_mac()));
+}
+
+/// Préférence de l'interface gardée sur cet ordinateur (stockage local de la fenêtre).
+pub fn local_get(key: &str) -> Option<String> {
+    window()
+        .local_storage()
+        .ok()
+        .flatten()?
+        .get_item(key)
+        .ok()
+        .flatten()
+}
+
+pub fn local_set(key: &str, value: &str) {
+    if let Some(storage) = window().local_storage().ok().flatten() {
+        let _ = storage.set_item(key, value);
+    }
 }
 
 /// Vrai si la touche principale est enfoncée : Cmd sur Mac, Ctrl ailleurs.

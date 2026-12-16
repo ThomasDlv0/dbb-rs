@@ -13,7 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{ai, shortcut, sync, tray, updater, windows};
+use crate::{ai, appearance, shortcut, sync, tray, updater, windows};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -217,6 +217,17 @@ pub async fn open_data_folder(app: AppHandle, state: State<'_, AppState>) -> Com
         .map_err(message)
 }
 
+/// Active ou coupe l'effet Liquid Glass (macOS).
+#[tauri::command]
+pub async fn set_glass(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> CommandResult<Settings> {
+    appearance::set_glass(&app, enabled)?;
+    Ok(current_settings(&app, &state))
+}
+
 /// Où en est la synchronisation avec le serveur.
 #[tauri::command]
 pub async fn sync_status(app: AppHandle) -> CommandResult<SyncStatus> {
@@ -282,5 +293,6 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
             .unwrap_or(0),
         shortcut_label: shortcut::label(state),
         ai: ai::settings(state),
+        glass: appearance::glass_enabled(app),
     }
 }

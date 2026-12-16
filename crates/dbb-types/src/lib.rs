@@ -134,6 +134,9 @@ pub struct Settings {
     pub shortcut_label: Option<String>,
     /// Réglages de l'assistant IA (Claude ou ChatGPT).
     pub ai: AiSettings,
+    /// Effet Liquid Glass des fenêtres (macOS seulement).
+    #[serde(default)]
+    pub glass: bool,
 }
 
 // ---------------------------------------------------------------------------------------

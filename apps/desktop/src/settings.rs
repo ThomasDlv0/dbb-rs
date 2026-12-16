@@ -214,6 +214,16 @@ pub fn SettingsPage() -> impl IntoView {
         }
     };
 
+    let toggle_glass = move |event: ev::Event| {
+        let enabled = event_target_checked(&event);
+        spawn_local(async move {
+            match api::set_glass(enabled).await {
+                Ok(saved) => settings.set(Some(saved)),
+                Err(err) => status.set(Some((true, err))),
+            }
+        });
+    };
+
     let toggle_autostart = move |event: ev::Event| {
         let enabled = event_target_checked(&event);
         spawn_local(async move {
@@ -336,6 +346,8 @@ pub fn SettingsPage() -> impl IntoView {
         }
         status.set(None);
         tab.set(next);
+        // Le nouvel onglet s'affiche depuis son début, pas à la hauteur du précédent.
+        util::window().scroll_to_with_x_and_y(0.0, 0.0);
     };
     // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
     api::on_settings_tab(move |name| {
@@ -460,15 +472,37 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="card" aria-labelledby="startup-title">
                 <h2 id="startup-title">"Démarrage"</h2>
-                <label class="checkbox">
+                <label class="switch-row">
+                    <span>"Lancer DBB à l'ouverture de session"</span>
                     <input
                         type="checkbox"
+                        role="switch"
+                        class="switch"
                         prop:checked=move || settings.with(|s| s.as_ref().is_some_and(|s| s.autostart))
                         on:change=toggle_autostart
                     />
-                    "Lancer DBB à l'ouverture de session"
                 </label>
             </section>
+
+            {mac.then(|| view! {
+                <section class="card" aria-labelledby="look-title">
+                    <h2 id="look-title">"Apparence"</h2>
+                    <label class="switch-row">
+                        <span>"Effet Liquid Glass"</span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            class="switch"
+                            aria-describedby="look-help"
+                            prop:checked=move || settings.with(|s| s.as_ref().is_some_and(|s| s.glass))
+                            on:change=toggle_glass
+                        />
+                    </label>
+                    <p class="help small" id="look-help">
+                        "Fenêtres translucides, avec le verre de macOS. Coupe-le si tu trouves le texte moins lisible."
+                    </p>
+                </section>
+            })}
         }
     };
 
@@ -495,7 +529,16 @@ pub fn SettingsPage() -> impl IntoView {
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
             <h1 class="sr-only">"Réglages"</h1>
 
-            <nav class="tabs" role="tablist" aria-label="Rubriques des réglages" on:keydown=on_tab_key>
+            <nav
+                class="tabs"
+                role="tablist"
+                aria-label="Rubriques des réglages"
+                style=move || format!("--tab-index: {}", Tab::ALL.iter().position(|item| *item == tab.get()).unwrap_or(0))
+                // Sur Mac, la barre des rubriques sert aussi de barre de titre.
+                data-tauri-drag-region=mac.then_some("")
+                on:keydown=on_tab_key
+            >
+                <span class="tab-indicator" aria-hidden="true"></span>
                 {Tab::ALL
                     .into_iter()
                     .map(|item| {
@@ -531,6 +574,8 @@ pub fn SettingsPage() -> impl IntoView {
                 role="tabpanel"
                 aria-labelledby=move || format!("tab-{}", tab.get().id())
             >
+                // Titre de la rubrique : affiché sous Windows, comme dans les Paramètres.
+                <h2 class="page-title">{move || tab.get().label()}</h2>
                 {move || match tab.get() {
                     Tab::General => general_panel().into_any(),
                     Tab::Ai => ai_section(settings, status).into_any(),

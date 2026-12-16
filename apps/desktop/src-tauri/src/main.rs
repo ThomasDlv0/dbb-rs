@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
+mod appearance;
 mod commands;
 mod shortcut;
 mod state;
@@ -115,6 +116,7 @@ fn main() {
             commands::sync_login,
             commands::sync_logout,
             commands::sync_now,
+            commands::set_glass,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")

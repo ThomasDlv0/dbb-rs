@@ -33,6 +33,7 @@ fn current_route() -> Route {
 #[component]
 pub fn App() -> impl IntoView {
     util::tag_platform();
+    util::apply_appearance();
     match current_route() {
         Route::Palette => {
             util::add_root_class("route-palette");

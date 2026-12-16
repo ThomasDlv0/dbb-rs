@@ -60,6 +60,18 @@ pub fn on_sync_status(callback: impl Fn(SyncStatus) + 'static) {
     });
 }
 
+/// L'effet verre a été activé ou coupé dans les Réglages.
+pub fn on_glass_changed(callback: impl Fn(bool) + 'static) {
+    listen("glass-changed", move |event| {
+        let enabled = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| payload.as_bool());
+        if let Some(enabled) = enabled {
+            callback(enabled);
+        }
+    });
+}
+
 /// Des fiches sont arrivées d'un autre ordinateur.
 pub fn on_entries_changed(callback: impl Fn() + 'static) {
     listen("entries-changed", move |_| callback());
@@ -359,6 +371,21 @@ pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
     call("ai_chat", &Args { request }).await
 }
 
+/// Active ou coupe l'effet Liquid Glass (macOS).
+pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
+    if !in_app() {
+        util::set_root_class("glass", enabled && util::is_mac());
+        let mut settings = demo::settings();
+        settings.glass = enabled;
+        return Ok(settings);
+    }
+    #[derive(Serialize)]
+    struct Args {
+        enabled: bool,
+    }
+    call("set_glass", &Args { enabled }).await
+}
+
 /// Où en est la synchronisation avec le serveur.
 pub async fn sync_status() -> Result<SyncStatus, String> {
     if !in_app() {
@@ -600,6 +627,7 @@ mod demo {
             entry_count: ENTRIES.with(|entries| entries.borrow().len() as i64),
             shortcut_label: None,
             ai: AI.with(|ai| ai.borrow().clone()),
+            glass: false,
         }
     }
 

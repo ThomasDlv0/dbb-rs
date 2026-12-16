@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions des fenêtres de DBB. L'interface passe uniquement par les commandes de l'app.",
   "windows": ["*"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

@@ -199,12 +199,16 @@ pub fn Palette() -> impl IntoView {
 
     // Chaque fois que l'app affiche la barre : curseur dans le champ, texte sélectionné et
     // résultats à jour (une fiche a pu être ajoutée ou modifiée entre-temps).
+    // À chaque apparition, la barre arrive avec une petite animation.
+    let appear = RwSignal::new(true);
     api::on_palette_shown(move || {
         if let Some(input) = input_ref.get_untracked() {
             let _ = input.focus();
             input.select();
         }
         run_search();
+        appear.set(false);
+        request_animation_frame(move || appear.set(true));
     });
     // Des fiches arrivent d'un autre ordinateur : les résultats se mettent à jour.
     api::on_entries_changed(run_search);
@@ -256,7 +260,7 @@ pub fn Palette() -> impl IntoView {
     };
 
     view! {
-        <main class="palette">
+        <main class="palette" class:appear=move || appear.get()>
             {(!api::in_app()).then(demo_banner)}
             <div class="search-bar">
                 <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">

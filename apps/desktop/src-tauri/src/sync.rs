@@ -524,7 +524,9 @@ mod tests {
     async fn start_server() -> Option<String> {
         use sqlx::Executor;
 
-        let url = std::env::var("DBB_TEST_DATABASE_URL").ok()?;
+        let url = std::env::var("DBB_TEST_DATABASE_URL")
+            .ok()
+            .filter(|url| !url.is_empty())?;
         let name = format!("dbb_e2e_{:016x}", rand_suffix());
         let admin = sqlx::PgPool::connect(&url).await.unwrap();
         admin

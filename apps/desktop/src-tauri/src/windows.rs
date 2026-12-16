@@ -9,10 +9,10 @@ use tauri::{
     WindowEvent,
 };
 
-use crate::shortcut;
 use crate::state::AppState;
+use crate::{appearance, shortcut};
 
-const PALETTE: &str = "palette";
+pub const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
 
 /// Événement envoyé à l'interface chaque fois que la barre de recherche s'affiche :
@@ -27,21 +27,29 @@ const BLUR_GRACE_MS: i64 = 300;
 
 /// Crée la barre de recherche, cachée.
 pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
-    let builder =
-        WebviewWindowBuilder::new(app, PALETTE, WebviewUrl::App("index.html#/palette".into()))
-            .title("DBB")
-            .inner_size(780.0, 500.0)
-            .resizable(false)
-            .decorations(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .visible_on_all_workspaces(true)
-            .shadow(true)
-            .visible(false);
-    // Sur Mac, fond transparent pour avoir des coins arrondis.
+    let url = match appearance::url_param(app) {
+        Some(param) => format!("index.html#/palette?{param}"),
+        None => "index.html#/palette".to_string(),
+    };
+    let builder = WebviewWindowBuilder::new(app, PALETTE, WebviewUrl::App(url.into()))
+        .title("DBB")
+        .inner_size(780.0, 500.0)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible_on_all_workspaces(true)
+        .shadow(true)
+        .visible(false);
+    // Sur Mac, fond transparent pour avoir des coins arrondis (et l'effet verre).
     #[cfg(target_os = "macos")]
     let builder = builder.transparent(true);
     let window = builder.build()?;
+    appearance::apply(
+        &window,
+        appearance::glass_enabled(app),
+        Some(appearance::PALETTE_RADIUS),
+    );
 
     // Comme Spotlight : la barre disparaît dès qu'on clique ailleurs.
     let app = app.clone();
@@ -120,22 +128,26 @@ pub fn open_editor(
     {
         params.push(format!("title={}", encode_component(title)));
     }
+    if let Some(param) = appearance::url_param(app) {
+        params.push(param.to_string());
+    }
     let mut url = String::from("index.html#/editor");
     if !params.is_empty() {
         url.push('?');
         url.push_str(&params.join("&"));
     }
 
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title(if id.is_some() {
             "Fiche — DBB"
         } else {
             "Nouvelle fiche — DBB"
         })
-        .inner_size(980.0, 720.0)
-        .min_inner_size(640.0, 460.0)
-        .center()
-        .build()?;
+        .inner_size(1080.0, 740.0)
+        .min_inner_size(680.0, 460.0)
+        .center();
+    let window = mac_window(builder).build()?;
+    appearance::apply(&window, appearance::glass_enabled(app), None);
     window.set_focus()
 }
 
@@ -148,16 +160,31 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
         }
         return bring_to_front(&window);
     }
-    let url = match tab {
-        Some(tab) => format!("index.html#/settings?tab={}", encode_component(tab)),
-        None => "index.html#/settings".to_string(),
+    let mut params = Vec::new();
+    if let Some(tab) = tab {
+        params.push(format!("tab={}", encode_component(tab)));
+    }
+    if let Some(param) = appearance::url_param(app) {
+        params.push(param.to_string());
+    }
+    let url = if params.is_empty() {
+        "index.html#/settings".to_string()
+    } else {
+        format!("index.html#/settings?{}", params.join("&"))
     };
-    let window = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
+    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres.
+    let (width, min_width) = if cfg!(target_os = "windows") {
+        (820.0, 640.0)
+    } else {
+        (640.0, 480.0)
+    };
+    let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
         .title("Réglages — DBB")
-        .inner_size(620.0, 600.0)
-        .min_inner_size(480.0, 420.0)
-        .center()
-        .build()?;
+        .inner_size(width, 640.0)
+        .min_inner_size(min_width, 440.0)
+        .center();
+    let window = mac_window(builder).build()?;
+    appearance::apply(&window, appearance::glass_enabled(app), None);
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -166,6 +193,19 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
         }
     });
     window.set_focus()
+}
+
+/// Sur Mac : fond transparent (l'effet verre passe dessous) et barre de titre intégrée au
+/// contenu, avec les boutons de la fenêtre par-dessus. L'interface réserve leur place.
+fn mac_window<'a, R: tauri::Runtime, M: Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .transparent(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    builder
 }
 
 fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
