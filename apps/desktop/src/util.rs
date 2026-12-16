@@ -91,15 +91,6 @@ fn window_param(name: &str) -> Option<String> {
         })
 }
 
-/// La fenêtre est-elle la barre de recherche ?
-pub fn is_palette() -> bool {
-    window()
-        .location()
-        .hash()
-        .unwrap_or_default()
-        .starts_with("#/palette")
-}
-
 /// Effet verre (macOS) : la fenêtre le reçoit dans son adresse (`glass=1`, ou
 /// `glass=native` et `glass_style` pour la barre de recherche posée sur le vrai verre), puis
 /// à chaque changement dans les Réglages.
@@ -115,13 +106,14 @@ pub fn apply_appearance() {
     crate::api::on_glass_changed(show_glass);
 }
 
-/// Classes de `<html>` selon l'effet : `glass` (fonds translucides), `glass-native` (la barre
-/// de recherche posée sur le vrai verre de macOS, page transparente) et `glass-clear` (ce
-/// verre est transparent : les textes ont une ombre pour rester lisibles).
+/// Classes de `<html>` selon l'effet : `glass-native` (la page est posée sur le vrai verre
+/// de macOS 26, transparente sous ses pièces de verre), `glass-clear` (ce verre est
+/// transparent : les textes ont une ombre pour rester lisibles) ou, sur les versions plus
+/// anciennes, `glass` (fonds translucides sur l'effet de fenêtre).
 pub fn show_glass(state: GlassState) {
     let enabled = state.enabled && is_mac();
-    let native = enabled && state.native && is_palette();
-    set_root_class("glass", enabled);
+    let native = enabled && state.native;
+    set_root_class("glass", enabled && !native);
     set_root_class("glass-native", native);
     set_root_class("glass-clear", native && state.style == GlassStyle::Clear);
 }

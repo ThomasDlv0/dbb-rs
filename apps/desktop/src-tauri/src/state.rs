@@ -1,5 +1,6 @@
 //! État partagé par les commandes et les fenêtres.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
@@ -17,8 +18,8 @@ pub struct AppState {
     pub shortcut_suspended: AtomicBool,
     /// Moment (en ms) où la barre de recherche a été affichée pour la dernière fois.
     pub palette_shown_at: AtomicI64,
-    /// Pièces de verre de la barre de recherche, telles que sa page les a mesurées.
-    pub palette_glass: Mutex<Vec<GlassShape>>,
+    /// Pièces de verre de chaque fenêtre, telles que sa page les a mesurées.
+    pub glass_shapes: Mutex<HashMap<String, Vec<GlassShape>>>,
 }
 
 impl AppState {
@@ -29,7 +30,7 @@ impl AppState {
             shortcut: Mutex::new(String::new()),
             shortcut_suspended: AtomicBool::new(false),
             palette_shown_at: AtomicI64::new(0),
-            palette_glass: Mutex::new(Vec::new()),
+            glass_shapes: Mutex::new(HashMap::new()),
         }
     }
 

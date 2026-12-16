@@ -884,6 +884,12 @@ mark {
 /* Onglets des Réglages : une barre d'icônes, à la manière des réglages macOS. Le fond de
    l'onglet actif glisse d'un onglet à l'autre. */
 
+/* La bande qui les porte n'a de boîte que sur le vrai verre (plus bas) : ailleurs, les
+   onglets restent collés en haut de la page (et dans la colonne de gauche sous Windows). */
+.tabs-band {
+  display: contents;
+}
+
 .tabs {
   position: sticky;
   top: 0;
@@ -2239,7 +2245,192 @@ html.glass-clear .palette {
   }
 }
 
-/* Réglages → Apparence : le verre de la barre de recherche. */
+/* ---------------------------------------------------------------------------------
+   Mac (macOS 26 et plus) : l'éditeur et les Réglages posés en entier sur le vrai verre.
+   L'app native met une plaque de verre sous toute la page (`data-glass="fill"`), qui est
+   transparente : on voit le bureau flouté à travers la fenêtre. Le texte de la fiche, le
+   panneau IA et les cartes des Réglages sont sur des surfaces teintées, pour rester lisibles.
+   --------------------------------------------------------------------------------- */
+
+html.glass-native {
+  --glass-card: color-mix(in srgb, var(--bg) 72%, transparent);
+  --glass-card-soft: color-mix(in srgb, var(--bg) 48%, transparent);
+}
+
+html.glass-native.route-editor body,
+html.glass-native.route-settings body {
+  background: transparent;
+}
+
+html.glass-native .segmented,
+html.glass-native .tags-field input,
+html.glass-native .shortcut-input,
+html.glass-native .text-input,
+html.glass-native .button:not(.primary) {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .segment.active {
+  background: var(--glass-card);
+}
+
+html.glass-native .ai-toggle kbd {
+  background: transparent;
+}
+
+/* Éditeur : l'en-tête et les barres sur le verre ; le texte et l'assistant sur des cartes. */
+html.glass-native .editor-toolbar {
+  margin: 0 var(--s4) var(--s2);
+  padding: var(--s1);
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+}
+
+html.glass-native .editor-toolbar .segmented,
+html.glass-native .editor-toolbar .segment {
+  border-radius: 999px;
+}
+
+html.glass-native .ai-toggle:not(.open) {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+html.glass-native .editor-main {
+  padding: 0 var(--s4);
+}
+
+html.glass-native .editor-body {
+  overflow: hidden;
+  background: var(--glass-card);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+}
+
+html.glass-native .body-wrap,
+html.glass-native .body-input {
+  background: transparent;
+}
+
+/* Entre les deux cartes, le séparateur ne se montre qu'au survol. */
+html.glass-native .editor-main:not(.resizing) .ai-splitter:not(:hover):not(:focus-visible)::before {
+  background: transparent;
+}
+
+html.glass-native .ai-panel {
+  background: transparent;
+}
+
+html.glass-native .ai-panel-inner {
+  overflow: hidden;
+  background: var(--glass-card-soft);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+}
+
+html.glass-native .ai-subhead {
+  border-bottom-color: var(--glass-line);
+}
+
+html.glass-native .ai-msg.assistant,
+html.glass-native .chip {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .ai-msg.user {
+  background: color-mix(in srgb, var(--primary) 26%, transparent);
+}
+
+html.glass-native .ai-composer {
+  background: var(--glass-card);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .icon-button.small:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+html.glass-native .editor-foot {
+  border-top-color: transparent;
+}
+
+/* Réglages : les rubriques en haut, sur le verre ; seul le contenu de la rubrique défile,
+   sans passer sous elles. */
+html.glass-native.route-settings body {
+  overflow: hidden;
+}
+
+html.glass-native .settings {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+html.glass-native .tabs-band {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: var(--s2) var(--s5) var(--s3);
+}
+
+html.glass-native .tabs {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  margin: 0;
+  padding: 6px;
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-line);
+  border-radius: 24px;
+}
+
+html.glass-native .tab-indicator {
+  top: 6px;
+  left: 6px;
+  border-radius: 18px;
+}
+
+html.glass-native .tab {
+  border-radius: 18px;
+}
+
+html.glass-native .tab:hover:not(.active) {
+  background: var(--glass-hover);
+}
+
+html.glass-native .tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s2) max(var(--s5), calc((100% - 640px) / 2 + var(--s5))) var(--s5);
+  scrollbar-width: thin;
+}
+
+html.glass-native .card {
+  background: var(--glass-card);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .settings > .status {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--s5) var(--s2);
+}
+
+/* Fenêtre étroite : les rubriques passent sous les boutons de la fenêtre. */
+@media (max-width: 600px) {
+  html.glass-native .tabs-band {
+    padding-top: var(--titlebar);
+  }
+}
+
+/* Réglages → Apparence : le verre des fenêtres. */
 .glass-options {
   display: grid;
   gap: var(--s3);

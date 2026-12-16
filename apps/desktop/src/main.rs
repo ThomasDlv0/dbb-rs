@@ -7,6 +7,7 @@ mod api;
 mod app;
 mod diff;
 mod editor;
+mod glass;
 mod markdown;
 mod palette;
 mod settings;

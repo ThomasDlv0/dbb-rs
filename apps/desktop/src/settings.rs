@@ -85,6 +85,8 @@ impl Tab {
 #[component]
 pub fn SettingsPage() -> impl IntoView {
     let settings = RwSignal::new(None::<Settings>);
+    // Sur macOS 26 et plus, la fenêtre est posée sur le vrai verre.
+    crate::glass::watch();
     // Dernier message affiché : (erreur ?, texte).
     let status = RwSignal::new(None::<(bool, String)>);
     // Enregistrement d'un raccourci personnalisé : en cours ?, combinaison captée,
@@ -398,8 +400,12 @@ pub fn SettingsPage() -> impl IntoView {
         }
         status.set(None);
         tab.set(next);
-        // Le nouvel onglet s'affiche depuis son début, pas à la hauteur du précédent.
+        // Le nouvel onglet s'affiche depuis son début, pas à la hauteur du précédent (la page
+        // défile, ou seulement la rubrique quand elle est posée sur le vrai verre).
         util::window().scroll_to_with_x_and_y(0.0, 0.0);
+        if let Some(panel) = util::document().get_element_by_id("tab-panel") {
+            panel.set_scroll_top(0);
+        }
     };
     // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
     api::on_settings_tab(move |name| {
@@ -556,7 +562,7 @@ pub fn SettingsPage() -> impl IntoView {
                     <Show when=glass_options>
                         <div class="glass-options">
                             <div class="option-row">
-                                <span class="option-label" id="glass-style-label">"Verre de la barre de recherche"</span>
+                                <span class="option-label" id="glass-style-label">"Verre des fenêtres"</span>
                                 <div class="segmented small" role="group" aria-labelledby="glass-style-label">
                                     {GlassStyle::ALL
                                         .into_iter()
@@ -594,7 +600,7 @@ pub fn SettingsPage() -> impl IntoView {
                                 <output class="range-value" for="glass-tint">{move || format!("{} %", glass_tint.get())}</output>
                             </div>
                             <p class="help small" id="glass-help">
-                                "Dépoli : le texte reste lisible sur n'importe quel fond. Transparent : on voit nettement le bureau. La teinte fonce le verre (l'éclaircit en thème clair) : monte-la si le texte se lit mal."
+                                "Le verre de la barre de recherche, de l'éditeur et des Réglages. Dépoli : le texte reste lisible sur n'importe quel fond. Transparent : on voit nettement le bureau. La teinte fonce le verre (l'éclaircit en thème clair) : monte-la si le texte se lit mal."
                             </p>
                             <button type="button" class="button small" on:click=preview_palette>
                                 "Voir la barre de recherche"
@@ -625,16 +631,18 @@ pub fn SettingsPage() -> impl IntoView {
     };
 
     view! {
-        <main class="settings">
+        <main class="settings" data-glass="fill">
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
             <h1 class="sr-only">"Réglages"</h1>
 
+            // Sur Mac, la bande des rubriques sert aussi de barre de titre ; sur le vrai verre,
+            // elle ne défile pas avec la rubrique.
+            <div class="tabs-band" data-tauri-drag-region=mac.then_some("")>
             <nav
                 class="tabs"
                 role="tablist"
                 aria-label="Rubriques des réglages"
                 style=move || format!("--tab-index: {}", Tab::ALL.iter().position(|item| *item == tab.get()).unwrap_or(0))
-                // Sur Mac, la barre des rubriques sert aussi de barre de titre.
                 data-tauri-drag-region=mac.then_some("")
                 on:keydown=on_tab_key
             >
@@ -667,6 +675,7 @@ pub fn SettingsPage() -> impl IntoView {
                     })
                     .collect_view()}
             </nav>
+            </div>
 
             <div
                 id="tab-panel"

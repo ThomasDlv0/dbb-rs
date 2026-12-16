@@ -240,22 +240,13 @@ pub async fn set_glass_look(
     Ok(current_settings(&app, &state))
 }
 
-/// La page de la barre de recherche envoie la forme de ses pièces de verre.
+/// Une page envoie la forme de ses pièces de verre : le vrai verre de macOS est posé dessous.
 #[tauri::command]
-pub async fn palette_glass(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    shapes: Vec<GlassShape>,
-) -> CommandResult<()> {
-    let shapes = glass::valid_shapes(shapes);
+pub async fn window_glass(window: WebviewWindow, shapes: Vec<GlassShape>) -> CommandResult<()> {
     // En développement, trace les pièces reçues : utile pour régler le verre.
     #[cfg(debug_assertions)]
-    eprintln!("[dbb] verre de la barre : {shapes:?}");
-    *state
-        .palette_glass
-        .lock()
-        .map_err(|_| "Verre indisponible.".to_string())? = shapes;
-    glass::refresh_palette(&app);
+    eprintln!("[dbb] verre de « {} » : {shapes:?}", window.label());
+    glass::set_shapes(&window, shapes);
     Ok(())
 }
 

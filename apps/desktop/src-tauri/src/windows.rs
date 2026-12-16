@@ -27,7 +27,7 @@ const BLUR_GRACE_MS: i64 = 300;
 
 /// Crée la barre de recherche, cachée.
 pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
-    let url = match appearance::url_params(app, PALETTE) {
+    let url = match appearance::url_params(app) {
         Some(params) => format!("index.html#/palette?{params}"),
         None => "index.html#/palette".to_string(),
     };
@@ -56,14 +56,16 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
         Some(appearance::PALETTE_RADIUS),
     );
     // Le vrai verre, s'il existe : posé dès que la page aura mesuré ses pièces.
-    glass::refresh_palette(app);
+    glass::refresh(&window);
 
     // Comme Spotlight : la barre disparaît dès qu'on clique ailleurs.
     let app = app.clone();
     window.on_window_event(move |event| {
         // La teinte du verre suit le thème clair ou sombre.
         if let WindowEvent::ThemeChanged(_) = event {
-            glass::refresh_palette(&app);
+            if let Some(window) = app.get_webview_window(PALETTE) {
+                glass::refresh(&window);
+            }
         }
         if let WindowEvent::Focused(false) = event {
             let shown_at = app
@@ -140,7 +142,7 @@ pub fn open_editor(
     {
         params.push(format!("title={}", encode_component(title)));
     }
-    if let Some(param) = appearance::url_params(app, &label) {
+    if let Some(param) = appearance::url_params(app) {
         params.push(param);
     }
     let mut url = String::from("index.html#/editor");
@@ -160,6 +162,7 @@ pub fn open_editor(
         .center();
     let window = mac_window(builder).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
+    follow_glass(&window);
     window.set_focus()
 }
 
@@ -176,7 +179,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     if let Some(tab) = tab {
         params.push(format!("tab={}", encode_component(tab)));
     }
-    if let Some(param) = appearance::url_params(app, SETTINGS) {
+    if let Some(param) = appearance::url_params(app) {
         params.push(param);
     }
     let url = if params.is_empty() {
@@ -197,6 +200,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
         .center();
     let window = mac_window(builder).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
+    follow_glass(&window);
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -205,6 +209,18 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
         }
     });
     window.set_focus()
+}
+
+/// La fenêtre est posée sur une plaque de verre, qui suit le thème clair ou sombre et
+/// s'oublie à sa fermeture.
+fn follow_glass(window: &WebviewWindow) {
+    glass::fill(window);
+    let handle = window.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::ThemeChanged(_) => glass::refresh(&handle),
+        WindowEvent::Destroyed => glass::forget(handle.app_handle(), handle.label()),
+        _ => {}
+    });
 }
 
 /// Sur Mac : fond transparent (l'effet verre passe dessous) et barre de titre intégrée au

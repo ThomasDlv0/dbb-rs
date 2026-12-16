@@ -210,6 +210,31 @@ pub struct GlassShape {
     pub width: f64,
     pub height: f64,
     pub radius: f64,
+    /// Comment la pièce suit la fenêtre quand on la redimensionne, en attendant que la page
+    /// envoie sa nouvelle forme.
+    #[serde(default)]
+    pub anchor: GlassAnchor,
+}
+
+/// Où une pièce de verre est accrochée dans sa fenêtre (attribut `data-glass` de la page).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GlassAnchor {
+    /// En haut à gauche, taille fixe.
+    #[default]
+    TopLeft,
+    /// Toute la fenêtre : la pièce s'étire avec elle.
+    Fill,
+}
+
+impl GlassAnchor {
+    /// Valeur de l'attribut `data-glass` (vide : en haut à gauche).
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "fill" => GlassAnchor::Fill,
+            _ => GlassAnchor::TopLeft,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -724,6 +749,14 @@ mod tests {
         }
         assert_eq!(GlassStyle::parse("frosted"), None);
         assert_eq!(GlassStyle::default(), GlassStyle::Regular);
+    }
+
+    #[test]
+    fn glass_anchors_come_from_the_page_attribute() {
+        use super::GlassAnchor;
+        assert_eq!(GlassAnchor::parse("fill"), GlassAnchor::Fill);
+        assert_eq!(GlassAnchor::parse(""), GlassAnchor::TopLeft);
+        assert_eq!(GlassAnchor::parse("n'importe quoi"), GlassAnchor::TopLeft);
     }
 
     use super::*;

@@ -119,7 +119,7 @@ fn main() {
             commands::sync_now,
             commands::set_glass,
             commands::set_glass_look,
-            commands::palette_glass,
+            commands::window_glass,
             commands::show_palette,
         ])
         .build(tauri::generate_context!())

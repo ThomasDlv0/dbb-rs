@@ -405,8 +405,9 @@ pub async fn set_glass_look(style: GlassStyle, tint: u8) -> Result<Settings, Str
     call("set_glass_look", &Args { style, tint }).await
 }
 
-/// Envoie la forme des pièces de verre de la barre de recherche à l'app native.
-pub async fn set_palette_glass(shapes: &[GlassShape]) {
+/// Envoie la forme des pièces de verre de la fenêtre à l'app native, qui pose le vrai verre
+/// de macOS dessous.
+pub async fn set_window_glass(shapes: &[GlassShape]) {
     if !in_app() {
         return;
     }
@@ -414,7 +415,7 @@ pub async fn set_palette_glass(shapes: &[GlassShape]) {
     struct Args<'a> {
         shapes: &'a [GlassShape],
     }
-    let _: Result<(), String> = call("palette_glass", &Args { shapes }).await;
+    let _: Result<(), String> = call("window_glass", &Args { shapes }).await;
 }
 
 /// Affiche la barre de recherche, pour voir le réglage du verre.

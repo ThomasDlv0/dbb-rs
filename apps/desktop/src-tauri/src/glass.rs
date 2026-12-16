@@ -1,20 +1,21 @@
-//! Le vrai Liquid Glass de macOS 26 sous la barre de recherche, comme dans l'app Rutile :
-//! des `NSGlassEffectView` posées sous la page, à la forme de ses pièces (la capsule du champ,
-//! le panneau des résultats). La page devient transparente à ces endroits ; le verre
-//! réfracte et reflète ce qui est derrière la fenêtre, ce qu'aucune page web ne peut faire.
+//! Le vrai Liquid Glass de macOS 26, comme dans l'app Rutile : des `NSGlassEffectView`
+//! posées sous la page, à la forme de ses pièces de verre (la capsule et le panneau de la
+//! barre de recherche ; une plaque sous toute la fenêtre de l'éditeur et des Réglages). La
+//! page est transparente à ces endroits ; le verre réfracte et reflète ce qui est derrière
+//! la fenêtre, ce qu'aucune page web ne peut faire.
 //!
-//! La page mesure elle-même ses pièces et les envoie (`palette_glass`) : le verre suit donc
-//! la mise en page sans chiffres à recopier ici. Sur les versions de macOS qui n'ont pas ce
-//! verre et sur les autres systèmes, rien ne change.
+//! Chaque page mesure ses pièces et les envoie (`window_glass`) : le verre suit la mise en
+//! page sans chiffres à recopier ici. Sur les versions de macOS qui n'ont pas ce verre et
+//! sur les autres systèmes, rien ne change.
 
-use dbb_types::{GlassShape, GlassStyle};
-use tauri::{AppHandle, Manager, Theme};
+use dbb_types::{GlassAnchor, GlassShape, GlassStyle};
+use tauri::{AppHandle, Manager, Theme, WebviewWindow};
 
 use crate::appearance;
 use crate::state::AppState;
 use crate::windows::PALETTE;
 
-/// Durée du fondu du verre à l'ouverture, la même que celle de la page (`palette-in`).
+/// Durée du fondu du verre à l'ouverture de la barre, la même que celle de sa page.
 const FADE_IN_SECONDS: f64 = 0.16;
 
 /// Le système a-t-il le vrai Liquid Glass ?
@@ -25,7 +26,7 @@ pub fn available() -> bool {
     false
 }
 
-/// Le vrai verre est-il posé sous la barre de recherche ?
+/// Le vrai verre est-il posé sous les pages ?
 pub fn active(app: &AppHandle) -> bool {
     available() && appearance::glass_enabled(app)
 }
@@ -39,21 +40,65 @@ pub struct Look {
     pub dark: bool,
 }
 
-/// Pose, met à jour ou retire le verre de la barre de recherche selon les réglages et les
-/// pièces mesurées par sa page.
-pub fn refresh_palette(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(PALETTE) else {
+/// Retient les pièces mesurées par la page d'une fenêtre, puis pose le verre.
+pub fn set_shapes(window: &WebviewWindow, shapes: Vec<GlassShape>) {
+    if let Ok(mut all) = window.state::<AppState>().glass_shapes.lock() {
+        all.insert(window.label().to_string(), valid_shapes(shapes));
+    }
+    refresh(window);
+}
+
+/// Une plaque de verre sous toute la fenêtre (éditeur, Réglages), posée dès sa création
+/// pour qu'elle n'apparaisse jamais sans verre ; sa page la confirme ensuite.
+pub fn fill(window: &WebviewWindow) {
+    if !active(window.app_handle()) {
+        return;
+    }
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
         return;
     };
+    let size = size.to_logical::<f64>(scale);
+    set_shapes(
+        window,
+        vec![GlassShape {
+            x: 0.0,
+            y: 0.0,
+            width: size.width,
+            height: size.height,
+            radius: 0.0,
+            anchor: GlassAnchor::Fill,
+        }],
+    );
+}
+
+/// Oublie les pièces d'une fenêtre fermée.
+pub fn forget(app: &AppHandle, label: &str) {
+    if let Ok(mut all) = app.state::<AppState>().glass_shapes.lock() {
+        all.remove(label);
+    }
+}
+
+/// Pose, met à jour ou retire le verre de chaque fenêtre ouverte (réglages changés).
+pub fn refresh_all(app: &AppHandle) {
+    for window in app.webview_windows().values() {
+        refresh(window);
+    }
+}
+
+/// Pose, met à jour ou retire le verre d'une fenêtre selon les réglages et les pièces
+/// mesurées par sa page.
+pub fn refresh(window: &WebviewWindow) {
     if !available() {
         return;
     }
+    let app = window.app_handle();
     let active = active(app);
     let shapes = if active {
         app.state::<AppState>()
-            .palette_glass
+            .glass_shapes
             .lock()
-            .map(|shapes| shapes.clone())
+            .ok()
+            .and_then(|all| all.get(window.label()).cloned())
             .unwrap_or_default()
     } else {
         Vec::new()
@@ -66,9 +111,11 @@ pub fn refresh_palette(app: &AppHandle) {
             .map(|theme| theme == Theme::Dark)
             .unwrap_or(true),
     };
-    // Le verre a ses propres bords : l'ombre de la fenêtre, calculée sur une page presque
-    // vide, ne ferait que gêner. La barre classique garde la sienne.
-    let _ = window.set_shadow(!active);
+    // La barre de recherche n'est faite que de verre : l'ombre de la fenêtre, calculée sur
+    // une page presque vide, ne ferait que gêner. La barre classique garde la sienne.
+    if window.label() == PALETTE {
+        let _ = window.set_shadow(!active);
+    }
 
     #[cfg(target_os = "macos")]
     {
@@ -84,7 +131,7 @@ pub fn refresh_palette(app: &AppHandle) {
     let _ = (shapes, look);
 }
 
-/// À chaque ouverture, le verre apparaît en fondu en même temps que la page.
+/// À chaque ouverture, le verre de la barre apparaît en fondu en même temps que sa page.
 pub fn fade_in_palette(app: &AppHandle) {
     if !active(app) {
         return;
@@ -126,13 +173,13 @@ pub fn valid_shapes(shapes: Vec<GlassShape>) -> Vec<GlassShape> {
 mod mac {
     use std::ffi::c_void;
 
-    use dbb_types::{GlassShape, GlassStyle};
+    use dbb_types::{GlassAnchor, GlassShape, GlassStyle};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, NSObjectProtocol};
     use objc2::{msg_send, ClassType, MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{
-        NSAnimationContext, NSColor, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSWindow,
-        NSWindowOrderingMode,
+        NSAnimationContext, NSAutoresizingMaskOptions, NSColor, NSGlassEffectView,
+        NSGlassEffectViewStyle, NSView, NSWindow, NSWindowOrderingMode,
     };
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
@@ -162,6 +209,27 @@ mod mac {
             .into_iter()
             .rev()
             .find(|view| !view.isKindOfClass(NSGlassEffectView::class()))
+    }
+
+    /// Pendant qu'on redimensionne la fenêtre, AppKit étire lui-même la plaque qui la remplit ;
+    /// la page envoie ensuite la forme exacte.
+    fn autoresizing(anchor: GlassAnchor, flipped: bool) -> NSAutoresizingMaskOptions {
+        match anchor {
+            GlassAnchor::Fill => {
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable
+            }
+            // Rester en haut à gauche : les marges de droite et du bas varient (celle du
+            // haut si la vue est retournée).
+            GlassAnchor::TopLeft => {
+                NSAutoresizingMaskOptions::ViewMaxXMargin
+                    | if flipped {
+                        NSAutoresizingMaskOptions::ViewMaxYMargin
+                    } else {
+                        NSAutoresizingMaskOptions::ViewMinYMargin
+                    }
+            }
+        }
     }
 
     fn tint_color(look: Look) -> Option<Retained<NSColor>> {
@@ -242,6 +310,7 @@ mod mac {
                 }
             };
             view.setFrame(frame);
+            view.setAutoresizingMask(autoresizing(shape.anchor, flipped));
             view.setCornerRadius(shape.radius);
             view.setStyle(style);
             view.setTintColor(tint.as_deref());
@@ -289,6 +358,7 @@ mod tests {
             width,
             height: 60.0,
             radius: 30.0,
+            anchor: Default::default(),
         }
     }
 

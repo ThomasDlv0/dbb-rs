@@ -150,6 +150,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     );
     let resizing = RwSignal::new(false);
     let drag_start = StoredValue::new(None::<(f64, f64)>);
+    // Sur macOS 26 et plus, la fenêtre est posée sur le vrai verre.
+    crate::glass::watch();
 
     if let Some(id) = id {
         spawn_local(async move {
@@ -683,7 +685,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     };
 
     view! {
-        <main class="editor" class:ai-flash=move || ai_flash.get() aria-busy=move || loading.get().to_string()>
+        <main class="editor" data-glass="fill" class:ai-flash=move || ai_flash.get() aria-busy=move || loading.get().to_string()>
             // Sur Mac, la barre de titre fait partie de la fenêtre : on la saisit ici.
             <div class="titlebar" data-tauri-drag-region></div>
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}

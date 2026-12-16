@@ -1,8 +1,7 @@
 //! Apparence des fenêtres : l'effet Liquid Glass de macOS, réglable dans Réglages →
-//! Général. La barre de recherche est posée sur le vrai verre de macOS 26 (voir
-//! [`crate::glass`]) ; l'éditeur et les Réglages reçoivent l'effet de fenêtre de Tauri, que
-//! macOS 15 et avant remplacent par le verre dépoli classique. Les autres systèmes gardent
-//! des fenêtres opaques.
+//! Général. Sur macOS 26 et plus, les pages sont posées sur le vrai verre (voir
+//! [`crate::glass`]) ; avant, les fenêtres reçoivent l'effet de fenêtre de Tauri, le verre
+//! dépoli classique. Les autres systèmes gardent des fenêtres opaques.
 
 use dbb_types::{GlassState, GlassStyle, DEFAULT_GLASS_TINT};
 use tauri::utils::config::WindowEffectsConfig;
@@ -57,13 +56,13 @@ pub fn state(app: &AppHandle) -> GlassState {
 }
 
 /// Paramètres à ajouter à l'adresse d'une fenêtre, pour qu'elle s'affiche directement avec
-/// le bon fond : `glass=1` (effet de fenêtre), `glass=native` (vrai verre sous la barre de
-/// recherche) et le style de ce verre.
-pub fn url_params(app: &AppHandle, label: &str) -> Option<String> {
+/// le bon fond : `glass=native` (vrai verre sous ses pièces, macOS 26 et plus) avec le
+/// style de ce verre, ou `glass=1` (effet de fenêtre, versions plus anciennes).
+pub fn url_params(app: &AppHandle) -> Option<String> {
     if !glass_enabled(app) {
         return None;
     }
-    if label == PALETTE && glass::available() {
+    if glass::available() {
         Some(format!(
             "glass=native&glass_style={}",
             glass_style(app).as_str()
@@ -73,10 +72,10 @@ pub fn url_params(app: &AppHandle, label: &str) -> Option<String> {
     }
 }
 
-/// Pose (ou retire) l'effet de fenêtre. La barre de recherche, quand le vrai verre existe,
-/// n'en a pas : elle a ses propres pièces de verre.
+/// Pose (ou retire) l'effet de fenêtre, sur les versions de macOS sans le vrai verre. Avec
+/// lui, les fenêtres n'en ont pas : leurs pièces de verre sont posées sous la page.
 pub fn apply(window: &WebviewWindow, enabled: bool, radius: Option<f64>) {
-    if !cfg!(target_os = "macos") || (window.label() == PALETTE && glass::available()) {
+    if !cfg!(target_os = "macos") || glass::available() {
         return;
     }
     let effects = enabled.then(|| effects(radius));
@@ -115,19 +114,19 @@ pub fn set_glass(app: &AppHandle, enabled: bool) -> Result<(), String> {
         let radius = (label == PALETTE).then_some(PALETTE_RADIUS);
         apply(&window, enabled, radius);
     }
-    glass::refresh_palette(app);
+    glass::refresh_all(app);
     announce(app);
     Ok(())
 }
 
-/// Change le verre de la barre de recherche : appliqué tout de suite, même pendant qu'on
-/// fait glisser le curseur de la teinte.
+/// Change le verre des fenêtres : appliqué tout de suite, même pendant qu'on fait glisser
+/// le curseur de la teinte.
 pub fn set_glass_look(app: &AppHandle, style: GlassStyle, tint: u8) -> Result<(), String> {
     let style_changed = style != glass_style(app);
     save(app, GLASS_STYLE_SETTING, style.as_str())?;
     save(app, GLASS_TINT_SETTING, &tint.min(100).to_string())?;
-    glass::refresh_palette(app);
-    // La page de la barre adapte ses textes au verre transparent.
+    glass::refresh_all(app);
+    // Les pages adaptent leurs textes au verre transparent.
     if style_changed {
         announce(app);
     }
