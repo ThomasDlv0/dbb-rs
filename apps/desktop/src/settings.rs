@@ -1,7 +1,10 @@
 //! La fenêtre Réglages, en onglets : Général (raccourci clavier, démarrage), Assistant IA,
 //! Fiches et Mises à jour.
 
-use dbb_types::{AiModel, AiProvider, Settings, SyncStatus, UpdateStatus, SHORTCUT_PRESETS};
+use dbb_types::{
+    AiModel, AiProvider, GlassStyle, Settings, SyncStatus, UpdateStatus, DEFAULT_GLASS_TINT,
+    SHORTCUT_PRESETS,
+};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -222,6 +225,55 @@ pub fn SettingsPage() -> impl IntoView {
                 Err(err) => status.set(Some((true, err))),
             }
         });
+    };
+
+    // Verre de la barre de recherche. Les valeurs vivent ici pendant qu'on règle : le
+    // curseur ne saute pas si une réponse arrive en retard.
+    let glass_style = RwSignal::new(GlassStyle::default());
+    let glass_tint = RwSignal::new(DEFAULT_GLASS_TINT);
+    Effect::new(move |loaded: Option<bool>| {
+        if loaded == Some(true) {
+            return true;
+        }
+        settings.with(|settings| {
+            settings.as_ref().is_some_and(|settings| {
+                glass_style.set(settings.glass_style);
+                glass_tint.set(settings.glass_tint);
+                true
+            })
+        })
+    });
+    let save_glass_look = move || {
+        let (style, tint) = (glass_style.get_untracked(), glass_tint.get_untracked());
+        spawn_local(async move {
+            if let Err(err) = api::set_glass_look(style, tint).await {
+                status.set(Some((true, err)));
+            }
+        });
+    };
+    let choose_glass_style = move |style: GlassStyle| {
+        glass_style.set(style);
+        save_glass_look();
+    };
+    // Appliqué tout de suite pendant qu'on fait glisser, puis une dernière fois au lâcher.
+    let on_glass_tint = move |event: ev::Event| {
+        let tint = event_target_value(&event)
+            .parse::<u8>()
+            .map_or(DEFAULT_GLASS_TINT, |tint| tint.min(100));
+        glass_tint.set(tint);
+        save_glass_look();
+    };
+    let preview_palette = move |_| {
+        spawn_local(async {
+            let _ = api::show_palette().await;
+        });
+    };
+    let glass_options = move || {
+        settings.with(|settings| {
+            settings
+                .as_ref()
+                .is_some_and(|settings| settings.glass && settings.glass_native)
+        })
     };
 
     let toggle_autostart = move |event: ev::Event| {
@@ -501,6 +553,54 @@ pub fn SettingsPage() -> impl IntoView {
                     <p class="help small" id="look-help">
                         "Fenêtres translucides, avec le verre de macOS. Coupe-le si tu trouves le texte moins lisible."
                     </p>
+                    <Show when=glass_options>
+                        <div class="glass-options">
+                            <div class="option-row">
+                                <span class="option-label" id="glass-style-label">"Verre de la barre de recherche"</span>
+                                <div class="segmented small" role="group" aria-labelledby="glass-style-label">
+                                    {GlassStyle::ALL
+                                        .into_iter()
+                                        .map(|option| {
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class="segment"
+                                                    class:active=move || glass_style.get() == option
+                                                    aria-pressed=move || (glass_style.get() == option).to_string()
+                                                    on:click=move |_| choose_glass_style(option)
+                                                >
+                                                    {option.label()}
+                                                </button>
+                                            }
+                                        })
+                                        .collect_view()}
+                                </div>
+                            </div>
+                            <div class="option-row">
+                                <label class="option-label" for="glass-tint">"Teinte"</label>
+                                <input
+                                    id="glass-tint"
+                                    class="range"
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    step="5"
+                                    aria-describedby="glass-help"
+                                    aria-valuetext=move || format!("{} %", glass_tint.get())
+                                    prop:value=move || glass_tint.get().to_string()
+                                    on:input=on_glass_tint
+                                    on:change=move |_| save_glass_look()
+                                />
+                                <output class="range-value" for="glass-tint">{move || format!("{} %", glass_tint.get())}</output>
+                            </div>
+                            <p class="help small" id="glass-help">
+                                "Dépoli : le texte reste lisible sur n'importe quel fond. Transparent : on voit nettement le bureau. La teinte fonce le verre (l'éclaircit en thème clair) : monte-la si le texte se lit mal."
+                            </p>
+                            <button type="button" class="button small" on:click=preview_palette>
+                                "Voir la barre de recherche"
+                            </button>
+                        </div>
+                    </Show>
                 </section>
             })}
         }

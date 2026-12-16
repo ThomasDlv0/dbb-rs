@@ -5,8 +5,8 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, SyncStatus,
-    UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, GlassShape, GlassState, GlassStyle,
+    SearchHit, Settings, SyncStatus, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -60,14 +60,14 @@ pub fn on_sync_status(callback: impl Fn(SyncStatus) + 'static) {
     });
 }
 
-/// L'effet verre a été activé ou coupé dans les Réglages.
-pub fn on_glass_changed(callback: impl Fn(bool) + 'static) {
+/// L'effet verre a changé dans les Réglages (activé, coupé, autre verre).
+pub fn on_glass_changed(callback: impl Fn(GlassState) + 'static) {
     listen("glass-changed", move |event| {
-        let enabled = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+        let state = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
             .ok()
-            .and_then(|payload| payload.as_bool());
-        if let Some(enabled) = enabled {
-            callback(enabled);
+            .and_then(|payload| serde_wasm_bindgen::from_value::<GlassState>(payload).ok());
+        if let Some(state) = state {
+            callback(state);
         }
     });
 }
@@ -374,9 +374,12 @@ pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
 /// Active ou coupe l'effet Liquid Glass (macOS).
 pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
     if !in_app() {
-        util::set_root_class("glass", enabled && util::is_mac());
-        let mut settings = demo::settings();
-        settings.glass = enabled;
+        let settings = demo::update_glass(|glass| glass.0 = enabled);
+        util::show_glass(GlassState {
+            enabled,
+            native: settings.glass_native,
+            style: settings.glass_style,
+        });
         return Ok(settings);
     }
     #[derive(Serialize)]
@@ -384,6 +387,43 @@ pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
         enabled: bool,
     }
     call("set_glass", &Args { enabled }).await
+}
+
+/// Règle le verre de la barre de recherche : dépoli ou transparent, et sa teinte (0 à 100).
+pub async fn set_glass_look(style: GlassStyle, tint: u8) -> Result<Settings, String> {
+    if !in_app() {
+        return Ok(demo::update_glass(|glass| {
+            glass.1 = style;
+            glass.2 = tint;
+        }));
+    }
+    #[derive(Serialize)]
+    struct Args {
+        style: GlassStyle,
+        tint: u8,
+    }
+    call("set_glass_look", &Args { style, tint }).await
+}
+
+/// Envoie la forme des pièces de verre de la barre de recherche à l'app native.
+pub async fn set_palette_glass(shapes: &[GlassShape]) {
+    if !in_app() {
+        return;
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        shapes: &'a [GlassShape],
+    }
+    let _: Result<(), String> = call("palette_glass", &Args { shapes }).await;
+}
+
+/// Affiche la barre de recherche, pour voir le réglage du verre.
+pub async fn show_palette() -> Result<(), String> {
+    if !in_app() {
+        demo::go_to("/palette");
+        return Ok(());
+    }
+    call("show_palette", &NoArgs {}).await
 }
 
 /// Où en est la synchronisation avec le serveur.
@@ -465,13 +505,17 @@ mod demo {
     use std::cell::RefCell;
 
     use dbb_types::{
-        normalize_tags, Entry, EntryInput, EntryKind, SearchHit, Settings, DEFAULT_SHORTCUT,
+        normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, SearchHit, Settings,
+        DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT,
     };
 
     use crate::util;
 
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
+        /// Effet verre du mode démo : activé, verre, teinte.
+        static GLASS: RefCell<(bool, GlassStyle, u8)> =
+            const { RefCell::new((false, GlassStyle::Regular, DEFAULT_GLASS_TINT)) };
         static AI: RefCell<dbb_types::AiSettings> = RefCell::new(dbb_types::AiSettings {
             provider: dbb_types::AiProvider::Claude,
             claude: dbb_types::ProviderSettings {
@@ -627,8 +671,18 @@ mod demo {
             entry_count: ENTRIES.with(|entries| entries.borrow().len() as i64),
             shortcut_label: None,
             ai: AI.with(|ai| ai.borrow().clone()),
-            glass: false,
+            glass: GLASS.with(|glass| glass.borrow().0),
+            // Dans le navigateur, sur Mac, les réglages du vrai verre restent visibles.
+            glass_native: util::is_mac(),
+            glass_style: GLASS.with(|glass| glass.borrow().1),
+            glass_tint: GLASS.with(|glass| glass.borrow().2),
         }
+    }
+
+    /// Modifie l'effet verre du mode démo et renvoie les réglages à jour.
+    pub fn update_glass(change: impl FnOnce(&mut (bool, GlassStyle, u8))) -> Settings {
+        GLASS.with(|glass| change(&mut glass.borrow_mut()));
+        settings()
     }
 
     /// En mode démo, une mise à jour fictive est disponible, pour voir l'interface.

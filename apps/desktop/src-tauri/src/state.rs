@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
 
 use dbb_store::Store;
+use dbb_types::GlassShape;
 
 pub struct AppState {
     store: Mutex<Store>,
@@ -16,6 +17,8 @@ pub struct AppState {
     pub shortcut_suspended: AtomicBool,
     /// Moment (en ms) où la barre de recherche a été affichée pour la dernière fois.
     pub palette_shown_at: AtomicI64,
+    /// Pièces de verre de la barre de recherche, telles que sa page les a mesurées.
+    pub palette_glass: Mutex<Vec<GlassShape>>,
 }
 
 impl AppState {
@@ -26,6 +29,7 @@ impl AppState {
             shortcut: Mutex::new(String::new()),
             shortcut_suspended: AtomicBool::new(false),
             palette_shown_at: AtomicI64::new(0),
+            palette_glass: Mutex::new(Vec::new()),
         }
     }
 

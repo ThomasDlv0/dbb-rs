@@ -10,7 +10,7 @@ use tauri::{
 };
 
 use crate::state::AppState;
-use crate::{appearance, shortcut};
+use crate::{appearance, glass, shortcut};
 
 pub const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
@@ -27,10 +27,15 @@ const BLUR_GRACE_MS: i64 = 300;
 
 /// Crée la barre de recherche, cachée.
 pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
-    let url = match appearance::url_param(app) {
-        Some(param) => format!("index.html#/palette?{param}"),
+    let url = match appearance::url_params(app, PALETTE) {
+        Some(params) => format!("index.html#/palette?{params}"),
         None => "index.html#/palette".to_string(),
     };
+    #[cfg(debug_assertions)]
+    eprintln!(
+        "[dbb] barre de recherche : {url} (vrai verre : {})",
+        glass::available()
+    );
     let builder = WebviewWindowBuilder::new(app, PALETTE, WebviewUrl::App(url.into()))
         .title("DBB")
         .inner_size(780.0, 500.0)
@@ -50,10 +55,16 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
         appearance::glass_enabled(app),
         Some(appearance::PALETTE_RADIUS),
     );
+    // Le vrai verre, s'il existe : posé dès que la page aura mesuré ses pièces.
+    glass::refresh_palette(app);
 
     // Comme Spotlight : la barre disparaît dès qu'on clique ailleurs.
     let app = app.clone();
     window.on_window_event(move |event| {
+        // La teinte du verre suit le thème clair ou sombre.
+        if let WindowEvent::ThemeChanged(_) = event {
+            glass::refresh_palette(&app);
+        }
         if let WindowEvent::Focused(false) = event {
             let shown_at = app
                 .state::<AppState>()
@@ -78,6 +89,7 @@ pub fn show_palette(app: &AppHandle) {
     place_on_active_screen(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
+    glass::fade_in_palette(app);
     let _ = app.emit(PALETTE_SHOWN_EVENT, ());
     // Les fiches modifiées sur un autre ordinateur arrivent pendant qu'on tape.
     crate::sync::request_if_stale(app);
@@ -128,8 +140,8 @@ pub fn open_editor(
     {
         params.push(format!("title={}", encode_component(title)));
     }
-    if let Some(param) = appearance::url_param(app) {
-        params.push(param.to_string());
+    if let Some(param) = appearance::url_params(app, &label) {
+        params.push(param);
     }
     let mut url = String::from("index.html#/editor");
     if !params.is_empty() {
@@ -164,8 +176,8 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     if let Some(tab) = tab {
         params.push(format!("tab={}", encode_component(tab)));
     }
-    if let Some(param) = appearance::url_param(app) {
-        params.push(param.to_string());
+    if let Some(param) = appearance::url_params(app, SETTINGS) {
+        params.push(param);
     }
     let url = if params.is_empty() {
         "index.html#/settings".to_string()

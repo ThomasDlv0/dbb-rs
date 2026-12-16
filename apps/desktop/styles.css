@@ -279,6 +279,14 @@ html.mac .palette {
   color: var(--text-muted);
 }
 
+/* Le panneau des résultats (et de l'aperçu), sous le champ de recherche. */
+.palette-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .palette-body {
   display: grid;
   flex: 1;
@@ -2115,6 +2123,159 @@ html.glass .card {
 
 html.glass .tab-dot {
   box-shadow: none;
+}
+
+/* ---------------------------------------------------------------------------------
+   Mac (macOS 26 et plus) : la barre de recherche sur le vrai Liquid Glass, comme l'app
+   Rutile. L'app native pose deux pièces de verre sous la page, à la forme de la capsule du
+   champ et du panneau des résultats ; la page devient transparente pour les laisser voir.
+   --------------------------------------------------------------------------------- */
+
+html.glass-native {
+  --glass-line: rgba(0, 0, 0, 0.1);
+  --glass-hover: rgba(0, 0, 0, 0.06);
+  --glass-fill: rgba(255, 255, 255, 0.45);
+  --glass-code: rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.glass-native {
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --glass-hover: rgba(255, 255, 255, 0.08);
+    --glass-fill: rgba(255, 255, 255, 0.08);
+    --glass-code: rgba(0, 0, 0, 0.28);
+  }
+}
+
+html.glass-native .palette {
+  gap: 10px;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Le verre natif apparaît en fondu avec la page : rien ne doit bouger au-dessus de lui. */
+html.glass-native .palette.appear {
+  animation-name: fade-in;
+}
+
+html.glass-native .search-bar {
+  flex: none;
+  height: 60px;
+  padding: 0 var(--s3) 0 var(--s5);
+  border: 0;
+  border-radius: 30px;
+}
+
+html.glass-native .search-bar:focus-within {
+  box-shadow: none;
+}
+
+html.glass-native .palette-panel {
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+html.glass-native .icon-button {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 50%;
+}
+
+html.glass-native .icon-button:hover {
+  background: var(--glass-hover);
+}
+
+html.glass-native .results {
+  border-right-color: var(--glass-line);
+}
+
+html.glass-native .result:hover {
+  background: var(--glass-hover);
+}
+
+html.glass-native .result.selected {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+html.glass-native .hints {
+  background: transparent;
+  border-top-color: var(--glass-line);
+}
+
+html.glass-native kbd,
+html.glass-native .copy-button {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .code-block {
+  background: var(--glass-code);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .code-head {
+  border-bottom-color: var(--glass-line);
+}
+
+html.glass-native .markdown code {
+  background: var(--glass-code);
+}
+
+html.glass-native .error-banner {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-bottom-color: var(--glass-line);
+}
+
+/* Verre transparent : une ombre légère détache le texte de ce qu'il y a derrière. */
+html.glass-clear .palette {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.glass-clear .palette {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* Réglages → Apparence : le verre de la barre de recherche. */
+.glass-options {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.glass-options .button {
+  justify-self: start;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 36px;
+}
+
+.option-row .segmented {
+  margin-left: auto;
+}
+
+.range {
+  flex: 1;
+  max-width: 280px;
+  margin: 0 0 0 auto;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.range-value {
+  min-width: 3.5em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-muted);
 }
 
 /* ---------------------------------------------------------------------------------

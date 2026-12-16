@@ -3,10 +3,11 @@
 
 use std::time::Duration;
 
-use dbb_types::{Entry, SearchHit};
+use dbb_types::{Entry, GlassShape, SearchHit};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use wasm_bindgen::JsCast;
 
 use crate::markdown::{self, ClickAction};
 use crate::{api, util};
@@ -213,6 +214,12 @@ pub fn Palette() -> impl IntoView {
     // Des fiches arrivent d'un autre ordinateur : les résultats se mettent à jour.
     api::on_entries_changed(run_search);
 
+    // Le vrai verre de macOS suit la forme de la capsule et du panneau : mesurés une fois
+    // la page affichée, puis à chaque changement de taille ou de réglage du verre.
+    request_animation_frame(report_glass);
+    let _ = window_event_listener(ev::resize, |_| report_glass());
+    api::on_glass_changed(|_| request_animation_frame(report_glass));
+
     // Revenir sur la fenêtre remet aussi le curseur dans le champ.
     let _ = window_event_listener(ev::focus, move |_| {
         if let Some(input) = input_ref.get_untracked() {
@@ -262,7 +269,7 @@ pub fn Palette() -> impl IntoView {
     view! {
         <main class="palette" class:appear=move || appear.get()>
             {(!api::in_app()).then(demo_banner)}
-            <div class="search-bar">
+            <div class="search-bar" data-glass="">
                 <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="11" cy="11" r="7" />
                     <path d="m20 20-4.2-4.2" />
@@ -316,6 +323,7 @@ pub fn Palette() -> impl IntoView {
                 </button>
             </div>
 
+            <div class="palette-panel" data-glass="">
             {move || error.get().map(|message| view! { <p class="error-banner" role="alert">{message}</p> })}
 
             {move || {
@@ -354,6 +362,7 @@ pub fn Palette() -> impl IntoView {
                 <span><kbd>{mod_key}</kbd><kbd>","</kbd>" réglages"</span>
                 <span><kbd>"Échap"</kbd>" fermer"</span>
             </footer>
+            </div>
             <div class="toast" role="status" aria-live="polite">{move || toast.get()}</div>
         </main>
     }
@@ -361,6 +370,45 @@ pub fn Palette() -> impl IntoView {
 
 fn demo_banner() -> impl IntoView {
     view! { <p class="demo-banner">"Mode démo : fiches d'exemple, rien n'est enregistré."</p> }
+}
+
+/// Envoie à l'app native la forme des pièces marquées `data-glass` (la capsule du champ, le
+/// panneau des résultats) : elle pose le vrai verre de macOS juste dessous. Sans ce verre,
+/// aucune pièce.
+fn report_glass() {
+    let shapes = if util::has_root_class("glass-native") {
+        measure_glass()
+    } else {
+        Vec::new()
+    };
+    spawn_local(async move { api::set_palette_glass(&shapes).await });
+}
+
+fn measure_glass() -> Vec<GlassShape> {
+    let Ok(nodes) = util::document().query_selector_all("[data-glass]") else {
+        return Vec::new();
+    };
+    (0..nodes.length())
+        .filter_map(|index| nodes.item(index))
+        .filter_map(|node| node.dyn_into::<web_sys::Element>().ok())
+        .map(|element| {
+            let rect = element.get_bounding_client_rect();
+            let radius = util::window()
+                .get_computed_style(&element)
+                .ok()
+                .flatten()
+                .and_then(|style| style.get_property_value("border-top-left-radius").ok())
+                .and_then(|value| value.trim().trim_end_matches("px").parse::<f64>().ok())
+                .unwrap_or(0.0);
+            GlassShape {
+                x: rect.x(),
+                y: rect.y(),
+                width: rect.width(),
+                height: rect.height(),
+                radius,
+            }
+        })
+        .collect()
 }
 
 fn result_row(

@@ -14,7 +14,7 @@ DBB est une app de bureau pour macOS, Windows et Linux, écrite entièrement en 
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
 - **Fonctionne hors ligne** : les fiches sont dans une base SQLite sur ton ordinateur.
 - **Synchronisation entre ordinateurs** (facultative) : connecte DBB à ton serveur DBB dans Réglages → Fiches. Chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant.
-- **Apparence soignée** : sur Mac, effet **Liquid Glass** de macOS (Réglages → Général → Apparence, activé par défaut) et barre de titre intégrée aux fenêtres ; sous Windows, Réglages au style de Windows 11. Animations courtes, coupées si le système demande de réduire les animations.
+- **Apparence soignée** : sur Mac (macOS 26 et plus), la barre de recherche est posée sur le vrai **Liquid Glass** de macOS, comme Spotlight : une capsule pour le champ, un panneau pour les résultats, qui laissent voir ce qu'il y a derrière. Le verre se règle dans Réglages → Général → Apparence : dépoli ou transparent, avec une teinte de 0 à 100 % pour rendre le texte plus lisible. Les autres fenêtres ont un effet verre plus léger et une barre de titre intégrée ; sous Windows, Réglages au style de Windows 11. Animations courtes, coupées si le système demande de réduire les animations.
 - Thème clair ou sombre selon le système, entièrement utilisable au clavier.
 
 ## Installer DBB
@@ -106,7 +106,7 @@ Tout est en Rust, y compris l'interface :
 | `crates/dbb-types` | types partagés : fiches, résultats, réglages |
 | `crates/dbb-store` | base SQLite locale et recherche plein texte (FTS5) |
 | `apps/desktop` | interface en [Leptos](https://leptos.dev), compilée en WebAssembly |
-| `apps/desktop/src-tauri` | app native [Tauri](https://tauri.app) : fenêtres, raccourci global, icône de menu, synchronisation |
+| `apps/desktop/src-tauri` | app native [Tauri](https://tauri.app) : fenêtres, verre de macOS, raccourci global, icône de menu, synchronisation |
 | `crates/dbb-server` | serveur de synchronisation : API HTTP ([axum](https://github.com/tokio-rs/axum)), comptes, PostgreSQL |
 | `deploy` | déploiement du serveur : Docker Compose, nginx, sauvegardes |
 

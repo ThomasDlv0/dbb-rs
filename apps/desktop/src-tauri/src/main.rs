@@ -7,6 +7,7 @@
 mod ai;
 mod appearance;
 mod commands;
+mod glass;
 mod shortcut;
 mod state;
 mod sync;
@@ -117,6 +118,9 @@ fn main() {
             commands::sync_logout,
             commands::sync_now,
             commands::set_glass,
+            commands::set_glass_look,
+            commands::palette_glass,
+            commands::show_palette,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")

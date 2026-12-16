@@ -4,8 +4,8 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, SearchHit, Settings, SyncStatus,
-    UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, GlassShape, GlassStyle, SearchHit, Settings,
+    SyncStatus, UpdateStatus,
 };
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
@@ -13,7 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{ai, appearance, shortcut, sync, tray, updater, windows};
+use crate::{ai, appearance, glass, shortcut, sync, tray, updater, windows};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -228,6 +228,44 @@ pub async fn set_glass(
     Ok(current_settings(&app, &state))
 }
 
+/// Règle le verre de la barre de recherche : dépoli ou transparent, et sa teinte (0 à 100).
+#[tauri::command]
+pub async fn set_glass_look(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    style: GlassStyle,
+    tint: u8,
+) -> CommandResult<Settings> {
+    appearance::set_glass_look(&app, style, tint)?;
+    Ok(current_settings(&app, &state))
+}
+
+/// La page de la barre de recherche envoie la forme de ses pièces de verre.
+#[tauri::command]
+pub async fn palette_glass(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    shapes: Vec<GlassShape>,
+) -> CommandResult<()> {
+    let shapes = glass::valid_shapes(shapes);
+    // En développement, trace les pièces reçues : utile pour régler le verre.
+    #[cfg(debug_assertions)]
+    eprintln!("[dbb] verre de la barre : {shapes:?}");
+    *state
+        .palette_glass
+        .lock()
+        .map_err(|_| "Verre indisponible.".to_string())? = shapes;
+    glass::refresh_palette(&app);
+    Ok(())
+}
+
+/// Affiche la barre de recherche (depuis les Réglages, pour voir le verre).
+#[tauri::command]
+pub async fn show_palette(app: AppHandle) -> CommandResult<()> {
+    windows::show_palette(&app);
+    Ok(())
+}
+
 /// Où en est la synchronisation avec le serveur.
 #[tauri::command]
 pub async fn sync_status(app: AppHandle) -> CommandResult<SyncStatus> {
@@ -294,5 +332,8 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
         shortcut_label: shortcut::label(state),
         ai: ai::settings(state),
         glass: appearance::glass_enabled(app),
+        glass_native: glass::available(),
+        glass_style: appearance::glass_style(app),
+        glass_tint: appearance::glass_tint(app),
     }
 }

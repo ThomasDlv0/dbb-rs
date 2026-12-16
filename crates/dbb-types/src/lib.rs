@@ -137,6 +137,79 @@ pub struct Settings {
     /// Effet Liquid Glass des fenêtres (macOS seulement).
     #[serde(default)]
     pub glass: bool,
+    /// Le système a le vrai Liquid Glass (macOS 26 et plus) : la barre de recherche est
+    /// alors posée sur de vraies pièces de verre, réglables.
+    #[serde(default)]
+    pub glass_native: bool,
+    /// Verre de la barre de recherche.
+    #[serde(default)]
+    pub glass_style: GlassStyle,
+    /// Teinte posée sur ce verre, de 0 (verre nu) à 100 (le plus couvrant).
+    #[serde(default = "default_glass_tint")]
+    pub glass_tint: u8,
+}
+
+/// Teinte du verre par défaut : assez pour que le texte reste lisible sur un fond clair.
+pub const DEFAULT_GLASS_TINT: u8 = 20;
+
+fn default_glass_tint() -> u8 {
+    DEFAULT_GLASS_TINT
+}
+
+/// Les deux verres de macOS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GlassStyle {
+    /// Dépoli, comme Spotlight : le texte reste lisible sur n'importe quel fond.
+    #[default]
+    Regular,
+    /// Transparent : on voit nettement ce qu'il y a derrière.
+    Clear,
+}
+
+impl GlassStyle {
+    pub const ALL: [GlassStyle; 2] = [GlassStyle::Regular, GlassStyle::Clear];
+
+    /// Nom affiché dans les réglages.
+    pub fn label(self) -> &'static str {
+        match self {
+            GlassStyle::Regular => "Dépoli",
+            GlassStyle::Clear => "Transparent",
+        }
+    }
+
+    /// Valeur enregistrée dans les réglages et passée aux fenêtres.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GlassStyle::Regular => "regular",
+            GlassStyle::Clear => "clear",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.as_str() == value)
+    }
+}
+
+/// Envoyé à chaque fenêtre quand l'effet verre change dans les réglages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GlassState {
+    /// L'effet est activé.
+    pub enabled: bool,
+    /// La barre de recherche est posée sur le vrai verre de macOS.
+    pub native: bool,
+    pub style: GlassStyle,
+}
+
+/// Une pièce de verre posée sous la page : rectangle aux coins arrondis, en points depuis
+/// le coin haut gauche de la fenêtre.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GlassShape {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub radius: f64,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -642,6 +715,17 @@ pub fn parse_tags(input: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::GlassStyle;
+
+    #[test]
+    fn glass_styles_are_saved_and_read_back() {
+        for style in GlassStyle::ALL {
+            assert_eq!(GlassStyle::parse(style.as_str()), Some(style));
+        }
+        assert_eq!(GlassStyle::parse("frosted"), None);
+        assert_eq!(GlassStyle::default(), GlassStyle::Regular);
+    }
+
     use super::*;
 
     #[test]
