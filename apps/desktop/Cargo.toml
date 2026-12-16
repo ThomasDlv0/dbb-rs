@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 dbb-types = { workspace = true }
 serde = { workspace = true }
+base64 = "0.22"
 console_error_panic_hook = "0.1"
 js-sys = "0.3"
 leptos = { version = "0.8", features = ["csr"] }
@@ -18,13 +19,19 @@ serde-wasm-bindgen = "0.6"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
+    "Blob",
+    "ClipboardEvent",
     "CssStyleDeclaration",
+    "DataTransfer",
     "Document",
     "DomRect",
     "DomTokenList",
+    "DragEvent",
     "Element",
     "Event",
     "EventTarget",
+    "File",
+    "FileList",
     "HtmlElement",
     "HtmlInputElement",
     "HtmlTextAreaElement",

@@ -552,6 +552,126 @@ pub enum AiRole {
 pub struct AiMessage {
     pub role: AiRole,
     pub text: String,
+    /// Fichiers joints au message (images, PDF, fichiers texte). Ils restent dans la
+    /// conversation : l'IA peut y revenir aux messages suivants.
+    #[serde(default)]
+    pub attachments: Vec<AiAttachment>,
+}
+
+/// Un fichier joint à un message pour l'IA. Il sert seulement à la conversation : il n'est
+/// enregistré ni dans la fiche ni sur le serveur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiAttachment {
+    /// Nom du fichier, montré à l'IA et dans la conversation.
+    pub name: String,
+    /// `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `application/pdf` ou
+    /// `text/plain`.
+    pub media_type: String,
+    /// Le contenu : en base64 pour une image ou un PDF, le texte lui-même pour un fichier
+    /// texte.
+    pub data: String,
+    /// Taille du fichier d'origine, en octets.
+    pub size: u64,
+}
+
+/// Ce que l'IA sait lire dans un fichier joint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttachmentKind {
+    Image,
+    Pdf,
+    Text,
+}
+
+impl AttachmentKind {
+    pub fn of(media_type: &str) -> Option<Self> {
+        match media_type {
+            "image/png" | "image/jpeg" | "image/gif" | "image/webp" => Some(AttachmentKind::Image),
+            "application/pdf" => Some(AttachmentKind::Pdf),
+            "text/plain" => Some(AttachmentKind::Text),
+            _ => None,
+        }
+    }
+
+    /// Taille maximale d'un fichier de ce genre. Une image passe en base64 sous les 10 Mo
+    /// acceptés par Claude ; un PDF ou un texte reste raisonnable à renvoyer à chaque
+    /// message.
+    pub fn max_bytes(self) -> u64 {
+        match self {
+            AttachmentKind::Image => 7 * 1024 * 1024,
+            AttachmentKind::Pdf => 25 * 1024 * 1024,
+            AttachmentKind::Text => 300 * 1024,
+        }
+    }
+}
+
+impl AiAttachment {
+    pub fn kind(&self) -> Option<AttachmentKind> {
+        AttachmentKind::of(&self.media_type)
+    }
+}
+
+/// Au plus 20 fichiers joints par conversation, et 32 Mo en tout : chaque message les
+/// renvoie à l'IA, et OpenAI refuse plus de 50 Mo de fichiers par demande.
+pub const MAX_ATTACHMENTS: usize = 20;
+pub const MAX_ATTACHMENTS_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Extensions des fichiers lus comme du texte, même quand le système ne leur donne pas de
+/// type.
+const TEXT_EXTENSIONS: [&str; 40] = [
+    "txt", "md", "markdown", "log", "json", "jsonl", "csv", "tsv", "yaml", "yml", "toml", "ini",
+    "conf", "cfg", "xml", "html", "htm", "css", "scss", "sql", "sh", "bash", "zsh", "fish", "ps1",
+    "bat", "py", "rs", "js", "ts", "tsx", "jsx", "java", "kt", "go", "rb", "php", "c", "cpp", "h",
+];
+
+/// Le type à donner à un fichier qu'on joint, d'après le type annoncé par le système et son
+/// nom ; un message clair s'il ne peut pas être envoyé à l'IA.
+pub fn attachment_media_type(name: &str, mime: &str, size: u64) -> Result<&'static str, String> {
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_lowercase())
+        .unwrap_or_default();
+    let media_type = match (mime, extension.as_str()) {
+        ("image/png", _) | (_, "png") => "image/png",
+        ("image/jpeg", _) | (_, "jpg" | "jpeg") => "image/jpeg",
+        ("image/gif", _) | (_, "gif") => "image/gif",
+        ("image/webp", _) | (_, "webp") => "image/webp",
+        ("application/pdf", _) | (_, "pdf") => "application/pdf",
+        ("image/heic" | "image/heif", _) | (_, "heic" | "heif") => {
+            return Err(format!(
+                "« {name} » : les photos HEIC ne sont pas lues par l'IA. Exporte-la en JPEG ou en PNG."
+            ))
+        }
+        (_, extension) if TEXT_EXTENSIONS.contains(&extension) => "text/plain",
+        (mime, _) if mime.starts_with("text/") => "text/plain",
+        _ => {
+            return Err(format!(
+                "« {name} » : l'IA ne sait lire que les images (PNG, JPEG, GIF, WebP), les PDF et les fichiers texte."
+            ))
+        }
+    };
+    let kind = AttachmentKind::of(media_type).unwrap_or(AttachmentKind::Text);
+    if size == 0 {
+        return Err(format!("« {name} » est vide."));
+    }
+    if size > kind.max_bytes() {
+        return Err(format!(
+            "« {name} » est trop gros ({}) : {} au plus pour ce genre de fichier.",
+            readable_size(size),
+            readable_size(kind.max_bytes())
+        ));
+    }
+    Ok(media_type)
+}
+
+/// Une taille lisible : « 850 Ko », « 3,2 Mo ».
+pub fn readable_size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let bytes = bytes as f64;
+    if bytes < KB * KB {
+        format!("{} Ko", (bytes / KB).ceil() as u64)
+    } else {
+        format!("{:.1} Mo", bytes / (KB * KB)).replace('.', ",")
+    }
 }
 
 /// Ce que l'éditeur envoie à l'IA : la conversation, dont le dernier message est la
@@ -749,6 +869,43 @@ mod tests {
         }
         assert_eq!(GlassStyle::parse("frosted"), None);
         assert_eq!(GlassStyle::default(), GlassStyle::Regular);
+    }
+
+    #[test]
+    fn only_files_the_ai_can_read_are_attached() {
+        use super::{attachment_media_type, readable_size};
+        assert_eq!(
+            attachment_media_type("capture.png", "image/png", 10),
+            Ok("image/png")
+        );
+        assert_eq!(attachment_media_type("photo.JPG", "", 10), Ok("image/jpeg"));
+        assert_eq!(
+            attachment_media_type("cours.pdf", "", 10),
+            Ok("application/pdf")
+        );
+        assert_eq!(attachment_media_type("nginx.log", "", 10), Ok("text/plain"));
+        assert_eq!(
+            attachment_media_type("notes", "text/markdown", 10),
+            Ok("text/plain")
+        );
+        assert!(attachment_media_type("photo.heic", "image/heic", 10)
+            .unwrap_err()
+            .contains("JPEG"));
+        assert!(
+            attachment_media_type("setup.exe", "application/octet-stream", 10)
+                .unwrap_err()
+                .contains("setup.exe")
+        );
+        assert!(attachment_media_type("vide.txt", "text/plain", 0)
+            .unwrap_err()
+            .contains("vide"));
+        assert!(
+            attachment_media_type("immense.png", "image/png", 8 * 1024 * 1024)
+                .unwrap_err()
+                .contains("trop gros")
+        );
+        assert_eq!(readable_size(850 * 1024), "850 Ko");
+        assert_eq!(readable_size(3_355_443), "3,2 Mo");
     }
 
     #[test]

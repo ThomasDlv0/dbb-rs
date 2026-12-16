@@ -6,8 +6,8 @@
 use std::time::Duration;
 
 use dbb_types::{
-    parse_tags, AiMessage, AiModel, AiProvider, AiRequest, AiRole, AiSettings, EntryInput,
-    EntryKind,
+    parse_tags, readable_size, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole,
+    AiSettings, AttachmentKind, EntryInput, EntryKind,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -15,7 +15,7 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::markdown::{self, ClickAction};
-use crate::{api, diff, util};
+use crate::{api, attachments, diff, util};
 
 /// Largeur du panneau IA : par défaut, minimale et maximale, en pixels.
 const PANEL_DEFAULT: f64 = 380.0;
@@ -67,6 +67,8 @@ struct ChatMessage {
     id: u64,
     role: AiRole,
     text: String,
+    /// Fichiers joints à un message de l'utilisateur.
+    attachments: Vec<AiAttachment>,
     /// Sous une réponse de l'IA : le modèle et le coût.
     meta: Option<String>,
     /// La réponse a modifié la fiche.
@@ -76,11 +78,12 @@ struct ChatMessage {
 }
 
 impl ChatMessage {
-    fn user(text: String) -> Self {
+    fn user(text: String, attachments: Vec<AiAttachment>) -> Self {
         Self {
             id: 0,
             role: AiRole::User,
             text,
+            attachments,
             meta: None,
             changed: false,
             error: false,
@@ -92,6 +95,7 @@ impl ChatMessage {
             id: 0,
             role: AiRole::Assistant,
             text,
+            attachments: Vec::new(),
             meta: None,
             changed: false,
             error: true,
@@ -139,6 +143,12 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let backdrop_ref = NodeRef::<leptos::html::Div>::new();
     let toggle_ref = NodeRef::<leptos::html::Button>::new();
     let panel_ref = NodeRef::<leptos::html::Aside>::new();
+    // Fichiers joints au prochain message, et le dernier problème rencontré en les lisant.
+    let ai_files = RwSignal::new(Vec::<AiAttachment>::new());
+    let ai_files_error = RwSignal::new(None::<String>);
+    // Des fichiers glissés au-dessus de la fenêtre.
+    let dropping = RwSignal::new(false);
+    let drag_depth = StoredValue::new(0i32);
 
     // Largeur du panneau, réglée en faisant glisser le séparateur.
     let main_ref = NodeRef::<leptos::html::Div>::new();
@@ -361,7 +371,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
 
     let send = move || {
         let text = ai_prompt.get_untracked().trim().to_string();
-        if ai_busy.get_untracked() || text.is_empty() {
+        let files = ai_files.get_untracked();
+        if ai_busy.get_untracked() || (text.is_empty() && files.is_empty()) {
             return;
         }
         let snapshot = BeforeAi {
@@ -370,8 +381,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             tags: tags.get_untracked(),
             body: body.get_untracked(),
         };
-        push_message(ChatMessage::user(text));
+        push_message(ChatMessage::user(text, files));
         ai_prompt.set(String::new());
+        ai_files.set(Vec::new());
+        ai_files_error.set(None);
         focus_prompt();
         let request = AiRequest {
             messages: ai_messages.with_untracked(|messages| {
@@ -381,6 +394,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     .map(|message| AiMessage {
                         role: message.role,
                         text: message.text.clone(),
+                        attachments: message.attachments.clone(),
                     })
                     .collect()
             }),
@@ -426,6 +440,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         id: 0,
                         role: AiRole::Assistant,
                         text: reply.reply,
+                        attachments: Vec::new(),
                         meta: Some(format!("{model} · {}", util::format_cost(reply.cost_usd))),
                         changed,
                         error: false,
@@ -450,9 +465,9 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 .iter()
                 .rev()
                 .find(|message| message.role == AiRole::User)
-                .map(|message| message.text.clone())
+                .map(|message| (message.text.clone(), message.attachments.clone()))
         });
-        let Some(text) = last else {
+        let Some((text, files)) = last else {
             return;
         };
         ai_messages.update(|messages| {
@@ -467,13 +482,91 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }
         });
         ai_prompt.set(text);
+        ai_files.set(files);
         send();
     };
 
     let new_conversation = move || {
         if !ai_busy.get_untracked() {
             ai_messages.set(Vec::new());
+            ai_files.set(Vec::new());
+            ai_files_error.set(None);
             focus_prompt();
+        }
+    };
+
+    // Joint des fichiers au prochain message (bouton +, glisser-déposer, capture collée) :
+    // chacun est lu puis vérifié ; un fichier refusé n'empêche pas les autres.
+    let add_files = move |files: Vec<web_sys::File>| {
+        if files.is_empty() {
+            return;
+        }
+        if !ai_open.get_untracked() {
+            open_ai();
+        }
+        ai_files_error.set(None);
+        spawn_local(async move {
+            for file in files {
+                let result = match attachments::read(file).await {
+                    Ok(file) => ai_messages
+                        .with_untracked(|messages| {
+                            ai_files.with_untracked(|pending| {
+                                let already: Vec<&AiAttachment> = messages
+                                    .iter()
+                                    .flat_map(|message| message.attachments.iter())
+                                    .chain(pending.iter())
+                                    .collect();
+                                attachments::check_room(&already, &file)
+                            })
+                        })
+                        .map(|()| file),
+                    Err(err) => Err(err),
+                };
+                match result {
+                    Ok(file) => ai_files.update(|pending| pending.push(file)),
+                    Err(err) => ai_files_error.set(Some(err)),
+                }
+            }
+            focus_prompt();
+        });
+    };
+    let remove_file = move |index: usize| {
+        ai_files.update(|pending| {
+            if index < pending.len() {
+                pending.remove(index);
+            }
+        });
+        ai_files_error.set(None);
+    };
+
+    // Glisser des fichiers n'importe où sur la fenêtre les joint à la conversation.
+    let on_drag_enter = move |event: ev::DragEvent| {
+        if attachments::carries_files(&event) {
+            event.prevent_default();
+            drag_depth.update_value(|depth| *depth += 1);
+            dropping.set(true);
+        }
+    };
+    let on_drag_over = move |event: ev::DragEvent| {
+        if attachments::carries_files(&event) {
+            event.prevent_default();
+        }
+    };
+    let on_drag_leave = move |_: ev::DragEvent| {
+        drag_depth.update_value(|depth| *depth -= 1);
+        if drag_depth.get_value() <= 0 {
+            drag_depth.set_value(0);
+            dropping.set(false);
+        }
+    };
+    let on_drop = move |event: ev::DragEvent| {
+        drag_depth.set_value(0);
+        dropping.set(false);
+        if attachments::carries_files(&event) {
+            event.prevent_default();
+            add_files(attachments::files(
+                event.data_transfer().and_then(|transfer| transfer.files()),
+            ));
         }
     };
 
@@ -675,6 +768,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         prompt_ref,
         chat_ref,
         content_present,
+        files: ai_files,
+        files_error: ai_files_error,
     };
     let actions = AiActions {
         send,
@@ -682,10 +777,26 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         new_conversation,
         switch_provider,
         close: close_ai,
+        attach: add_files,
+        remove_file,
     };
 
     view! {
-        <main class="editor" data-glass="fill" class:ai-flash=move || ai_flash.get() aria-busy=move || loading.get().to_string()>
+        <main
+            class="editor"
+            data-glass="fill"
+            class:ai-flash=move || ai_flash.get()
+            aria-busy=move || loading.get().to_string()
+            on:dragenter=on_drag_enter
+            on:dragover=on_drag_over
+            on:dragleave=on_drag_leave
+            on:drop=on_drop
+        >
+            {move || dropping.get().then(|| view! {
+                <div class="drop-hint" aria-hidden="true">
+                    <p>"Dépose tes fichiers : ils seront joints à la conversation avec l'IA"</p>
+                </div>
+            })}
             // Sur Mac, la barre de titre fait partie de la fenêtre : on la saisit ici.
             <div class="titlebar" data-tauri-drag-region></div>
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
@@ -917,16 +1028,21 @@ struct AiChat {
     prompt_ref: NodeRef<leptos::html::Textarea>,
     chat_ref: NodeRef<leptos::html::Div>,
     content_present: Memo<bool>,
+    /// Fichiers joints au prochain message.
+    files: RwSignal<Vec<AiAttachment>>,
+    files_error: RwSignal<Option<String>>,
 }
 
 /// Ce que les boutons du panneau déclenchent.
 #[derive(Clone, Copy)]
-struct AiActions<Send, Retry, Reset, Switch, Close> {
+struct AiActions<Send, Retry, Reset, Switch, Close, Attach, Remove> {
     send: Send,
     retry: Retry,
     new_conversation: Reset,
     switch_provider: Switch,
     close: Close,
+    attach: Attach,
+    remove_file: Remove,
 }
 
 /// Une suggestion du panneau vide : envoyée telle quelle, ou à compléter.
@@ -986,6 +1102,8 @@ fn ai_panel(
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(AiProvider) + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn(Vec<web_sys::File>) + Copy + Send + Sync + 'static,
+        impl Fn(usize) + Copy + Send + Sync + 'static,
     >,
 ) -> impl IntoView {
     let AiChat {
@@ -996,6 +1114,8 @@ fn ai_panel(
         prompt_ref,
         chat_ref,
         content_present,
+        files,
+        files_error,
     } = chat;
     let AiActions {
         send,
@@ -1003,7 +1123,22 @@ fn ai_panel(
         new_conversation,
         switch_provider,
         close,
+        attach,
+        remove_file,
     } = actions;
+    let file_ref = NodeRef::<leptos::html::Input>::new();
+    // Une capture d'écran collée dans le champ devient un fichier joint.
+    let on_paste = move |event: ev::ClipboardEvent| {
+        let pasted = attachments::files(
+            event
+                .clipboard_data()
+                .and_then(|clipboard| clipboard.files()),
+        );
+        if !pasted.is_empty() {
+            event.prevent_default();
+            attach(pasted);
+        }
+    };
     let mod_key = util::mod_key();
     let provider = move || {
         settings.with(|settings| {
@@ -1200,6 +1335,46 @@ fn ai_panel(
             }}
         </div>
         <div class="ai-composer">
+            {move || files_error.get().map(|message| view! { <p class="ai-files-error" role="alert">{message}</p> })}
+            {move || {
+                let pending = files.get();
+                (!pending.is_empty()).then(|| view! {
+                    <ul class="ai-files" aria-label="Fichiers joints au prochain message">
+                        {pending
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, file)| attachment_chip(file, Some(index), remove_file))
+                            .collect_view()}
+                    </ul>
+                })
+            }}
+            <div class="ai-composer-row">
+            <button
+                type="button"
+                class="ai-attach"
+                aria-label="Joindre des fichiers"
+                title="Joindre une image, un PDF ou un fichier texte (ou glisse-les sur la fenêtre)"
+                disabled=move || busy.get()
+                on:click=move |_| {
+                    if let Some(input) = file_ref.get_untracked() {
+                        input.click();
+                    }
+                }
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                </svg>
+            </button>
+            <input
+                type="file"
+                class="sr-only"
+                multiple
+                accept=attachments::ACCEPT
+                tabindex="-1"
+                aria-hidden="true"
+                node_ref=file_ref
+                on:change=move |event| attach(attachments::take_input_files(&event))
+            />
             <label for="ai-prompt" class="sr-only">"Message pour l'IA"</label>
             <textarea
                 id="ai-prompt"
@@ -1216,13 +1391,16 @@ fn ai_panel(
                     }
                 }
                 on:keydown=on_key_down
+                on:paste=on_paste
             ></textarea>
             <button
                 type="button"
                 class="ai-send"
                 aria-label="Envoyer"
                 title="Envoyer"
-                disabled=move || busy.get() || prompt.with(|text| text.trim().is_empty())
+                disabled=move || {
+                    busy.get() || (prompt.with(|text| text.trim().is_empty()) && files.with(Vec::is_empty))
+                }
                 on:click=move |_| send()
             >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1230,6 +1408,7 @@ fn ai_panel(
                     <path d="M6 11l6-6 6 6" />
                 </svg>
             </button>
+            </div>
         </div>
         <p class="ai-note">
             {move || format!("Envoyé à {} : n'y mets pas de secrets.", provider().company())}
@@ -1246,6 +1425,7 @@ fn chat_bubble(
     let ChatMessage {
         role,
         text,
+        attachments: files,
         meta,
         changed,
         error,
@@ -1256,7 +1436,12 @@ fn chat_bubble(
     view! {
         <div class="ai-msg" class:user=from_user class:assistant=!from_user class:error=error>
             <span class="sr-only">{if from_user { "Toi : " } else { "IA : " }}</span>
-            <p class="ai-msg-text">{text}</p>
+            {(!files.is_empty()).then(|| view! {
+                <ul class="ai-files" aria-label="Fichiers joints">
+                    {files.into_iter().map(|file| attachment_chip(file, None, |_| {})).collect_view()}
+                </ul>
+            })}
+            {(!text.is_empty()).then(|| view! { <p class="ai-msg-text">{text}</p> })}
             {meta.map(|meta| view! {
                 <p class="ai-msg-meta">
                     {changed.then(|| view! { <span class="ai-changed">"Fiche modifiée"</span> " · " })}
@@ -1267,6 +1452,47 @@ fn chat_bubble(
                 <button type="button" class="link-button" on:click=move |_| retry()>"Réessayer"</button>
             })}
         </div>
+    }
+}
+
+/// Un fichier joint : aperçu (image) ou genre (PDF, texte), nom, taille, et un bouton pour
+/// le retirer tant que le message n'est pas parti.
+fn attachment_chip(
+    file: AiAttachment,
+    index: Option<usize>,
+    remove: impl Fn(usize) + Copy + Send + Sync + 'static,
+) -> impl IntoView {
+    let preview = attachments::preview_url(&file);
+    let kind = match file.kind() {
+        Some(AttachmentKind::Pdf) => "PDF",
+        Some(AttachmentKind::Text) => "TXT",
+        _ => "IMG",
+    };
+    let size = readable_size(file.size);
+    let name = file.name;
+    let remove_label = format!("Retirer {name}");
+    view! {
+        <li class="ai-file">
+            {match preview {
+                Some(url) => view! { <img class="ai-file-thumb" src=url alt="" /> }.into_any(),
+                None => view! { <span class="ai-file-kind" aria-hidden="true">{kind}</span> }.into_any(),
+            }}
+            <span class="ai-file-name" title=name.clone()>{name.clone()}</span>
+            <span class="ai-file-size">{size}</span>
+            {index.map(|index| view! {
+                <button
+                    type="button"
+                    class="ai-file-remove"
+                    aria-label=remove_label
+                    title="Retirer"
+                    on:click=move |_| remove(index)
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 7l10 10M17 7L7 17" />
+                    </svg>
+                </button>
+            })}
+        </li>
     }
 }
 

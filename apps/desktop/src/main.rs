@@ -5,6 +5,7 @@
 
 mod api;
 mod app;
+mod attachments;
 mod diff;
 mod editor;
 mod glass;

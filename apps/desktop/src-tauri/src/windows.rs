@@ -159,6 +159,9 @@ pub fn open_editor(
         })
         .inner_size(1080.0, 740.0)
         .min_inner_size(680.0, 460.0)
+        // Les fichiers glissés sur la fiche vont à la page, qui les joint à la conversation
+        // avec l'IA.
+        .disable_drag_drop_handler()
         .center();
     let window = mac_window(builder).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);

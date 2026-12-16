@@ -12,7 +12,7 @@ members = [
 default-members = ["crates/dbb-types", "crates/dbb-store", "crates/dbb-server"]
 
 [workspace.package]
-version = "0.4.2"
+version = "0.4.3"
 edition = "2021"
 rust-version = "1.85"
 repository = "https://github.com/ThomasDlv0/dbb-rs"

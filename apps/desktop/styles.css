@@ -1689,14 +1689,187 @@ kbd.shortcut {
 
 .ai-composer {
   display: flex;
-  align-items: flex-end;
-  gap: var(--s2);
+  flex-direction: column;
+  gap: var(--s1);
   margin: 0 var(--s3);
-  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  padding: var(--s1);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 18px;
   transition: border-color var(--fast), box-shadow var(--fast);
+}
+
+.ai-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s1);
+}
+
+/* Bouton + : joindre une image, un PDF ou un fichier texte. */
+.ai-attach {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color var(--fast), color var(--fast), transform var(--fast);
+}
+
+.ai-attach:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.ai-attach:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.ai-attach:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-attach svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Fichiers joints : sous le champ en attendant l'envoi, puis dans la bulle du message. */
+.ai-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-composer > .ai-files {
+  padding: 2px 2px 0;
+}
+
+.ai-msg .ai-files + .ai-msg-text {
+  margin-top: 6px;
+}
+
+.ai-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 3px 4px 3px 3px;
+  font-size: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  animation: pop-in var(--medium) var(--ease-spring) both;
+}
+
+.ai-file-thumb,
+.ai-file-kind {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.ai-file-thumb {
+  object-fit: cover;
+}
+
+.ai-file-kind {
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.ai-file-name {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ai-file-size {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.ai-file-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ai-file-remove:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.ai-file-remove svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ai-files-error {
+  margin: 0;
+  padding: 2px var(--s2) 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* Des fichiers glissés au-dessus de la fiche : où les déposer. */
+.drop-hint {
+  position: fixed;
+  inset: var(--s2);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--s5);
+  text-align: center;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 2px dashed var(--primary);
+  border-radius: 16px;
+  pointer-events: none;
+  animation: fade-in var(--fast) var(--ease-out);
+}
+
+.drop-hint p {
+  max-width: 32ch;
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--bg);
+  border-radius: 12px;
 }
 
 .ai-composer:focus-within {
@@ -2346,6 +2519,11 @@ html.glass-native .ai-msg.user {
 
 html.glass-native .ai-composer {
   background: var(--glass-card);
+  border-color: var(--glass-line);
+}
+
+html.glass-native .ai-file {
+  background: var(--glass-fill);
   border-color: var(--glass-line);
 }
 

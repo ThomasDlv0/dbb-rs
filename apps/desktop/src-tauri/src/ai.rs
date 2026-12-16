@@ -8,8 +8,9 @@
 use std::time::Duration;
 
 use dbb_types::{
-    normalize_tags, AiEntry, AiModel, AiProvider, AiReply, AiRequest, AiRole, AiSettings,
-    EntryInput, EntryKind, ProviderSettings,
+    normalize_tags, readable_size, AiAttachment, AiEntry, AiModel, AiProvider, AiReply, AiRequest,
+    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, ProviderSettings, MAX_ATTACHMENTS,
+    MAX_ATTACHMENTS_BYTES,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -216,13 +217,13 @@ pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, Strin
     }
 }
 
-/// Le dernier message doit être une demande, ni vide ni démesurée.
+/// Le dernier message doit être une demande (du texte, des fichiers joints ou les deux), ni
+/// démesurée ; les fichiers joints de la conversation restent dans les limites.
 fn validate(request: &AiRequest) -> Result<(), String> {
-    let Some(last) = request
-        .messages
-        .last()
-        .filter(|message| message.role == AiRole::User && !message.text.trim().is_empty())
-    else {
+    let Some(last) = request.messages.last().filter(|message| {
+        message.role == AiRole::User
+            && (!message.text.trim().is_empty() || !message.attachments.is_empty())
+    }) else {
         return Err("Écris d'abord ce que l'IA doit faire, ou colle tes notes.".into());
     };
     let length = last.text.chars().count();
@@ -231,7 +232,69 @@ fn validate(request: &AiRequest) -> Result<(), String> {
             "Le message est trop long ({length} caractères) : garde l'essentiel, {MAX_MESSAGE_CHARS} caractères au plus."
         ));
     }
+
+    let files = attachments(request);
+    if files.len() > MAX_ATTACHMENTS {
+        return Err(format!(
+            "{MAX_ATTACHMENTS} fichiers joints au plus par conversation : commence une nouvelle conversation."
+        ));
+    }
+    let total: u64 = files.iter().map(|(_, file)| file.size).sum();
+    if total > MAX_ATTACHMENTS_BYTES {
+        return Err(format!(
+            "Les fichiers joints dépassent {} en tout : commence une nouvelle conversation.",
+            readable_size(MAX_ATTACHMENTS_BYTES)
+        ));
+    }
+    for (_, file) in files {
+        let Some(kind) = file.kind() else {
+            return Err(format!(
+                "« {} » : l'IA ne sait pas lire ce fichier.",
+                file.name
+            ));
+        };
+        // Le contenu doit correspondre à la taille annoncée (base64 : 4 caractères pour 3
+        // octets).
+        let max_data = match kind {
+            AttachmentKind::Text => kind.max_bytes(),
+            AttachmentKind::Image | AttachmentKind::Pdf => kind.max_bytes() / 3 * 4 + 8,
+        };
+        if file.size > kind.max_bytes() || file.data.len() as u64 > max_data {
+            return Err(format!(
+                "« {} » est trop gros : {} au plus pour ce genre de fichier.",
+                file.name,
+                readable_size(kind.max_bytes())
+            ));
+        }
+    }
     Ok(())
+}
+
+/// Les fichiers joints de la conversation, dans l'ordre, avec la place du message qui les
+/// porte. Ils restent d'un message à l'autre : l'IA peut y revenir.
+fn attachments(request: &AiRequest) -> Vec<(usize, &AiAttachment)> {
+    request
+        .messages
+        .iter()
+        .enumerate()
+        .filter(|(_, message)| message.role == AiRole::User)
+        .flat_map(|(index, message)| message.attachments.iter().map(move |file| (index, file)))
+        .collect()
+}
+
+/// Présente un fichier joint à l'IA, juste avant son contenu.
+fn attachment_label(request: &AiRequest, index: usize, file: &AiAttachment) -> String {
+    let when = if index + 1 == request.messages.len() {
+        "joint au nouveau message"
+    } else {
+        "joint plus tôt dans la conversation"
+    };
+    format!("Fichier « {} » ({when}) :", file.name)
+}
+
+/// Un fichier texte joint, tel que l'IA le lit.
+fn attachment_text(label: &str, file: &AiAttachment) -> String {
+    format!("{label}\n```\n{}\n```", file.data.trim_end())
 }
 
 /// Le format imposé à la réponse.
@@ -286,7 +349,11 @@ fn user_message(request: &AiRequest) -> String {
     }
 
     message.push_str("Nouveau message :\n\"\"\"\n");
-    message.push_str(last);
+    if last.is_empty() {
+        message.push_str("(Pas de texte : seulement les fichiers joints.)");
+    } else {
+        message.push_str(last);
+    }
     message.push_str("\n\"\"\"");
     message
 }
@@ -321,16 +388,19 @@ struct ReplyFields {
 }
 
 /// Transforme le JSON renvoyé par l'IA en réponse pour l'éditeur.
+/// `billed_input_tokens` : les jetons d'entrée au prix plein (ceux relus du cache coûtent
+/// beaucoup moins cher), pour le coût affiché.
 fn reply_from_json(
     json_text: &str,
     provider: AiProvider,
     model: String,
     input_tokens: u64,
+    billed_input_tokens: u64,
     output_tokens: u64,
 ) -> Result<AiReply, String> {
     let fields: ReplyFields = serde_json::from_str(json_text)
         .map_err(|_| "La réponse de l'IA est illisible.".to_string())?;
-    let cost_usd = AiModel::find(provider, &model).cost(input_tokens, output_tokens);
+    let cost_usd = AiModel::find(provider, &model).cost(billed_input_tokens, output_tokens);
     let entry = (fields.update && !fields.body.trim().is_empty()).then(|| AiEntry {
         kind: EntryKind::parse(&fields.kind).unwrap_or_default(),
         title: fields.title.trim().to_string(),
@@ -404,7 +474,7 @@ mod anthropic {
             "model": model,
             "max_tokens": 16000,
             "system": SYSTEM_PROMPT,
-            "messages": [{ "role": "user", "content": user_message(request) }],
+            "messages": [{ "role": "user", "content": content(request) }],
             "output_config": {
                 // Mettre en forme une fiche ne demande pas de longue réflexion : plus rapide
                 // et moins cher, ce qui compte dans une conversation.
@@ -416,6 +486,41 @@ mod anthropic {
             body["fallbacks"] = json!("default");
         }
         body
+    }
+
+    /// Le message : les fichiers joints d'abord (ils changent peu d'un message à l'autre,
+    /// Claude les garde en cache et les relit pour bien moins cher), puis la conversation.
+    fn content(request: &AiRequest) -> Value {
+        let files = attachments(request);
+        if files.is_empty() {
+            return json!(user_message(request));
+        }
+        let mut blocks = Vec::new();
+        for (index, file) in files {
+            let label = attachment_label(request, index, file);
+            match file.kind() {
+                Some(AttachmentKind::Image) => {
+                    blocks.push(json!({ "type": "text", "text": label }));
+                    blocks.push(json!({
+                        "type": "image",
+                        "source": { "type": "base64", "media_type": file.media_type, "data": file.data }
+                    }));
+                }
+                Some(AttachmentKind::Pdf) => {
+                    blocks.push(json!({ "type": "text", "text": label }));
+                    blocks.push(json!({
+                        "type": "document",
+                        "source": { "type": "base64", "media_type": "application/pdf", "data": file.data }
+                    }));
+                }
+                _ => blocks.push(json!({ "type": "text", "text": attachment_text(&label, file) })),
+            }
+        }
+        if let Some(last) = blocks.last_mut() {
+            last["cache_control"] = json!({ "type": "ephemeral" });
+        }
+        blocks.push(json!({ "type": "text", "text": user_message(request) }));
+        Value::Array(blocks)
     }
 
     pub(super) fn request(
@@ -478,14 +583,17 @@ mod anthropic {
             .and_then(|block| block["text"].as_str())
             .ok_or_else(|| "Claude n'a pas répondu.".to_string())?;
         let usage = &response.usage;
-        let input_tokens = usage.input_tokens
-            + usage.cache_creation_input_tokens.unwrap_or(0)
-            + usage.cache_read_input_tokens.unwrap_or(0);
+        let written = usage.cache_creation_input_tokens.unwrap_or(0);
+        let read = usage.cache_read_input_tokens.unwrap_or(0);
+        let input_tokens = usage.input_tokens + written + read;
+        // Mise en cache : 1,25 fois le prix ; relecture du cache : un dixième.
+        let billed = usage.input_tokens + written + written / 4 + read / 10;
         reply_from_json(
             json_text,
             AiProvider::Claude,
             response.model,
             input_tokens,
+            billed,
             usage.output_tokens,
         )
     }
@@ -520,7 +628,7 @@ mod openai {
             "model": model,
             "messages": [
                 { "role": "developer", "content": SYSTEM_PROMPT },
-                { "role": "user", "content": user_message(request) }
+                { "role": "user", "content": content(request) }
             ],
             "response_format": {
                 "type": "json_schema",
@@ -529,6 +637,41 @@ mod openai {
             "reasoning_effort": "low",
             "max_completion_tokens": 16000
         })
+    }
+
+    /// Le message : les fichiers joints d'abord (OpenAI garde en cache le début des
+    /// demandes qui se répètent), puis la conversation.
+    fn content(request: &AiRequest) -> Value {
+        let files = attachments(request);
+        if files.is_empty() {
+            return json!(user_message(request));
+        }
+        let mut parts = Vec::new();
+        for (index, file) in files {
+            let label = attachment_label(request, index, file);
+            match file.kind() {
+                Some(AttachmentKind::Image) => {
+                    parts.push(json!({ "type": "text", "text": label }));
+                    parts.push(json!({
+                        "type": "image_url",
+                        "image_url": { "url": format!("data:{};base64,{}", file.media_type, file.data) }
+                    }));
+                }
+                Some(AttachmentKind::Pdf) => {
+                    parts.push(json!({ "type": "text", "text": label }));
+                    parts.push(json!({
+                        "type": "file",
+                        "file": {
+                            "filename": file.name,
+                            "file_data": format!("data:application/pdf;base64,{}", file.data)
+                        }
+                    }));
+                }
+                _ => parts.push(json!({ "type": "text", "text": attachment_text(&label, file) })),
+            }
+        }
+        parts.push(json!({ "type": "text", "text": user_message(request) }));
+        Value::Array(parts)
     }
 
     pub(super) fn request(
@@ -596,6 +739,7 @@ mod openai {
             AiProvider::Openai,
             response.model,
             response.usage.prompt_tokens,
+            response.usage.prompt_tokens,
             response.usage.completion_tokens,
         )
     }
@@ -627,6 +771,7 @@ mod tests {
         AiMessage {
             role: AiRole::User,
             text: text.into(),
+            attachments: Vec::new(),
         }
     }
 
@@ -634,7 +779,108 @@ mod tests {
         AiMessage {
             role: AiRole::Assistant,
             text: text.into(),
+            attachments: Vec::new(),
         }
+    }
+
+    fn file(name: &str, media_type: &str, data: &str) -> AiAttachment {
+        AiAttachment {
+            name: name.into(),
+            media_type: media_type.into(),
+            data: data.into(),
+            size: data.len() as u64,
+        }
+    }
+
+    /// Une capture jointe au premier message, un PDF et un fichier texte au nouveau.
+    fn request_with_files() -> AiRequest {
+        let mut first = user("voici l'erreur");
+        first
+            .attachments
+            .push(file("erreur.png", "image/png", "iVBORw0KGgo="));
+        let mut last = user("");
+        last.attachments
+            .push(file("cours.pdf", "application/pdf", "JVBERi0xLjc="));
+        last.attachments
+            .push(file("notes.md", "text/plain", "# Réseau\nTCP"));
+        AiRequest {
+            messages: vec![first, assistant("C'est noté."), last],
+            current: None,
+        }
+    }
+
+    #[test]
+    fn claude_gets_the_files_first_and_keeps_them_in_cache() {
+        let body = anthropic::body("claude-opus-5-5", &request_with_files());
+        let blocks = body["messages"][0]["content"].as_array().unwrap();
+        assert_eq!(
+            blocks[0]["text"],
+            "Fichier « erreur.png » (joint plus tôt dans la conversation) :"
+        );
+        assert_eq!(blocks[1]["type"], "image");
+        assert_eq!(blocks[1]["source"]["media_type"], "image/png");
+        assert_eq!(blocks[1]["source"]["data"], "iVBORw0KGgo=");
+        assert_eq!(blocks[3]["type"], "document");
+        assert_eq!(blocks[3]["source"]["media_type"], "application/pdf");
+        // Le fichier texte est lu tel quel, et le cache s'arrête après le dernier fichier.
+        let text = blocks[4]["text"].as_str().unwrap();
+        assert!(text.contains("« notes.md » (joint au nouveau message)") && text.contains("TCP"));
+        assert_eq!(blocks[4]["cache_control"]["type"], "ephemeral");
+        assert!(blocks[1].get("cache_control").is_none());
+        let message = blocks[5]["text"].as_str().unwrap();
+        assert!(message.contains("Pas de texte : seulement les fichiers joints"));
+        assert!(blocks[5].get("cache_control").is_none());
+    }
+
+    #[test]
+    fn chatgpt_gets_images_and_pdfs_as_parts() {
+        let body = openai::body("gpt-5.5", &request_with_files());
+        let parts = body["messages"][1]["content"].as_array().unwrap();
+        assert_eq!(parts[1]["type"], "image_url");
+        assert_eq!(
+            parts[1]["image_url"]["url"],
+            "data:image/png;base64,iVBORw0KGgo="
+        );
+        assert_eq!(parts[3]["type"], "file");
+        assert_eq!(parts[3]["file"]["filename"], "cours.pdf");
+        assert_eq!(
+            parts[3]["file"]["file_data"],
+            "data:application/pdf;base64,JVBERi0xLjc="
+        );
+        assert_eq!(parts.last().unwrap()["type"], "text");
+    }
+
+    #[test]
+    fn without_files_the_message_stays_plain_text() {
+        let body = anthropic::body("claude-opus-5-5", &request("nginx plante"));
+        assert!(body["messages"][0]["content"].is_string());
+        let body = openai::body("gpt-5.5", &request("nginx plante"));
+        assert!(body["messages"][1]["content"].is_string());
+    }
+
+    #[test]
+    fn files_are_checked_and_limited() {
+        assert!(validate(&request_with_files()).is_ok());
+
+        let mut unknown = request_with_files();
+        unknown.messages[2]
+            .attachments
+            .push(file("setup.exe", "application/octet-stream", "TVo="));
+        assert!(validate(&unknown).unwrap_err().contains("setup.exe"));
+
+        let mut lying = request_with_files();
+        lying.messages[2].attachments[1].data = "x".repeat(400 * 1024);
+        assert!(validate(&lying).unwrap_err().contains("trop gros"));
+
+        let mut many = request_with_files();
+        for index in 0..MAX_ATTACHMENTS {
+            many.messages[2]
+                .attachments
+                .push(file(&format!("{index}.md"), "text/plain", "a"));
+        }
+        assert!(validate(&many)
+            .unwrap_err()
+            .contains("au plus par conversation"));
     }
 
     fn request(text: &str) -> AiRequest {
