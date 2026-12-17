@@ -42,15 +42,26 @@ pub(crate) fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec
         return recent(conn, limit);
     }
     // Classement : un mot trouvé dans le titre compte 8 fois plus que dans le contenu,
-    // dans les tags 4 fois plus.
+    // dans les tags 4 fois plus ; à égalité, la fiche modifiée le plus récemment d'abord.
+    // L'extrait n'est calculé qu'ensuite, pour les fiches gardées : le calculer pour toutes
+    // les fiches trouvées prenait l'essentiel du temps. Le « + » devant `rowid` évite de
+    // relancer la recherche plein texte pour chacune d'elles.
     let mut stmt = conn.prepare_cached(
-        "SELECT e.id, e.kind, e.title, e.tags, e.updated_at,
+        "WITH top AS MATERIALIZED (
+             SELECT e.pk AS pk, e.id AS id, e.kind AS kind, e.title AS title, e.tags AS tags,
+                    e.updated_at AS updated_at, bm25(entries_fts, 8.0, 1.0, 4.0) AS score
+             FROM entries_fts
+             JOIN entries AS e ON e.pk = entries_fts.rowid
+             WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL
+             ORDER BY score, e.updated_at DESC
+             LIMIT ?2
+         )
+         SELECT top.id, top.kind, top.title, top.tags, top.updated_at,
                 snippet(entries_fts, 1, char(2), char(3), '…', 14)
          FROM entries_fts
-         JOIN entries AS e ON e.pk = entries_fts.rowid
-         WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL
-         ORDER BY bm25(entries_fts, 8.0, 1.0, 4.0), e.updated_at DESC
-         LIMIT ?2",
+         JOIN top ON top.pk = +entries_fts.rowid
+         WHERE entries_fts MATCH ?1
+         ORDER BY top.score, top.updated_at DESC",
     )?;
     let hits = stmt
         .query_map(params![fts_query, limit as i64], |row| {
@@ -165,5 +176,69 @@ mod tests {
             clean_snippet("voir `docker ps`\n```bash"),
             "voir docker ps bash"
         );
+    }
+
+    /// La recherche en deux temps donne exactement les résultats de la requête directe, qui
+    /// calculait l'extrait de toutes les fiches trouvées : même ordre (ex aequo compris),
+    /// mêmes extraits, fiches supprimées écartées.
+    #[test]
+    fn two_step_search_matches_the_direct_query() {
+        const DIRECT: &str = "SELECT e.id, snippet(entries_fts, 1, char(2), char(3), '…', 14)
+             FROM entries_fts
+             JOIN entries AS e ON e.pk = entries_fts.rowid
+             WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL
+             ORDER BY bm25(entries_fts, 8.0, 1.0, 4.0), e.updated_at DESC
+             LIMIT ?2";
+        let store = crate::Store::open_in_memory().unwrap();
+        let words = [
+            "docker", "nginx", "dns", "disque", "cache", "port", "réseau", "erreur",
+        ];
+        // 24 fiches différentes, chacune en 5 exemplaires modifiés à des moments différents :
+        // des ex aequo à départager, de part et d'autre de la 50e place.
+        for i in 0..120usize {
+            let entry = store
+                .save(dbb_types::EntryInput {
+                    id: None,
+                    kind: EntryKind::Fix,
+                    title: format!("{} {}", words[i % 8], words[(i * 3 + 1) % 8]),
+                    body: format!(
+                        "## Problème\n\nIl y a de la {} et du {}.",
+                        words[i * 5 % 8],
+                        words[(i * 7 + 2) % 8]
+                    ),
+                    tags: vec![words[i % 3].to_string()],
+                })
+                .unwrap();
+            store
+                .conn
+                .execute(
+                    "UPDATE entries SET updated_at = ?2 WHERE id = ?1",
+                    params![entry.id, i as i64],
+                )
+                .unwrap();
+            if i % 17 == 0 {
+                store.delete(&entry.id).unwrap();
+            }
+        }
+        for query in ["d", "do", "dns", "erreur nginx", "#doc", "r", "probleme"] {
+            let fts = build_fts_query(query);
+            let expected: Vec<(String, String)> = store
+                .conn
+                .prepare(DIRECT)
+                .unwrap()
+                .query_map(params![fts, 50i64], |row| {
+                    Ok((row.get(0)?, clean_snippet(&row.get::<_, String>(1)?)))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            let found: Vec<(String, String)> = search(&store.conn, query, 50)
+                .unwrap()
+                .into_iter()
+                .map(|hit| (hit.id, hit.snippet))
+                .collect();
+            assert!(!expected.is_empty(), "« {query} » ne trouve rien");
+            assert_eq!(found, expected, "« {query} »");
+        }
     }
 }
