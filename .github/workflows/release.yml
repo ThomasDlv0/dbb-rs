@@ -128,6 +128,32 @@ jobs:
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
 
+      # Suivi : la taille des paquets, du binaire et de l'interface, dans le résumé de la
+      # release. Purement informatif : un échec ici ne bloque jamais la publication.
+      - name: Taille des paquets
+        continue-on-error: true
+        shell: bash
+        env:
+          SYSTEM: ${{ matrix.name }}
+        run: |
+          {
+            echo "### Taille ($SYSTEM)"
+            echo ""
+            echo "| Fichier | Taille |"
+            echo "|---|---|"
+            find target -path '*/release/bundle/*' -type f \
+              \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*-setup.exe' \
+                -o -name '*.AppImage' -o -name '*.deb' -o -path '*.app/Contents/MacOS/*' \) |
+              sort | while read -r file; do
+                echo "| ${file#*bundle/} | $(( $(wc -c < "$file") / 1024 )) Ko |"
+              done
+            for file in apps/desktop/dist/*_bg.wasm; do
+              if [ -f "$file" ]; then
+                echo "| interface : ${file##*/} | $(( $(wc -c < "$file") / 1024 )) Ko |"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     name: Publier la release
     needs: [create-release, build]
