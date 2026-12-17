@@ -2,20 +2,60 @@
 
 > Tes notes de cours, tes solutions et tes commandes, à un raccourci clavier.
 
-DBB est une app de bureau pour macOS, Windows et Linux, écrite entièrement en Rust. Un raccourci clavier ouvre une barre de recherche façon Spotlight : tu tapes quelques lettres, la fiche apparaît, et **Entrée copie la commande**.
+DBB range tes fiches : un problème et sa solution, une note de cours, la commande que tu oublies à chaque fois. Un raccourci clavier ouvre une barre de recherche façon Spotlight, par-dessus n'importe quelle app : tu tapes quelques lettres, la fiche apparaît, et **Entrée copie la commande**.
 
-## Fonctionnalités
+C'est une app de bureau pour macOS, Windows et Linux, écrite entièrement en Rust. Tes fiches restent sur ton ordinateur, et DBB marche hors ligne. Un assistant IA (Claude ou ChatGPT) t'aide à les rédiger, et une synchronisation facultative les partage entre tes ordinateurs.
 
-- **Barre de recherche globale** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt+Espace</kbd> sur Windows et Linux. Le raccourci se change en un clic dans le menu de l'icône ou dans les réglages, qui permettent aussi d'enregistrer n'importe quelle autre combinaison.
-- **Menu de l'icône** (barre des menus sur Mac, zone de notification ailleurs) : rechercher, nouvelle fiche, choix du raccourci, lancement à l'ouverture de session, nombre de fiches, accès à la base. `dbb --settings` ouvre directement les réglages, `dbb --new` une nouvelle fiche.
-- **Assistant IA** dans l'éditeur (bouton IA de la barre d'outils, ou <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd>), avec **Claude ou ChatGPT** au choix : un panneau de conversation sur tout le côté droit de la fiche, qui garde le fil tant qu'elle est ouverte. Tire le séparateur pour régler sa largeur (DBB la retient ; double-clic pour revenir à la largeur par défaut). Le bouton **+** joint des images (PNG, JPEG, GIF, WebP), des PDF ou des fichiers texte ; on peut aussi les glisser sur la fiche ou coller une capture d'écran (<kbd>⌘/Ctrl</kbd> + <kbd>V</kbd>). L'IA les lit et ils restent dans la conversation, sans être enregistrés nulle part : 20 fichiers et 32 Mo au plus par conversation. Colle des notes brutes, un message d'erreur ou la sortie d'une commande, demande une modification (« ajoute la cause », « plus court ») ou pose une question : l'IA rédige ou modifie la fiche, ou répond simplement. Ce qu'elle a écrit est **surligné** (fond bleuté et barre dans la marge) : tu gardes ou tu annules en un clic. Il faut une clé d'API [Claude](https://platform.claude.com/settings/keys) ou [OpenAI](https://platform.openai.com/api-keys), rangée dans le trousseau du système ; l'API est facturée à l'usage, à part des abonnements Claude et ChatGPT. Le fournisseur et le modèle se choisissent dans les Réglages (onglet Assistant IA), avec le coût estimé par message ; le coût réel s'affiche sous chaque réponse.
+## En images
+
+### Retrouver une commande en quelques lettres
+
+![La barre de recherche de DBB : on tape « cert », la fiche « Renouveler un certificat Let's Encrypt » s'affiche avec son aperçu, puis Entrée copie la commande](docs/demos/recherche.gif)
+
+<kbd>⌥ Espace</kbd> ouvre la barre de recherche. « cert » trouve « certificat » et « certbot », l'aperçu montre la fiche, et Entrée copie son premier bloc de code, prêt à coller dans le terminal.
+
+### Écrire une fiche en Markdown
+
+![L'éditeur de DBB : une nouvelle fiche de type Commande, avec son titre, un bloc de code, l'aperçu Markdown, puis l'enregistrement](docs/demos/editeur.gif)
+
+<kbd>⌘</kbd> <kbd>N</kbd> ouvre une nouvelle fiche. Choisis son type et le modèle se remplit : tu écris en Markdown, <kbd>⌘</kbd> <kbd>P</kbd> montre l'aperçu et <kbd>⌘</kbd> <kbd>S</kbd> enregistre.
+
+### Laisser l'assistant IA compléter la fiche
+
+![L'assistant IA de DBB : on lui donne la cause d'une erreur SSH, il ajoute une section Cause à la fiche, ses ajouts sont surlignés, puis on les garde](docs/demos/assistant-ia.gif)
+
+<kbd>⌘</kbd> <kbd>J</kbd> ouvre la conversation avec l'IA. Donne-lui une erreur, des notes brutes ou une consigne : elle modifie la fiche, et ce qu'elle a écrit reste surligné jusqu'à ce que tu le gardes ou l'annules. Le coût réel s'affiche sous chaque réponse.
+
+### Régler DBB à ton goût
+
+![Les Réglages de DBB : le type « Note de cours » devient « Fiche de révision », puis le verre passe en transparent, visible sur la barre de recherche](docs/demos/reglages.gif)
+
+Renomme les types de fiche (ici, « Note de cours » devient « Fiche de révision ») : la recherche, l'éditeur et l'assistant suivent. Le verre de macOS se règle aussi : dépoli ou transparent, avec sa teinte.
+
+<sub>Démos enregistrées sur macOS avec des fiches d'exemple. La frappe y est parfois accélérée ; les réponses de l'IA, non.</sub>
+
+## Ce que DBB sait faire
+
+- **Barre de recherche globale** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt+Espace</kbd> sur Windows et Linux. Le raccourci se change en un clic dans le menu de l'icône ou dans les Réglages, qui permettent aussi d'enregistrer n'importe quelle autre combinaison.
 - **Recherche instantanée** dans les titres, contenus et tags, sans tenir compte des accents ni des majuscules : `cert` trouve « certificat », `#docker` filtre par tag.
-- **Trois types de fiches** : problème → solution, note de cours, commande. Chacun peut les renommer et changer leur modèle (le texte de départ d'une nouvelle fiche) dans Réglages → Fiches : l'éditeur, la recherche et l'assistant IA suivent. Ces noms restent sur l'ordinateur ; les fiches déjà écrites ne changent pas. Le contenu s'écrit en Markdown, avec aperçu.
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
-- **Fonctionne hors ligne** : les fiches sont dans une base SQLite sur ton ordinateur.
-- **Synchronisation entre ordinateurs** (facultative) : connecte DBB à ton serveur DBB dans Réglages → Synchro. Chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant.
-- **Apparence soignée** : sur Mac (macOS 26 et plus), la barre de recherche est posée sur le vrai **Liquid Glass** de macOS, comme Spotlight : une capsule pour le champ, un panneau pour les résultats, qui laissent voir ce qu'il y a derrière. Le verre se règle dans Réglages → Apparence : dépoli ou transparent, avec une teinte de 0 à 100 % pour rendre le texte plus lisible. L'éditeur et les Réglages sont faits de la même façon : une capsule de verre en haut (avec les boutons de la fenêtre) et un panneau de verre dessous, qui flottent. Avant macOS 26, les fenêtres ont un verre dépoli plus léger. Les fenêtres ont une barre de titre intégrée ; sous Windows, Réglages au style de Windows 11. Animations courtes, coupées si le système demande de réduire les animations.
-- Thème clair ou sombre selon le système, entièrement utilisable au clavier.
+- **Trois types de fiches** : problème → solution, note de cours, commande. Tu peux les renommer et changer leur modèle (le texte de départ d'une nouvelle fiche) dans Réglages → Fiches : l'éditeur, la recherche et l'assistant IA suivent. Ces noms restent sur l'ordinateur ; les fiches déjà écrites ne changent pas. Le contenu s'écrit en Markdown, avec aperçu.
+- **Assistant IA** dans l'éditeur (bouton IA de la barre d'outils, ou <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd>), avec **Claude ou ChatGPT** au choix :
+  - un panneau de conversation sur tout le côté droit de la fiche, qui garde le fil tant qu'elle est ouverte. Tire le séparateur pour régler sa largeur : DBB la retient, et un double-clic revient à la largeur par défaut ;
+  - colle des notes brutes, un message d'erreur ou la sortie d'une commande, demande une modification (« ajoute la cause », « plus court ») ou pose une question : l'IA rédige ou modifie la fiche, ou répond simplement. Ce qu'elle a écrit est **surligné** (fond bleuté et barre dans la marge) : tu gardes ou tu annules en un clic ;
+  - le bouton **+** joint des images (PNG, JPEG, GIF, WebP), des PDF ou des fichiers texte ; tu peux aussi les glisser sur la fiche ou coller une capture d'écran (<kbd>⌘/Ctrl</kbd> + <kbd>V</kbd>). L'IA les lit et ils restent dans la conversation, sans être enregistrés nulle part : 20 fichiers et 32 Mo au plus par conversation ;
+  - il faut une clé d'API [Claude](https://platform.claude.com/settings/keys) ou [OpenAI](https://platform.openai.com/api-keys), rangée dans le trousseau du système. L'API est facturée à l'usage, à part des abonnements Claude et ChatGPT. Le fournisseur et le modèle se choisissent dans Réglages → Assistant IA, avec le coût estimé par message ; le coût réel s'affiche sous chaque réponse.
+- **Menu de l'icône** (barre des menus sur Mac, zone de notification ailleurs) : rechercher, nouvelle fiche, choix du raccourci, lancement à l'ouverture de session, nombre de fiches, accès à la base. `dbb --settings` ouvre directement les Réglages, `dbb --new` une nouvelle fiche.
+- **Fonctionne hors ligne** : les fiches sont dans une base SQLite sur ton ordinateur. La [synchronisation](#synchroniser-tes-ordinateurs) entre ordinateurs est facultative.
+- **Le vrai Liquid Glass sur Mac** (macOS 26 et plus), comme Spotlight : la barre de recherche est une capsule pour le champ et un panneau pour les résultats, qui laissent voir ce qu'il y a derrière. L'éditeur et les Réglages sont faits de la même façon : une capsule de verre en haut (avec les boutons de la fenêtre) et un panneau de verre dessous, qui flottent. Le verre se règle dans Réglages → Apparence : dépoli ou transparent, avec une teinte de 0 à 100 % pour rendre le texte plus lisible. Avant macOS 26, les fenêtres ont un verre dépoli plus léger.
+- **À l'aise sur chaque système** : barre de titre intégrée, Réglages au style de Windows 11 sous Windows, thème clair ou sombre selon le système, animations courtes (coupées si le système demande de réduire les animations), et tout est utilisable au clavier.
+
+## Feuille de route
+
+- [x] **Étape 1** : app locale (raccourci, recherche, saisie)
+- [x] **Étape 2** : serveur Rust sur VPS (PostgreSQL), comptes utilisateurs, synchronisation entre ordinateurs ([déploiement](deploy/README.md))
+- [x] **Étape 3** : installeurs Mac, Windows et Linux publiés automatiquement, mises à jour intégrées
+- [ ] **Étape 4** : connecteur MCP pour que Claude enregistre et retrouve les fiches
 
 ## Installer DBB
 
@@ -32,7 +72,7 @@ Télécharge la dernière version sur la [page des releases](https://github.com/
 - **macOS** : macOS indique qu'il ne peut pas vérifier l'app. Ferme le message, puis ouvre Réglages Système → Confidentialité et sécurité, et tout en bas clique sur « Ouvrir quand même ». Ou, dans le Terminal : `xattr -dr com.apple.quarantine /Applications/DBB.app`.
 - **Windows** : SmartScreen affiche « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires », puis sur « Exécuter quand même ».
 
-**Mises à jour.** Ensuite, rien à faire : DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. Si oui, une **pastille orange** apparaît sur son icône dans la barre des menus (dans la zone de notification sous Windows et Linux) : clique sur l'icône, puis sur « Installer la mise à jour ». DBB la télécharge, l'installe et redémarre. Les Réglages montrent aussi la version installée, avec un bouton pour vérifier tout de suite.
+**Mises à jour.** Ensuite, rien à faire : DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. Si oui, une **pastille orange** apparaît sur son icône dans la barre des menus (dans la zone de notification sous Windows et Linux) : clique sur l'icône, puis sur « Installer la mise à jour… », en tête du menu. DBB la télécharge, l'installe et redémarre. Les Réglages montrent aussi la version installée, avec un bouton pour vérifier tout de suite.
 
 Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publié par le projet. Sur Mac, après chaque mise à jour, macOS demande une fois l'accès au trousseau, où DBB range tes clés d'API et ton jeton de synchronisation (tous dans un seul élément) : choisis « Toujours autoriser ». DBB n'étant pas signé par un certificat d'Apple, macOS voit chaque nouvelle version comme une autre app. Sous Linux, préfère l'AppImage pour profiter des mises à jour automatiques.
 
@@ -52,12 +92,14 @@ Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publ
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |
 | Conversation IA | <kbd>Entrée</kbd> | envoyer le message (<kbd>Maj</kbd> + <kbd>Entrée</kbd> : nouvelle ligne) |
 
-## Feuille de route
+## Synchroniser tes ordinateurs
 
-- [x] **Étape 1** : app locale (raccourci, recherche, saisie)
-- [x] **Étape 2** : serveur Rust sur VPS (PostgreSQL), comptes utilisateurs, synchronisation entre ordinateurs ([déploiement](deploy/README.md))
-- [x] **Étape 3** : installeurs Mac, Windows et Linux publiés automatiquement, mises à jour intégrées
-- [ ] **Étape 4** : connecteur MCP pour que Claude enregistre et retrouve les fiches
+La synchronisation est facultative : sans elle, DBB marche entièrement en local.
+
+1. Installe un serveur DBB : le guide [deploy/README.md](deploy/README.md) explique tout (Docker Compose, PostgreSQL, nginx pour le HTTPS, sauvegardes). Personne ne peut s'inscrire seul : c'est l'administrateur du serveur qui crée les comptes.
+2. Dans DBB, ouvre Réglages → Synchro et connecte-toi avec l'adresse du serveur, ton identifiant et ton mot de passe.
+
+Ensuite, chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant. Le jeton de connexion est rangé dans le trousseau du système, avec tes clés d'API.
 
 ## Développement
 
@@ -83,19 +125,29 @@ trunk serve                         # l'interface seule dans le navigateur, avec
 ### Publier une version
 
 1. Monte `version` dans le `Cargo.toml` de la racine (section `[workspace.package]`) et committe.
-2. Crée le tag de cette version, puis envoie le commit et le tag :
+2. Crée le tag de cette version (ici 0.4.8), puis envoie le commit et le tag :
 
 ```bash
-git tag v0.2.0
+git tag v0.4.8
 ```
 
 ```bash
-git push origin main v0.2.0
+git push origin main v0.4.8
 ```
 
 Le workflow [`Release`](.github/workflows/release.yml) construit DBB pour macOS, Windows et Linux, signe les paquets de mise à jour, puis publie la release une fois les trois systèmes prêts. Les DBB déjà installés la proposent d'eux-mêmes.
 
-La clé privée qui signe les mises à jour n'est pas dans le dépôt : elle est dans le secret `TAURI_SIGNING_PRIVATE_KEY` du dépôt GitHub (et sa copie de secours). Sans elle, plus aucune mise à jour ne serait acceptée par les apps installées. Sa clé publique est dans `apps/desktop/src-tauri/tauri.conf.json`.
+**La clé privée qui signe les mises à jour n'est pas dans le dépôt** : elle est dans le secret `TAURI_SIGNING_PRIVATE_KEY` du dépôt GitHub (et sa copie de secours). Sans elle, plus aucune mise à jour ne serait acceptée par les apps installées. Sa clé publique est dans `apps/desktop/src-tauri/tauri.conf.json`.
+
+### Refaire les démos
+
+Les GIF de [`docs/demos`](docs/demos) viennent d'une version de démo construite avec un autre identifiant. Elle a son propre dossier de fiches (`~/Library/Application Support/io.github.thomasdlv0.dbb.demo/`), où l'on met des fiches d'exemple : les tiennes n'y apparaissent jamais. Depuis `apps/desktop` :
+
+```bash
+cargo tauri build --debug --bundles app --config '{"identifier":"io.github.thomasdlv0.dbb.demo","productName":"DBB Demo"}'
+```
+
+Quitte ton DBB pendant les prises : les deux réagiraient à <kbd>⌥ Espace</kbd>. Attention aussi : la démo partage le trousseau du vrai DBB (clés d'API et jeton de synchronisation), donc n'y touche ni à l'onglet Assistant IA ni à l'onglet Synchro. Et son bouton « Installer la mise à jour » la remplacerait par le vrai DBB : donne-lui une clé publique de mise à jour jetable (créée avec `cargo tauri signer generate`) dans `plugins.updater.pubkey`, pour qu'elle refuse toute mise à jour. Les GIF sont faits avec [gifski](https://gif.ski).
 
 ## Architecture
 
@@ -109,6 +161,7 @@ Tout est en Rust, y compris l'interface :
 | `apps/desktop/src-tauri` | app native [Tauri](https://tauri.app) : fenêtres, verre de macOS, raccourci global, icône de menu, synchronisation |
 | `crates/dbb-server` | serveur de synchronisation : API HTTP ([axum](https://github.com/tokio-rs/axum)), comptes, PostgreSQL |
 | `deploy` | déploiement du serveur : Docker Compose, nginx, sauvegardes |
+| `docs/demos` | les GIF de ce README |
 
 L'interface ne parle qu'aux commandes de l'app native (`src-tauri/src/commands.rs`) ; le Markdown des fiches est affiché sans jamais exécuter de HTML ni de script.
 
