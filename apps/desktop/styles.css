@@ -1586,6 +1586,12 @@ kbd.shortcut {
   animation: twinkle 2.6s ease-in-out infinite;
 }
 
+/* Panneau fermé, donc seulement masqué : l'étoile s'arrête où elle en est (rien ne saute
+   pendant le fondu) et repart à la réouverture, sans réveiller la page pour rien. */
+.editor-main:not(.ai-open) .ai-empty-icon {
+  animation-play-state: paused;
+}
+
 @keyframes twinkle {
   50% {
     transform: scale(1.1) rotate(10deg);
