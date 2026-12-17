@@ -9,6 +9,7 @@ mod attachments;
 mod diff;
 mod editor;
 mod glass;
+mod kinds;
 mod markdown;
 mod palette;
 mod settings;

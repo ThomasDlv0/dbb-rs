@@ -1,5 +1,5 @@
 //! Apparence des fenêtres : l'effet Liquid Glass de macOS, réglable dans Réglages →
-//! Général. Sur macOS 26 et plus, les pages sont posées sur le vrai verre (voir
+//! Apparence. Sur macOS 26 et plus, les pages sont posées sur le vrai verre (voir
 //! [`crate::glass`]) ; avant, les fenêtres reçoivent l'effet de fenêtre de Tauri, le verre
 //! dépoli classique. Les autres systèmes gardent des fenêtres opaques.
 

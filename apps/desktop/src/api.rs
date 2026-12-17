@@ -5,8 +5,8 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, GlassShape, GlassState, GlassStyle,
-    SearchHit, Settings, SyncStatus, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
+    GlassStyle, Kinds, SearchHit, Settings, SyncStatus, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -68,6 +68,18 @@ pub fn on_glass_changed(callback: impl Fn(GlassState) + 'static) {
             .and_then(|payload| serde_wasm_bindgen::from_value::<GlassState>(payload).ok());
         if let Some(state) = state {
             callback(state);
+        }
+    });
+}
+
+/// Un type de fiche a été renommé, ou son modèle a changé, dans les Réglages.
+pub fn on_kinds_changed(callback: impl Fn(Kinds) + 'static) {
+    listen("kinds-changed", move |event| {
+        let kinds = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| serde_wasm_bindgen::from_value::<Kinds>(payload).ok());
+        if let Some(kinds) = kinds {
+            callback(kinds);
         }
     });
 }
@@ -389,6 +401,60 @@ pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
     call("set_glass", &Args { enabled }).await
 }
 
+/// Les noms et modèles des types de fiche, tels que la personne les a choisis.
+pub async fn get_kinds() -> Result<Kinds, String> {
+    if !in_app() {
+        return Ok(demo::kinds());
+    }
+    #[derive(Serialize)]
+    struct NoArgs {}
+    call("get_kinds", &NoArgs {}).await
+}
+
+/// Renomme un type de fiche, change son nom court ou son modèle. Renvoie les types à jour.
+pub async fn set_kind(
+    kind: EntryKind,
+    label: &str,
+    short_label: &str,
+    template: &str,
+) -> Result<Kinds, String> {
+    if !in_app() {
+        return Ok(demo::update_kinds(|kinds| {
+            kinds.set(kind, label, short_label, template)
+        }));
+    }
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Args<'a> {
+        kind: EntryKind,
+        label: &'a str,
+        short_label: &'a str,
+        template: &'a str,
+    }
+    call(
+        "set_kind",
+        &Args {
+            kind,
+            label,
+            short_label,
+            template,
+        },
+    )
+    .await
+}
+
+/// Remet un type de fiche comme à l'origine. Renvoie les types à jour.
+pub async fn reset_kind(kind: EntryKind) -> Result<Kinds, String> {
+    if !in_app() {
+        return Ok(demo::update_kinds(|kinds| kinds.reset(kind)));
+    }
+    #[derive(Serialize)]
+    struct Args {
+        kind: EntryKind,
+    }
+    call("reset_kind", &Args { kind }).await
+}
+
 /// Règle le verre de la barre de recherche : dépoli ou transparent, et sa teinte (0 à 100).
 pub async fn set_glass_look(style: GlassStyle, tint: u8) -> Result<Settings, String> {
     if !in_app() {
@@ -506,7 +572,7 @@ mod demo {
     use std::cell::RefCell;
 
     use dbb_types::{
-        normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, SearchHit, Settings,
+        normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, Kinds, SearchHit, Settings,
         DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT,
     };
 
@@ -517,6 +583,8 @@ mod demo {
         /// Effet verre du mode démo : activé, verre, teinte.
         static GLASS: RefCell<(bool, GlassStyle, u8)> =
             const { RefCell::new((false, GlassStyle::Regular, DEFAULT_GLASS_TINT)) };
+        /// Types de fiche du mode démo, tels que renommés dans les Réglages.
+        static KINDS: RefCell<Kinds> = RefCell::new(Kinds::default());
         static AI: RefCell<dbb_types::AiSettings> = RefCell::new(dbb_types::AiSettings {
             provider: dbb_types::AiProvider::Claude,
             claude: dbb_types::ProviderSettings {
@@ -677,7 +745,18 @@ mod demo {
             glass_native: util::is_mac(),
             glass_style: GLASS.with(|glass| glass.borrow().1),
             glass_tint: GLASS.with(|glass| glass.borrow().2),
+            kinds: kinds(),
         }
+    }
+
+    pub fn kinds() -> Kinds {
+        KINDS.with(|kinds| kinds.borrow().clone())
+    }
+
+    /// Modifie les types de fiche du mode démo et les renvoie à jour.
+    pub fn update_kinds(change: impl FnOnce(&mut Kinds)) -> Kinds {
+        KINDS.with(|kinds| change(&mut kinds.borrow_mut()));
+        kinds()
     }
 
     /// Modifie l'effet verre du mode démo et renvoie les réglages à jour.

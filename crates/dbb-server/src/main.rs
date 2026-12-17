@@ -134,7 +134,7 @@ async fn manage_users(pool: &PgPool, command: UserCommand) -> Result<(), Box<dyn
             let hash = ask_password()?;
             if db::create_user(pool, &username, &hash).await? {
                 println!(
-                    "Compte « {username} » créé. Connecte-toi depuis DBB : Réglages → Fiches."
+                    "Compte « {username} » créé. Connecte-toi depuis DBB : Réglages → Synchro."
                 );
             } else {
                 return Err(format!("Le compte « {username} » existe déjà.").into());

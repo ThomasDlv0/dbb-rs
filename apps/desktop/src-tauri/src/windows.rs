@@ -163,14 +163,14 @@ pub fn open_editor(
         // avec l'IA.
         .disable_drag_drop_handler()
         .center();
-    let window = mac_window(app, builder, EDITOR_CAPSULE_CENTER).build()?;
+    let window = mac_window(app, builder, CAPSULE_CENTER).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
     follow_glass(&window);
     window.set_focus()
 }
 
-/// Ouvre les Réglages, sur un onglet précis si besoin (`general`, `ai`, `entries`,
-/// `updates`). Déjà ouverts, ils passent devant et changent d'onglet.
+/// Ouvre les Réglages, sur un onglet précis si besoin (`general`, `appearance`, `entries`,
+/// `ai`, `sync`, `updates`). Déjà ouverts, ils passent devant et changent d'onglet.
 pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(SETTINGS) {
         if let Some(tab) = tab {
@@ -190,11 +190,14 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     } else {
         format!("index.html#/settings?{}", params.join("&"))
     };
-    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres.
+    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres. Sur
+    // Mac, la ligne des six rubriques et les boutons de la fenêtre tiennent dans 780 points ;
+    // plus étroite, la fenêtre ne garde que leurs icônes.
     let (width, min_width) = if cfg!(target_os = "windows") {
         (820.0, 640.0)
+    } else if cfg!(target_os = "macos") {
+        (780.0, 560.0)
     } else {
-        // Assez large pour la capsule des quatre rubriques et les boutons de la fenêtre.
         (640.0, 560.0)
     };
     let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
@@ -202,7 +205,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
         .inner_size(width, 640.0)
         .min_inner_size(min_width, 440.0)
         .center();
-    let window = mac_window(app, builder, SETTINGS_CAPSULE_CENTER).build()?;
+    let window = mac_window(app, builder, CAPSULE_CENTER).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
     follow_glass(&window);
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
@@ -253,10 +256,9 @@ fn mac_window<'a, R: tauri::Runtime, M: Manager<R>>(
     builder
 }
 
-/// Milieu de la capsule du haut de l'éditeur (8 points de marge, 52 de haut) et des
-/// Réglages (72 de haut), le même qu'en CSS.
-const EDITOR_CAPSULE_CENTER: f64 = 34.0;
-const SETTINGS_CAPSULE_CENTER: f64 = 44.0;
+/// Milieu de la capsule du haut de l'éditeur et des Réglages (8 points de marge, 52 de
+/// haut), le même qu'en CSS.
+const CAPSULE_CENTER: f64 = 34.0;
 
 fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
     window.unminimize()?;

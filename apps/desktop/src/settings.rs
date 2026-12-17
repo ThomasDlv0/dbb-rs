@@ -1,9 +1,13 @@
-//! La fenêtre Réglages, en onglets : Général (raccourci clavier, démarrage), Assistant IA,
-//! Fiches et Mises à jour.
+//! La fenêtre Réglages, en onglets : Général (raccourci clavier, démarrage), Apparence
+//! (le verre, sur Mac), Fiches (noms et modèles des types, dossier des fiches), Assistant IA,
+//! Synchronisation et Mises à jour.
+
+use std::future::Future;
+use std::time::Duration;
 
 use dbb_types::{
-    AiModel, AiProvider, GlassStyle, Settings, SyncStatus, UpdateStatus, DEFAULT_GLASS_TINT,
-    SHORTCUT_PRESETS,
+    AiModel, AiProvider, EntryKind, GlassStyle, Kinds, Settings, SyncStatus, UpdateStatus,
+    DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -16,34 +20,75 @@ use crate::{api, util};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tab {
     General,
-    Ai,
+    Appearance,
     Entries,
+    Ai,
+    Sync,
     Updates,
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [Tab::General, Tab::Ai, Tab::Entries, Tab::Updates];
+    /// Les onglets, dans l'ordre. Apparence n'existe que sur Mac : le verre est propre à
+    /// macOS.
+    fn all() -> &'static [Tab] {
+        const MAC: [Tab; 6] = [
+            Tab::General,
+            Tab::Appearance,
+            Tab::Entries,
+            Tab::Ai,
+            Tab::Sync,
+            Tab::Updates,
+        ];
+        const OTHERS: [Tab; 5] = [Tab::General, Tab::Entries, Tab::Ai, Tab::Sync, Tab::Updates];
+        if util::is_mac() {
+            &MAC
+        } else {
+            &OTHERS
+        }
+    }
 
     /// Nom utilisé dans l'adresse de la fenêtre (`#/settings?tab=ai`).
     fn id(self) -> &'static str {
         match self {
             Tab::General => "general",
-            Tab::Ai => "ai",
+            Tab::Appearance => "appearance",
             Tab::Entries => "entries",
+            Tab::Ai => "ai",
+            Tab::Sync => "sync",
             Tab::Updates => "updates",
         }
     }
 
     fn parse(name: &str) -> Option<Tab> {
-        Tab::ALL.into_iter().find(|tab| tab.id() == name)
+        Tab::all().iter().copied().find(|tab| tab.id() == name)
+    }
+
+    /// Nom de l'onglet, court pour que tous tiennent sur une ligne. Sous Windows, la colonne
+    /// de gauche a la place pour le nom complet.
+    fn tab_name(self) -> &'static str {
+        if util::platform() == "windows" {
+            self.title()
+        } else {
+            self.label()
+        }
     }
 
     fn label(self) -> &'static str {
         match self {
             Tab::General => "Général",
-            Tab::Ai => "Assistant IA",
+            Tab::Appearance => "Apparence",
             Tab::Entries => "Fiches",
+            Tab::Ai => "Assistant IA",
+            Tab::Sync => "Synchro",
             Tab::Updates => "Mises à jour",
+        }
+    }
+
+    /// Nom complet de la rubrique : titre de la page sous Windows, bulle d'aide ailleurs.
+    fn title(self) -> &'static str {
+        match self {
+            Tab::Sync => "Synchronisation",
+            other => other.label(),
         }
     }
 
@@ -57,10 +102,10 @@ impl Tab {
                 </svg>
             }
             .into_any(),
-            Tab::Ai => view! {
+            Tab::Appearance => view! {
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-                    <path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path class="filled" d="M12 3.5a8.5 8.5 0 0 1 0 17z" />
                 </svg>
             }
             .into_any(),
@@ -68,6 +113,20 @@ impl Tab {
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M7 3h7l4 4v14H7z" />
                     <path d="M14 3v4h4M10 12h5M10 16h5" />
+                </svg>
+            }
+            .into_any(),
+            Tab::Ai => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+                    <path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+                </svg>
+            }
+            .into_any(),
+            Tab::Sync => view! {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19.5 10A7.5 7.5 0 0 0 6 6.6L4.5 8M4.5 14A7.5 7.5 0 0 0 18 17.4l1.5-1.4" />
+                    <path d="M4.5 4v4h4M19.5 20v-4h-4" />
                 </svg>
             }
             .into_any(),
@@ -82,6 +141,173 @@ impl Tab {
     }
 }
 
+/// Le formulaire d'un type de fiche, dans l'onglet Fiches : son nom, son nom court et son
+/// modèle. Les champs vivent ici pendant qu'on tape : une réponse arrivée en retard ne les
+/// écrase pas. Ce qui est saisi est enregistré peu après la dernière touche.
+#[derive(Clone, Copy)]
+struct KindForm {
+    settings: RwSignal<Option<Settings>>,
+    status: RwSignal<Option<(bool, String)>>,
+    /// Le type affiché.
+    kind: RwSignal<EntryKind>,
+    label: RwSignal<String>,
+    /// Le nom court saisi. `None` : il suit le nom.
+    short_label: RwSignal<Option<String>>,
+    template: RwSignal<String>,
+    /// Enregistrement prévu, le temps de finir de taper.
+    pending: StoredValue<Option<TimeoutHandle>>,
+}
+
+impl KindForm {
+    /// Délai après la dernière touche avant d'enregistrer.
+    const SAVE_DELAY: Duration = Duration::from_millis(400);
+
+    fn new(settings: RwSignal<Option<Settings>>, status: RwSignal<Option<(bool, String)>>) -> Self {
+        let form = KindForm {
+            settings,
+            status,
+            kind: RwSignal::new(EntryKind::default()),
+            label: RwSignal::new(String::new()),
+            short_label: RwSignal::new(None),
+            template: RwSignal::new(String::new()),
+            pending: StoredValue::new(None),
+        };
+        // Les champs se remplissent quand les réglages arrivent.
+        Effect::new(move |filled: Option<bool>| {
+            if filled == Some(true) {
+                return true;
+            }
+            let loaded = settings.with(Option::is_some);
+            if loaded {
+                form.fill(EntryKind::default());
+            }
+            loaded
+        });
+        form
+    }
+
+    /// Les types tels qu'enregistrés.
+    fn saved(self) -> Kinds {
+        self.settings
+            .with_untracked(|settings| settings.as_ref().map(|s| s.kinds.clone()))
+            .unwrap_or_default()
+    }
+
+    /// Affiche un type, avec ce qui est enregistré pour lui.
+    fn fill(self, kind: EntryKind) {
+        let saved = self.saved();
+        self.kind.set(kind);
+        self.label.set(saved.label(kind).to_string());
+        self.short_label.set(saved.custom(kind).short_label.clone());
+        self.template.set(saved.template(kind).to_string());
+    }
+
+    /// Les types tels qu'ils seront une fois la saisie enregistrée (suivi).
+    fn preview(self) -> Kinds {
+        let mut kinds = self
+            .settings
+            .with(|settings| settings.as_ref().map(|s| s.kinds.clone()))
+            .unwrap_or_default();
+        kinds.set(
+            self.kind.get(),
+            &self.label.get(),
+            self.short_label.get().as_deref().unwrap_or_default(),
+            &self.template.get(),
+        );
+        kinds
+    }
+
+    /// Une touche a été tapée : on enregistre un peu plus tard.
+    fn changed(self) {
+        if let Some(handle) = self.pending.get_value() {
+            handle.clear();
+        }
+        let handle = set_timeout_with_handle(
+            move || {
+                self.pending.set_value(None);
+                spawn_local(self.save());
+            },
+            Self::SAVE_DELAY,
+        );
+        self.pending.set_value(handle.ok());
+    }
+
+    /// Enregistre tout de suite ce qui attendait (avant de changer de type, de quitter un
+    /// champ ou de fermer la fenêtre). `None` s'il n'y avait rien à enregistrer.
+    fn flush(self) -> Option<impl Future<Output = ()>> {
+        self.pending
+            .with_value(Option::is_some)
+            .then(|| self.save())
+    }
+
+    /// Enregistre la saisie. Elle compte tout de suite dans cette fenêtre ; l'éditeur et la
+    /// barre de recherche suivent dès que l'app l'a enregistrée.
+    fn save(self) -> impl Future<Output = ()> {
+        if let Some(handle) = self.pending.get_value() {
+            handle.clear();
+        }
+        self.pending.set_value(None);
+        let kind = self.kind.get_untracked();
+        let label = self.label.get_untracked();
+        let short_label = self.short_label.get_untracked().unwrap_or_default();
+        let template = self.template.get_untracked();
+        self.settings.update(|settings| {
+            if let Some(settings) = settings {
+                settings.kinds.set(kind, &label, &short_label, &template);
+            }
+        });
+        let (settings, status) = (self.settings, self.status);
+        async move {
+            match api::set_kind(kind, &label, &short_label, &template).await {
+                Ok(kinds) => settings.update(|settings| {
+                    if let Some(settings) = settings {
+                        settings.kinds = kinds;
+                    }
+                }),
+                Err(err) => status.set(Some((true, err))),
+            }
+        }
+    }
+
+    /// Passe à un autre type, après avoir enregistré celui qu'on quitte.
+    fn show(self, kind: EntryKind) {
+        if self.kind.get_untracked() == kind {
+            return;
+        }
+        if let Some(save) = self.flush() {
+            spawn_local(save);
+        }
+        self.fill(kind);
+    }
+
+    /// Remet le type affiché comme à l'origine.
+    fn reset(self) {
+        if let Some(handle) = self.pending.get_value() {
+            handle.clear();
+        }
+        self.pending.set_value(None);
+        let kind = self.kind.get_untracked();
+        let (settings, status) = (self.settings, self.status);
+        spawn_local(async move {
+            match api::reset_kind(kind).await {
+                Ok(kinds) => {
+                    settings.update(|settings| {
+                        if let Some(settings) = settings {
+                            settings.kinds = kinds;
+                        }
+                    });
+                    self.fill(kind);
+                    status.set(Some((
+                        false,
+                        format!("« {} » est revenu comme à l'origine.", kind.label()),
+                    )));
+                }
+                Err(err) => status.set(Some((true, err))),
+            }
+        });
+    }
+}
+
 #[component]
 pub fn SettingsPage() -> impl IntoView {
     let settings = RwSignal::new(None::<Settings>);
@@ -89,6 +315,8 @@ pub fn SettingsPage() -> impl IntoView {
     crate::glass::watch();
     // Dernier message affiché : (erreur ?, texte).
     let status = RwSignal::new(None::<(bool, String)>);
+    // Onglet Fiches : le type de fiche qu'on renomme.
+    let kind_form = KindForm::new(settings, status);
     // Enregistrement d'un raccourci personnalisé : en cours ?, combinaison captée,
     // touches de modification tenues en ce moment, conseil affiché sous le champ.
     let recording = RwSignal::new(false);
@@ -312,7 +540,12 @@ pub fn SettingsPage() -> impl IntoView {
         if recording.get_untracked() {
             cancel_recording();
         } else {
-            spawn_local(async {
+            // Un type de fiche en cours de saisie est enregistré avant de fermer.
+            let save = kind_form.flush();
+            spawn_local(async move {
+                if let Some(save) = save {
+                    save.await;
+                }
                 let _ = api::close_window().await;
             });
         }
@@ -415,16 +648,19 @@ pub fn SettingsPage() -> impl IntoView {
     });
     // Flèches gauche et droite, Début et Fin : d'un onglet à l'autre au clavier.
     let on_tab_key = move |event: ev::KeyboardEvent| {
-        let count = Tab::ALL.len();
-        let index = Tab::ALL
+        let tabs = Tab::all();
+        let count = tabs.len();
+        let index = tabs
             .iter()
             .position(|item| *item == tab.get_untracked())
             .unwrap_or(0);
+        // Flèches gauche et droite en haut de la fenêtre, haut et bas dans la colonne de
+        // gauche sous Windows.
         let next = match event.key().as_str() {
-            "ArrowRight" => Tab::ALL[(index + 1) % count],
-            "ArrowLeft" => Tab::ALL[(index + count - 1) % count],
-            "Home" => Tab::ALL[0],
-            "End" => Tab::ALL[count - 1],
+            "ArrowRight" | "ArrowDown" => tabs[(index + 1) % count],
+            "ArrowLeft" | "ArrowUp" => tabs[(index + count - 1) % count],
+            "Home" => tabs[0],
+            "End" => tabs[count - 1],
             _ => return,
         };
         event.prevent_default();
@@ -542,80 +778,91 @@ pub fn SettingsPage() -> impl IntoView {
                 </label>
             </section>
 
-            {mac.then(|| view! {
-                <section class="card" aria-labelledby="look-title">
-                    <h2 id="look-title">"Apparence"</h2>
-                    <label class="switch-row">
-                        <span>"Effet Liquid Glass"</span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            class="switch"
-                            aria-describedby="look-help"
-                            prop:checked=move || settings.with(|s| s.as_ref().is_some_and(|s| s.glass))
-                            on:change=toggle_glass
-                        />
-                    </label>
-                    <p class="help small" id="look-help">
-                        "Fenêtres translucides, avec le verre de macOS. Coupe-le si tu trouves le texte moins lisible."
-                    </p>
-                    <Show when=glass_options>
-                        <div class="glass-options">
-                            <div class="option-row">
-                                <span class="option-label" id="glass-style-label">"Verre des fenêtres"</span>
-                                <div class="segmented small" role="group" aria-labelledby="glass-style-label">
-                                    {GlassStyle::ALL
-                                        .into_iter()
-                                        .map(|option| {
-                                            view! {
-                                                <button
-                                                    type="button"
-                                                    class="segment"
-                                                    class:active=move || glass_style.get() == option
-                                                    aria-pressed=move || (glass_style.get() == option).to_string()
-                                                    on:click=move |_| choose_glass_style(option)
-                                                >
-                                                    {option.label()}
-                                                </button>
-                                            }
-                                        })
-                                        .collect_view()}
-                                </div>
+        }
+    };
+
+    let appearance_panel = move || {
+        view! {
+            <section class="card" aria-labelledby="look-title">
+                <h2 id="look-title">"Liquid Glass"</h2>
+                <label class="switch-row">
+                    <span>"Fenêtres en verre"</span>
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        class="switch"
+                        aria-describedby="look-help"
+                        prop:checked=move || settings.with(|s| s.as_ref().is_some_and(|s| s.glass))
+                        on:change=toggle_glass
+                    />
+                </label>
+                <p class="help small" id="look-help">
+                    "Le verre de macOS sous la barre de recherche, l'éditeur et les Réglages. Coupe-le si le texte te semble moins lisible."
+                </p>
+                <Show when=glass_options>
+                    <div class="glass-options">
+                        <div class="option-row">
+                            <span class="option-label" id="glass-style-label">"Verre"</span>
+                            <div class="segmented small" role="group" aria-labelledby="glass-style-label" aria-describedby="glass-style-help">
+                                {GlassStyle::ALL
+                                    .into_iter()
+                                    .map(|option| {
+                                        view! {
+                                            <button
+                                                type="button"
+                                                class="segment"
+                                                class:active=move || glass_style.get() == option
+                                                aria-pressed=move || (glass_style.get() == option).to_string()
+                                                on:click=move |_| choose_glass_style(option)
+                                            >
+                                                {option.label()}
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
                             </div>
-                            <div class="option-row">
-                                <label class="option-label" for="glass-tint">"Teinte"</label>
-                                <input
-                                    id="glass-tint"
-                                    class="range"
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    step="5"
-                                    aria-describedby="glass-help"
-                                    aria-valuetext=move || format!("{} %", glass_tint.get())
-                                    prop:value=move || glass_tint.get().to_string()
-                                    on:input=on_glass_tint
-                                    on:change=move |_| save_glass_look()
-                                />
-                                <output class="range-value" for="glass-tint">{move || format!("{} %", glass_tint.get())}</output>
-                            </div>
-                            <p class="help small" id="glass-help">
-                                "Le verre de la barre de recherche, de l'éditeur et des Réglages. Dépoli : le texte reste lisible sur n'importe quel fond. Transparent : on voit nettement le bureau. La teinte fonce le verre (l'éclaircit en thème clair) : monte-la si le texte se lit mal."
-                            </p>
-                            <button type="button" class="button small" on:click=preview_palette>
-                                "Voir la barre de recherche"
-                            </button>
                         </div>
-                    </Show>
-                </section>
-            })}
+                        <p class="help small option-help" id="glass-style-help">
+                            {move || match glass_style.get() {
+                                GlassStyle::Regular => "Dépoli : le texte reste lisible sur n'importe quel fond.",
+                                GlassStyle::Clear => "Transparent : on voit nettement le bureau derrière.",
+                            }}
+                        </p>
+                        <div class="option-row">
+                            <label class="option-label" for="glass-tint">"Teinte"</label>
+                            <input
+                                id="glass-tint"
+                                class="range"
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                aria-describedby="glass-help"
+                                aria-valuetext=move || format!("{} %", glass_tint.get())
+                                prop:value=move || glass_tint.get().to_string()
+                                on:input=on_glass_tint
+                                on:change=move |_| save_glass_look()
+                            />
+                            <output class="range-value" for="glass-tint">{move || format!("{} %", glass_tint.get())}</output>
+                        </div>
+                        <p class="help small option-help" id="glass-help">
+                            "Fonce le verre, ou l'éclaircit en thème clair : monte-la si le texte se lit mal."
+                        </p>
+                        <button type="button" class="button small" on:click=preview_palette>
+                            "Voir la barre de recherche"
+                        </button>
+                    </div>
+                </Show>
+            </section>
         }
     };
 
     let entries_panel = move || {
         view! {
+            {kinds_section(kind_form)}
+
             <section class="card" aria-labelledby="data-title">
-                <h2 id="data-title">"Tes fiches"</h2>
+                <h2 id="data-title">"Stockage"</h2>
                 <p class="help">
                     {move || settings.with(|s| s.as_ref().map(|s| entries_label(s.entry_count)).unwrap_or_default())}
                     " sur cet ordinateur, dans une base SQLite."
@@ -625,10 +872,45 @@ pub fn SettingsPage() -> impl IntoView {
                     <p class="help small data-path">"Emplacement : " <code>{s.data_dir}</code></p>
                 })}
             </section>
-
-            {sync_section(sync)}
         }
     };
+
+    // Le fond de l'onglet actif glisse d'un onglet à l'autre : il prend la place et la
+    // taille de l'onglet, mesurées après chaque changement (les noms n'ont pas tous la même
+    // longueur, et la fenêtre peut être redimensionnée).
+    let nav_ref = NodeRef::<leptos::html::Nav>::new();
+    let indicator_ready = RwSignal::new(false);
+    let place_indicator = move || {
+        let Some(nav) = nav_ref.get_untracked() else {
+            return;
+        };
+        let Some(active) = nav
+            .query_selector(".tab.active")
+            .ok()
+            .flatten()
+            .and_then(|active| active.dyn_into::<web_sys::HtmlElement>().ok())
+        else {
+            return;
+        };
+        let style = nav.style();
+        for (name, value) in [
+            ("--indicator-x", active.offset_left()),
+            ("--indicator-y", active.offset_top()),
+            ("--indicator-w", active.offset_width()),
+            ("--indicator-h", active.offset_height()),
+        ] {
+            let _ = style.set_property(name, &format!("{value}px"));
+        }
+        // La première fois, il apparaît directement à sa place, sans glisser.
+        if !indicator_ready.get_untracked() {
+            request_animation_frame(move || indicator_ready.set(true));
+        }
+    };
+    Effect::new(move |_| {
+        tab.track();
+        request_animation_frame(place_indicator);
+    });
+    let _ = window_event_listener(ev::resize, move |_| place_indicator());
 
     view! {
         <main class="settings">
@@ -639,16 +921,18 @@ pub fn SettingsPage() -> impl IntoView {
             // c'est une capsule, avec un panneau dessous, comme la barre de recherche.
             <div class="tabs-band" data-glass="top-stretch" data-tauri-drag-region=mac.then_some("")>
             <nav
+                node_ref=nav_ref
                 class="tabs"
+                class:ready=indicator_ready
                 role="tablist"
                 aria-label="Rubriques des réglages"
-                style=move || format!("--tab-index: {}", Tab::ALL.iter().position(|item| *item == tab.get()).unwrap_or(0))
                 data-tauri-drag-region=mac.then_some("")
                 on:keydown=on_tab_key
             >
                 <span class="tab-indicator" aria-hidden="true"></span>
-                {Tab::ALL
-                    .into_iter()
+                {Tab::all()
+                    .iter()
+                    .copied()
                     .map(|item| {
                         view! {
                             <button
@@ -660,10 +944,11 @@ pub fn SettingsPage() -> impl IntoView {
                                 aria-selected=move || (tab.get() == item).to_string()
                                 aria-controls="tab-panel"
                                 tabindex=move || if tab.get() == item { "0" } else { "-1" }
+                                title=item.title()
                                 on:click=move |_| show_tab(item)
                             >
                                 {item.icon()}
-                                <span>{item.label()}</span>
+                                <span class="tab-label">{item.tab_name()}</span>
                                 {move || {
                                     (item == Tab::Updates && update_available()).then(|| view! {
                                         <span class="tab-dot" aria-hidden="true"></span>
@@ -685,11 +970,13 @@ pub fn SettingsPage() -> impl IntoView {
                 aria-labelledby=move || format!("tab-{}", tab.get().id())
             >
                 // Titre de la rubrique : affiché sous Windows, comme dans les Paramètres.
-                <h2 class="page-title">{move || tab.get().label()}</h2>
+                <h2 class="page-title">{move || tab.get().title()}</h2>
                 {move || match tab.get() {
                     Tab::General => general_panel().into_any(),
-                    Tab::Ai => ai_section(settings, status).into_any(),
+                    Tab::Appearance => appearance_panel().into_any(),
                     Tab::Entries => entries_panel().into_any(),
+                    Tab::Ai => ai_section(settings, status).into_any(),
+                    Tab::Sync => sync_section(sync).into_any(),
                     Tab::Updates => updates_section(update).into_any(),
                 }}
             </div>
@@ -698,6 +985,122 @@ pub fn SettingsPage() -> impl IntoView {
                 {move || status.get().map(|(_, message)| message)}
             </p>
         </main>
+    }
+}
+
+/// Noms et modèles des trois types de fiche.
+fn kinds_section(form: KindForm) -> impl IntoView {
+    let shown = move || form.kind.get();
+    let short_placeholder = move || form.preview().default_short_label(shown()).to_string();
+    let customized = move || !form.preview().custom(shown()).is_empty();
+
+    view! {
+        <section class="card" aria-labelledby="kinds-title">
+            <h2 id="kinds-title">"Types de fiche"</h2>
+            <p class="help">
+                "Donne à chaque type le nom et le modèle qui te parlent. Tes fiches déjà écrites ne changent pas."
+            </p>
+            <div class="segmented kind-switch" role="group" aria-label="Type à modifier">
+                {EntryKind::ALL
+                    .into_iter()
+                    .map(|option| {
+                        view! {
+                            <button
+                                type="button"
+                                class="segment"
+                                class:active=move || shown() == option
+                                aria-pressed=move || (shown() == option).to_string()
+                                on:click=move |_| form.show(option)
+                            >
+                                {move || form.preview().label(option).to_string()}
+                            </button>
+                        }
+                    })
+                    .collect_view()}
+            </div>
+
+            <div class="kind-form">
+                <label for="kind-label">"Nom"</label>
+                <input
+                    id="kind-label"
+                    class="text-input"
+                    type="text"
+                    autocomplete="off"
+                    maxlength=KIND_LABEL_MAX.to_string()
+                    placeholder=move || shown().label()
+                    prop:value=move || form.label.get()
+                    on:input=move |event| {
+                        form.label.set(event_target_value(&event));
+                        form.changed();
+                    }
+                    on:blur=move |_| {
+                        // Un nom vide reprend celui d'origine.
+                        if form.label.with_untracked(|label| label.trim().is_empty()) {
+                            form.label.set(form.kind.get_untracked().label().to_string());
+                        }
+                        if let Some(save) = form.flush() {
+                            spawn_local(save);
+                        }
+                    }
+                />
+
+                <label for="kind-short">"Nom court"</label>
+                <div class="field">
+                    <input
+                        id="kind-short"
+                        class="text-input short"
+                        type="text"
+                        autocomplete="off"
+                        maxlength=KIND_SHORT_LABEL_MAX.to_string()
+                        aria-describedby="kind-short-help"
+                        placeholder=short_placeholder
+                        prop:value=move || form.short_label.get().unwrap_or_else(short_placeholder)
+                        on:input=move |event| {
+                            form.short_label.set(Some(event_target_value(&event)));
+                            form.changed();
+                        }
+                        on:blur=move |_| {
+                            // Vide, il suit de nouveau le nom.
+                            if form.short_label.with_untracked(|short| short.as_deref().is_some_and(|s| s.trim().is_empty())) {
+                                form.short_label.set(None);
+                            }
+                            if let Some(save) = form.flush() {
+                                spawn_local(save);
+                            }
+                        }
+                    />
+                    <p class="help small" id="kind-short-help">"Dans les résultats de la recherche."</p>
+                </div>
+
+                <label for="kind-template">"Modèle"</label>
+                <div class="field">
+                    <textarea
+                        id="kind-template"
+                        class="text-input template-input"
+                        rows="9"
+                        spellcheck="false"
+                        aria-describedby="kind-template-help"
+                        prop:value=move || form.template.get()
+                        on:input=move |event| {
+                            form.template.set(event_target_value(&event));
+                            form.changed();
+                        }
+                        on:blur=move |_| {
+                            if let Some(save) = form.flush() {
+                                spawn_local(save);
+                            }
+                        }
+                    ></textarea>
+                    <p class="help small" id="kind-template-help">
+                        "Le texte de départ d'une nouvelle fiche, en Markdown. L'assistant IA suit aussi ce modèle."
+                    </p>
+                </div>
+            </div>
+
+            <button type="button" class="button small" disabled=move || !customized() on:click=move |_| form.reset()>
+                "Rétablir l'original"
+            </button>
+        </section>
     }
 }
 
@@ -936,9 +1339,9 @@ fn ai_section(
 
     view! {
         <section class="card" aria-labelledby="ai-title">
-            <h2 id="ai-title">"Assistant IA"</h2>
+            <h2 id="ai-title">"Fournisseur"</h2>
             <p class="help">
-                "Dans l'éditeur, le bouton IA ouvre une petite conversation : l'IA rédige ou modifie la fiche et surligne ce qu'elle a écrit, ou répond à tes questions. Chaque message est envoyé au fournisseur choisi, avec la fiche et la fin de la conversation, et facturé à l'usage avec ta clé."
+                "Le bouton IA de l'éditeur rédige ou modifie la fiche avec toi, et répond à tes questions. Chaque message part chez le fournisseur choisi, avec la fiche, et il est facturé à l'usage sur ta clé."
             </p>
             <div class="segmented provider-switch" role="group" aria-label="Fournisseur d'IA">
                 {AiProvider::ALL
@@ -1003,8 +1406,12 @@ fn ai_section(
                 }
             }}
 
+        </section>
+
+        <section class="card" aria-labelledby="model-title">
+            <h2 id="model-title">"Modèle"</h2>
             <fieldset class="choices models">
-                <legend class="choices-title">"Modèle"</legend>
+                <legend class="sr-only">"Modèle"</legend>
                 {move || {
                     let current = provider();
                     let chosen = ai().get(current).model.clone();
@@ -1121,7 +1528,7 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
 
     view! {
         <section class="card" aria-labelledby="updates-title">
-            <h2 id="updates-title">"Mises à jour"</h2>
+            <h2 id="updates-title">"Version"</h2>
             <p class="help">
                 "DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. "
                 "Quand c'est le cas, une pastille orange apparaît " {where_icon} "."
@@ -1260,7 +1667,7 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
 
     view! {
         <section class="card" aria-labelledby="sync-title">
-            <h2 id="sync-title">"Synchronisation"</h2>
+            <h2 id="sync-title">"Serveur"</h2>
             {move || {
                 if connected() {
                     view! {

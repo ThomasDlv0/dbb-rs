@@ -8,6 +8,7 @@ mod ai;
 mod appearance;
 mod commands;
 mod glass;
+mod kinds;
 mod secrets;
 mod shortcut;
 mod state;
@@ -122,6 +123,9 @@ fn main() {
             commands::set_glass_look,
             commands::window_glass,
             commands::show_palette,
+            commands::get_kinds,
+            commands::set_kind,
+            commands::reset_kind,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")

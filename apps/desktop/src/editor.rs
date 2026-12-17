@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use dbb_types::{
     parse_tags, readable_size, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole,
-    AiSettings, AttachmentKind, EntryInput, EntryKind,
+    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -163,6 +163,22 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     // Sur macOS 26 et plus, la fenêtre est posée sur le vrai verre.
     crate::glass::watch();
 
+    // Noms et modèles des types de fiche, tels que choisis dans les Réglages.
+    let kinds = crate::kinds::watch();
+    // Fiche neuve : son contenu suit le modèle des réglages tant qu'on n'y a pas touché.
+    Effect::new(move |previous: Option<Kinds>| {
+        let current = kinds.get();
+        if let Some(previous) = previous {
+            let shown = kind.get_untracked();
+            let untouched = entry_id.with_untracked(Option::is_none)
+                && body.with_untracked(|body| body == previous.template(shown));
+            if untouched {
+                body.set(current.template(shown).to_string());
+            }
+        }
+        current
+    });
+
     if let Some(id) = id {
         spawn_local(async move {
             match api::get_entry(&id).await {
@@ -220,8 +236,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
         // Le modèle suit le type tant que le contenu n'a pas été modifié.
         let current = body.get_untracked();
-        if current.trim().is_empty() || current == old_kind.template() {
-            body.set(new_kind.template().to_string());
+        let (old_template, new_template) = kinds.with_untracked(|kinds| {
+            (
+                kinds.template(old_kind).to_string(),
+                kinds.template(new_kind).to_string(),
+            )
+        });
+        if current.trim().is_empty() || current == old_template {
+            body.set(new_template);
         }
         kind.set(new_kind);
         mark_dirty();
@@ -303,13 +325,16 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let has_content = move || {
         !title_text.with_untracked(|title| title.trim().is_empty())
             || body.with_untracked(|body| {
-                !body.trim().is_empty() && body != kind.get_untracked().template()
+                !body.trim().is_empty()
+                    && kinds.with_untracked(|kinds| body != kinds.template(kind.get_untracked()))
             })
     };
     // La même chose, suivie : les suggestions du panneau en dépendent.
     let content_present = Memo::new(move |_| {
         !title_text.with(|title| title.trim().is_empty())
-            || body.with(|body| !body.trim().is_empty() && body != kind.get().template())
+            || body.with(|body| {
+                !body.trim().is_empty() && kinds.with(|kinds| body != kinds.template(kind.get()))
+            })
     });
 
     let focus_prompt = move || {
@@ -834,7 +859,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                                         aria-pressed=move || (kind.get() == option).to_string()
                                         on:click=move |_| change_kind(option)
                                     >
-                                        {option.label()}
+                                        {move || kinds.with(|kinds| kinds.label(option).to_string())}
                                     </button>
                                 }
                             })

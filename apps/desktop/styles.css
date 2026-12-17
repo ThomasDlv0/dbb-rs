@@ -355,13 +355,18 @@ mark {
   border-radius: 3px;
 }
 
+/* Type de la fiche. Un type renommé avec un long nom est coupé. */
 .kind {
   flex: none;
+  max-width: 14em;
+  overflow: hidden;
   padding: 4px 7px;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-transform: uppercase;
   border-radius: 999px;
 }
@@ -881,8 +886,9 @@ mark {
   overflow-wrap: anywhere;
 }
 
-/* Onglets des Réglages : une barre d'icônes, à la manière des réglages macOS. Le fond de
-   l'onglet actif glisse d'un onglet à l'autre. */
+/* Onglets des Réglages : une ligne d'onglets (icône et nom), à la manière des réglages
+   macOS. Le fond de l'onglet actif glisse d'un onglet à l'autre : sa place et sa taille sont
+   mesurées par la page (--indicator-x, -y, -w, -h). */
 
 /* La bande qui les porte n'a de boîte que sur le vrai verre (plus bas) : ailleurs, les
    onglets restent collés en haut de la page (et dans la colonne de gauche sous Windows). */
@@ -896,40 +902,47 @@ mark {
   z-index: 2;
   display: flex;
   justify-content: center;
-  gap: var(--s1);
+  gap: 2px;
   margin: 0 calc(var(--s5) * -1) var(--s4);
-  padding: calc(var(--titlebar) + var(--s3)) var(--s5) var(--s3);
+  padding: calc(var(--titlebar) + var(--s2)) var(--s4) var(--s2);
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
 .tab-indicator {
   position: absolute;
-  top: calc(var(--titlebar) + var(--s3));
-  /* Quatre onglets de 96 px, centrés. */
-  left: calc(50% - 2 * 96px - 1.5 * var(--s1));
-  width: 96px;
-  height: 60px;
+  top: 0;
+  left: 0;
+  width: var(--indicator-w, 0);
+  height: var(--indicator-h, 0);
   background: color-mix(in srgb, var(--primary) 13%, transparent);
   border-radius: var(--radius);
-  transform: translateX(calc(var(--tab-index, 0) * (96px + var(--s1))));
-  transition: transform var(--medium) var(--ease-out);
+  opacity: 0;
+  transform: translate(var(--indicator-x, 0), var(--indicator-y, 0));
   pointer-events: none;
+}
+
+/* Visible une fois placé ; ensuite seulement, il glisse. */
+.tabs.ready .tab-indicator {
+  opacity: 1;
+  transition: transform var(--medium) var(--ease-out), width var(--medium) var(--ease-out),
+    height var(--medium) var(--ease-out);
 }
 
 .tab {
   position: relative;
   z-index: 1;
   display: flex;
-  flex-direction: column;
+  flex: none;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  width: 96px;
-  height: 60px;
-  padding: 0 var(--s2);
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s3);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
   color: var(--text-muted);
   background: none;
   border: 0;
@@ -939,14 +952,19 @@ mark {
 }
 
 .tab svg {
-  width: 22px;
-  height: 22px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform var(--medium) var(--ease-spring);
+}
+
+.tab svg .filled {
+  fill: currentColor;
+  stroke: none;
 }
 
 .tab:hover {
@@ -959,24 +977,63 @@ mark {
 }
 
 .tab.active {
-  font-weight: 600;
   color: var(--primary);
 }
 
-.tab.active svg {
-  transform: translateY(-1px) scale(1.06);
+.tab.active:hover {
+  background: none;
 }
 
+/* Pastille de mise à jour, en haut à droite de l'icône. */
 .tab-dot {
   position: absolute;
-  top: 8px;
-  right: calc(50% - 17px);
+  top: 5px;
+  left: calc(var(--s3) + 11px);
   width: 8px;
   height: 8px;
   background: #ff9500;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--bg);
   animation: pop-in 240ms var(--ease-spring) both;
+}
+
+/* Fenêtre étroite : les noms laissent place aux icônes seules (le nom reste en bulle d'aide
+   et pour les lecteurs d'écran). Sur Mac, les six onglets et les boutons de la fenêtre
+   demandent environ 750 px ; ailleurs, les cinq onglets environ 560 px. */
+@media (max-width: 769px) {
+  html.mac .tab {
+    padding: 0 10px;
+  }
+
+  html.mac .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  html.mac .tab-dot {
+    left: 21px;
+  }
+}
+
+@media (max-width: 619px) {
+  html.linux .tab {
+    padding: 0 10px;
+  }
+
+  html.linux .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  html.linux .tab-dot {
+    left: 21px;
+  }
 }
 
 /* Titre de la rubrique : seulement sous Windows. */
@@ -2027,7 +2084,53 @@ kbd.shortcut {
   color: var(--danger);
 }
 
-/* Synchronisation (Réglages → Fiches) */
+/* Synchronisation (Réglages → Synchro) */
+
+/* Types de fiche (Réglages → Fiches) : le type choisi en haut, ses champs dessous. */
+.kind-switch {
+  display: flex;
+  margin-bottom: var(--s4);
+}
+
+.kind-switch .segment {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind-form {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s3) var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.kind-form > label {
+  padding-top: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kind-form .help.small {
+  margin-top: 6px;
+}
+
+.text-input.short {
+  max-width: 220px;
+}
+
+.template-input {
+  display: block;
+  min-height: 180px;
+  padding: var(--s2) var(--s3);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
 
 .sync-form {
   display: grid;
@@ -2246,7 +2349,7 @@ html.mac .editor-head {
 }
 
 /* ---------------------------------------------------------------------------------
-   Mac : effet Liquid Glass (Réglages → Général → Apparence). Le verre est posé derrière
+   Mac : effet Liquid Glass (Réglages → Apparence). Le verre est posé derrière
    la fenêtre ; les fonds deviennent translucides pour le laisser voir. Le texte de la
    fiche garde un fond presque opaque, pour rester bien lisible.
    --------------------------------------------------------------------------------- */
@@ -2589,14 +2692,15 @@ html.glass-native .settings > .demo-banner {
   display: none;
 }
 
+/* La capsule des onglets a la hauteur de celle de l'éditeur : 52 px. */
 html.glass-native .tabs-band {
   display: flex;
   grid-row: 1;
   grid-column: 1;
   justify-content: center;
   min-width: 0;
-  padding: 6px var(--s3) 6px 84px;
-  border-radius: 36px;
+  padding: 8px var(--s3) 8px 84px;
+  border-radius: 26px;
 }
 
 html.glass-native .tabs {
@@ -2612,12 +2716,11 @@ html.glass-native .tabs {
 }
 
 html.glass-native .tab-indicator {
-  top: 0;
-  left: 0;
   border-radius: 18px;
 }
 
 html.glass-native .tab {
+  height: 36px;
   border-radius: 18px;
 }
 
@@ -2675,6 +2778,11 @@ html.glass-clear .settings {
 
 .glass-options .button {
   justify-self: start;
+}
+
+/* L'explication d'un réglage, juste sous sa ligne. */
+.glass-options .option-help {
+  margin: -6px 0 0;
 }
 
 .option-row {
@@ -2817,13 +2925,8 @@ html.windows .tab:active {
 
 /* Sélection : un fond discret et une barre d'accent qui glisse le long de la colonne. */
 html.windows .tab-indicator {
-  top: var(--s5);
-  left: var(--s2);
-  width: calc(100% - 2 * var(--s2));
-  height: 36px;
   background: var(--selected);
   border-radius: 4px;
-  transform: translateY(calc(var(--tab-index, 0) * (36px + 4px)));
 }
 
 html.windows .tab-indicator::before {

@@ -9,14 +9,14 @@ use std::time::Duration;
 
 use dbb_types::{
     normalize_tags, readable_size, AiAttachment, AiEntry, AiModel, AiProvider, AiReply, AiRequest,
-    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, ProviderSettings, MAX_ATTACHMENTS,
-    MAX_ATTACHMENTS_BYTES,
+    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, ProviderSettings,
+    MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::secrets;
 use crate::state::AppState;
+use crate::{kinds, secrets};
 
 const PROVIDER_SETTING: &str = "ai_provider";
 /// Au-delà, le texte est sans doute collé par erreur (et coûterait cher).
@@ -26,26 +26,21 @@ const MAX_MESSAGE_CHARS: usize = 60_000;
 const HISTORY_MESSAGES: usize = 10;
 const HISTORY_MESSAGE_CHARS: usize = 1_500;
 
-const SYSTEM_PROMPT: &str = r###"Tu es l'assistant de DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes. Dans l'éditeur d'une fiche, tu discutes en français avec la personne qui l'écrit et tu l'aides à la rédiger. Elle relit tout avant d'enregistrer.
+/// Début des consignes données à l'IA. Les types de fiche y sont décrits ensuite, avec les
+/// noms et les modèles choisis dans les réglages (voir [`system_prompt`]).
+const PROMPT_INTRO: &str = "Tu es l'assistant de DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes.";
+/// Le même début quand des types ont été renommés : ce ne sont plus forcément des fiches
+/// techniques.
+const PROMPT_INTRO_RENAMED: &str = "Tu es l'assistant de DBB, une base personnelle de fiches.";
+const PROMPT_ROLE: &str = r###" Dans l'éditeur d'une fiche, tu discutes en français avec la personne qui l'écrit et tu l'aides à la rédiger. Elle relit tout avant d'enregistrer.
 
 Son message peut contenir des notes brutes à intégrer (message d'erreur, sortie de terminal, échange, notes de cours), une consigne (« ajoute la cause », « plus court », « fais-en une note de cours »), une question, ou un mélange.
 
 Ta réponse :
 - "update" : true si tu modifies la fiche ; false si tu réponds seulement (question, explication, ou demande de précision quand la consigne est ambiguë : mieux vaut une question courte qu'une modification hasardeuse).
 - "reply" : une ou deux phrases, sans Markdown ni formule de politesse : ce que tu as changé, ou ta réponse.
-- Si "update" vaut true : la fiche complète et à jour dans "kind", "title", "tags" et "body". Si "update" vaut false : le type actuel dans "kind", et "title", "tags", "body" vides.
-
-Choisis le type :
-- "fix" : un problème rencontré et sa solution (erreur, panne, bug, configuration).
-- "note" : une note de cours ou de lecture (notions, définitions, explications).
-- "snippet" : une commande ou un extrait de code à retrouver vite.
-
-Le contenu ("body") est en Markdown :
-- "fix" : sections "## Problème", "## Cause" (si elle est connue) et "## Solution", avec les commandes dans des blocs de code (```bash ou le bon langage).
-- "note" : sections "## Résumé" et "## Points clés" (liste), puis des exemples si c'est utile.
-- "snippet" : commence par le bloc de code, puis une section "## À quoi ça sert".
-
-Règles :
+- Si "update" vaut true : la fiche complète et à jour dans "kind", "title", "tags" et "body". Si "update" vaut false : le type actuel dans "kind", et "title", "tags", "body" vides."###;
+const PROMPT_RULES: &str = r###"Règles :
 - Titre court et précis (moins de 80 caractères), avec les mots qu'on taperait pour retrouver la fiche.
 - 2 à 5 tags en minuscules, sans « # » (par exemple : docker, nginx, réseau).
 - Recopie exactement les commandes, chemins, messages d'erreur et noms fournis. N'invente ni commande ni fait ; s'il manque une information importante, dis-le dans "reply".
@@ -53,6 +48,74 @@ Règles :
 - Dans "body", uniquement la fiche : pas de phrase d'introduction ni de conclusion.
 - Quand la fiche existe déjà, garde toutes ses informations et sa structure, et ne change que ce qui est demandé.
 - La conversation passée sert de contexte. La fiche actuelle en tient déjà compte, et la personne a pu la retoucher à la main depuis : c'est elle qui fait foi."###;
+
+/// Ce que l'IA sait d'un type tel qu'à l'origine : à quoi il sert, et comment rédiger son
+/// contenu.
+fn original_kind_guide(kind: EntryKind) -> (&'static str, &'static str) {
+    match kind {
+        EntryKind::Fix => (
+            "un problème rencontré et sa solution (erreur, panne, bug, configuration).",
+            r###"sections "## Problème", "## Cause" (si elle est connue) et "## Solution", avec les commandes dans des blocs de code (```bash ou le bon langage)."###,
+        ),
+        EntryKind::Note => (
+            "une note de cours ou de lecture (notions, définitions, explications).",
+            r###"sections "## Résumé" et "## Points clés" (liste), puis des exemples si c'est utile."###,
+        ),
+        EntryKind::Snippet => (
+            "une commande ou un extrait de code à retrouver vite.",
+            r###"commence par le bloc de code, puis une section "## À quoi ça sert"."###,
+        ),
+    }
+}
+
+/// Les consignes données à l'IA, avec les types de fiche tels que la personne les a nommés
+/// et leurs modèles. Sans changement dans les réglages, ce sont les consignes d'origine.
+fn system_prompt(kinds: &Kinds) -> String {
+    let renamed = EntryKind::ALL
+        .into_iter()
+        .any(|kind| kinds.custom(kind).label.is_some());
+    let mut prompt = String::from(if renamed {
+        PROMPT_INTRO_RENAMED
+    } else {
+        PROMPT_INTRO
+    });
+    prompt.push_str(PROMPT_ROLE);
+
+    prompt.push_str("\n\nChoisis le type :\n");
+    for kind in EntryKind::ALL {
+        let id = kind.as_str();
+        match &kinds.custom(kind).label {
+            Some(label) => prompt.push_str(&format!(
+                "- \"{id}\" : « {label} » (le nom que la personne a donné à ce type).\n"
+            )),
+            None => prompt.push_str(&format!("- \"{id}\" : {}\n", original_kind_guide(kind).0)),
+        }
+    }
+
+    prompt.push_str("\nLe contenu (\"body\") est en Markdown :\n");
+    let mut templates = String::new();
+    for kind in EntryKind::ALL {
+        let id = kind.as_str();
+        match kinds.custom(kind).template.as_deref().map(str::trim_end) {
+            None => prompt.push_str(&format!("- \"{id}\" : {}\n", original_kind_guide(kind).1)),
+            Some("") => prompt.push_str(&format!(
+                "- \"{id}\" : pas de modèle ; organise le contenu au mieux, avec des sections \"## \" si c'est utile.\n"
+            )),
+            Some(template) => {
+                prompt.push_str(&format!(
+                    "- \"{id}\" : suis son modèle, entre les balises <modele type=\"{id}\"> ci-dessous : les mêmes sections, dans le même ordre, remplies avec le contenu. Laisse de côté une section qui n'aurait rien à dire.\n"
+                ));
+                templates.push_str(&format!(
+                    "\n<modele type=\"{id}\">\n{template}\n</modele>\n"
+                ));
+            }
+        }
+    }
+    prompt.push_str(&templates);
+    prompt.push('\n');
+    prompt.push_str(PROMPT_RULES);
+    prompt
+}
 
 // ---------------------------------------------------------------------------------------
 // Réglages et clés
@@ -179,9 +242,10 @@ pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, Strin
         .timeout(Duration::from_secs(180))
         .build()
         .map_err(|err| err.to_string())?;
+    let system = system_prompt(&kinds::load(state));
     let http = match provider {
-        AiProvider::Claude => anthropic::request(&client, &key, model.id, &request),
-        AiProvider::Openai => openai::request(&client, &key, model.id, &request),
+        AiProvider::Claude => anthropic::request(&client, &key, model.id, &system, &request),
+        AiProvider::Openai => openai::request(&client, &key, model.id, &system, &request),
     };
 
     let response = http
@@ -457,11 +521,11 @@ mod anthropic {
         matches!(model, "claude-opus-5-5" | "claude-sonnet-5-5")
     }
 
-    pub(super) fn body(model: &str, request: &AiRequest) -> Value {
+    pub(super) fn body(model: &str, system: &str, request: &AiRequest) -> Value {
         let mut body = json!({
             "model": model,
             "max_tokens": 16000,
-            "system": SYSTEM_PROMPT,
+            "system": system,
             "messages": [{ "role": "user", "content": content(request) }],
             "output_config": {
                 // Mettre en forme une fiche ne demande pas de longue réflexion : plus rapide
@@ -515,13 +579,14 @@ mod anthropic {
         client: &reqwest::Client,
         key: &str,
         model: &str,
+        system: &str,
         request: &AiRequest,
     ) -> reqwest::RequestBuilder {
         let builder = client
             .post(API_URL)
             .header("x-api-key", key)
             .header("anthropic-version", API_VERSION)
-            .json(&body(model, request));
+            .json(&body(model, system, request));
         if supports_fallbacks(model) {
             builder.header("anthropic-beta", FALLBACK_BETA)
         } else {
@@ -611,11 +676,11 @@ mod openai {
 
     const API_URL: &str = "https://api.openai.com/v1/chat/completions";
 
-    pub(super) fn body(model: &str, request: &AiRequest) -> Value {
+    pub(super) fn body(model: &str, system: &str, request: &AiRequest) -> Value {
         json!({
             "model": model,
             "messages": [
-                { "role": "developer", "content": SYSTEM_PROMPT },
+                { "role": "developer", "content": system },
                 { "role": "user", "content": content(request) }
             ],
             "response_format": {
@@ -666,12 +731,13 @@ mod openai {
         client: &reqwest::Client,
         key: &str,
         model: &str,
+        system: &str,
         request: &AiRequest,
     ) -> reqwest::RequestBuilder {
         client
             .post(API_URL)
             .bearer_auth(key)
-            .json(&body(model, request))
+            .json(&body(model, system, request))
     }
 
     #[derive(Deserialize)]
@@ -799,7 +865,7 @@ mod tests {
 
     #[test]
     fn claude_gets_the_files_first_and_keeps_them_in_cache() {
-        let body = anthropic::body("claude-opus-5-5", &request_with_files());
+        let body = anthropic::body("claude-opus-5-5", &default_prompt(), &request_with_files());
         let blocks = body["messages"][0]["content"].as_array().unwrap();
         assert_eq!(
             blocks[0]["text"],
@@ -822,7 +888,7 @@ mod tests {
 
     #[test]
     fn chatgpt_gets_images_and_pdfs_as_parts() {
-        let body = openai::body("gpt-5.5", &request_with_files());
+        let body = openai::body("gpt-5.5", &default_prompt(), &request_with_files());
         let parts = body["messages"][1]["content"].as_array().unwrap();
         assert_eq!(parts[1]["type"], "image_url");
         assert_eq!(
@@ -840,9 +906,13 @@ mod tests {
 
     #[test]
     fn without_files_the_message_stays_plain_text() {
-        let body = anthropic::body("claude-opus-5-5", &request("nginx plante"));
+        let body = anthropic::body(
+            "claude-opus-5-5",
+            &default_prompt(),
+            &request("nginx plante"),
+        );
         assert!(body["messages"][0]["content"].is_string());
-        let body = openai::body("gpt-5.5", &request("nginx plante"));
+        let body = openai::body("gpt-5.5", &default_prompt(), &request("nginx plante"));
         assert!(body["messages"][1]["content"].is_string());
     }
 
@@ -878,9 +948,55 @@ mod tests {
         }
     }
 
+    fn default_prompt() -> String {
+        system_prompt(&Kinds::default())
+    }
+
+    #[test]
+    fn original_kinds_are_described_to_the_ai() {
+        let prompt = default_prompt();
+        assert!(prompt
+            .starts_with("Tu es l'assistant de DBB, une base personnelle de fiches techniques"));
+        assert!(prompt.contains("- \"fix\" : un problème rencontré et sa solution"));
+        assert!(prompt.contains("- \"note\" : sections \"## Résumé\" et \"## Points clés\""));
+        assert!(!prompt.contains("<modele"));
+        assert!(prompt.contains("\n\nRègles :\n- Titre court"));
+    }
+
+    #[test]
+    fn renamed_kinds_and_their_templates_reach_the_ai() {
+        let mut kinds = Kinds::default();
+        kinds.set(
+            EntryKind::Note,
+            "Recette",
+            "",
+            "## Ingrédients\n\n- \n\n## Étapes\n\n```text\n\n```\n",
+        );
+        kinds.set(EntryKind::Snippet, "Commande", "", "");
+        let prompt = system_prompt(&kinds);
+        assert!(prompt.starts_with(
+            "Tu es l'assistant de DBB, une base personnelle de fiches. Dans l'éditeur"
+        ));
+        assert!(
+            prompt.contains("- \"note\" : « Recette » (le nom que la personne a donné à ce type).")
+        );
+        // Le type resté d'origine garde sa description.
+        assert!(prompt.contains("- \"fix\" : un problème rencontré et sa solution"));
+        assert!(prompt.contains("- \"fix\" : sections \"## Problème\""));
+        assert!(prompt.contains(
+            "\n<modele type=\"note\">\n## Ingrédients\n\n- \n\n## Étapes\n\n```text\n\n```\n</modele>\n"
+        ));
+        assert!(prompt.contains("- \"snippet\" : pas de modèle"));
+        assert!(prompt.contains("\n\nRègles :\n- Titre court"));
+    }
+
     #[test]
     fn claude_body_uses_structured_output_and_fallbacks_when_available() {
-        let body = anthropic::body("claude-opus-5-5", &request("nginx plante"));
+        let body = anthropic::body(
+            "claude-opus-5-5",
+            &default_prompt(),
+            &request("nginx plante"),
+        );
         assert_eq!(body["model"], "claude-opus-5-5");
         assert_eq!(body["output_config"]["effort"], "low");
         assert_eq!(body["output_config"]["format"]["type"], "json_schema");
@@ -895,14 +1011,16 @@ mod tests {
         let message = body["messages"][0]["content"].as_str().unwrap();
         assert!(message.contains("La fiche est encore vide."));
         assert!(message.ends_with("Nouveau message :\n\"\"\"\nnginx plante\n\"\"\""));
-        assert!(anthropic::body("claude-haiku-5-5", &request("x"))
-            .get("fallbacks")
-            .is_none());
+        assert!(
+            anthropic::body("claude-haiku-5-5", &default_prompt(), &request("x"))
+                .get("fallbacks")
+                .is_none()
+        );
     }
 
     #[test]
     fn openai_body_uses_strict_json_schema() {
-        let body = openai::body("gpt-6.2-sol", &request("nginx plante"));
+        let body = openai::body("gpt-6.2-sol", &default_prompt(), &request("nginx plante"));
         assert_eq!(body["model"], "gpt-6.2-sol");
         assert_eq!(body["messages"][0]["role"], "developer");
         assert_eq!(body["response_format"]["type"], "json_schema");

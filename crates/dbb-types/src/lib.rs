@@ -81,6 +81,163 @@ impl EntryKind {
     }
 }
 
+/// Longueur maximale du nom d'un type de fiche, en caractères.
+pub const KIND_LABEL_MAX: usize = 32;
+/// Longueur maximale du nom court d'un type, affiché dans les résultats de recherche.
+pub const KIND_SHORT_LABEL_MAX: usize = 16;
+/// Longueur maximale du modèle d'un type, en caractères.
+pub const KIND_TEMPLATE_MAX: usize = 20_000;
+
+/// Ce que la personne a changé dans un type de fiche. `None` : la valeur d'origine.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KindCustom {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+}
+
+impl KindCustom {
+    /// Rien n'a été changé dans ce type.
+    pub fn is_empty(&self) -> bool {
+        self.label.is_none() && self.short_label.is_none() && self.template.is_none()
+    }
+}
+
+/// Les noms et les modèles des trois types de fiche, que chacun adapte dans les réglages.
+/// Seul ce qui a été changé est gardé : le reste suit les valeurs d'origine.
+///
+/// Les fiches gardent l'identifiant de leur type (`fix`, `note`, `snippet`) : renommer un
+/// type ne change rien en base, ni sur le serveur de synchronisation.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kinds {
+    #[serde(default, skip_serializing_if = "KindCustom::is_empty")]
+    pub fix: KindCustom,
+    #[serde(default, skip_serializing_if = "KindCustom::is_empty")]
+    pub note: KindCustom,
+    #[serde(default, skip_serializing_if = "KindCustom::is_empty")]
+    pub snippet: KindCustom,
+}
+
+impl Kinds {
+    /// Ce qui a été changé dans un type.
+    pub fn custom(&self, kind: EntryKind) -> &KindCustom {
+        match kind {
+            EntryKind::Fix => &self.fix,
+            EntryKind::Note => &self.note,
+            EntryKind::Snippet => &self.snippet,
+        }
+    }
+
+    fn custom_mut(&mut self, kind: EntryKind) -> &mut KindCustom {
+        match kind {
+            EntryKind::Fix => &mut self.fix,
+            EntryKind::Note => &mut self.note,
+            EntryKind::Snippet => &mut self.snippet,
+        }
+    }
+
+    /// Nom complet, affiché dans l'éditeur.
+    pub fn label(&self, kind: EntryKind) -> &str {
+        self.custom(kind).label.as_deref().unwrap_or(kind.label())
+    }
+
+    /// Nom court, affiché dans les résultats de recherche. Tant qu'on n'en choisit pas, un
+    /// type renommé y montre son nouveau nom.
+    pub fn short_label(&self, kind: EntryKind) -> &str {
+        let custom = self.custom(kind);
+        custom
+            .short_label
+            .as_deref()
+            .unwrap_or_else(|| self.default_short_label(kind))
+    }
+
+    /// Le nom court affiché quand on n'en choisit pas.
+    pub fn default_short_label(&self, kind: EntryKind) -> &str {
+        self.custom(kind)
+            .label
+            .as_deref()
+            .unwrap_or(kind.short_label())
+    }
+
+    /// Modèle de contenu proposé pour une nouvelle fiche.
+    pub fn template(&self, kind: EntryKind) -> &str {
+        self.custom(kind)
+            .template
+            .as_deref()
+            .unwrap_or(kind.template())
+    }
+
+    /// Aucun type n'a été changé.
+    pub fn is_default(&self) -> bool {
+        EntryKind::ALL
+            .into_iter()
+            .all(|kind| self.custom(kind).is_empty())
+    }
+
+    /// Enregistre ce qui a été saisi pour un type, nettoyé. Un nom vide reprend celui
+    /// d'origine ; un nom court vide suit le nom ; ce qui est identique à l'origine n'est
+    /// pas gardé, pour suivre les valeurs d'origine si elles changent un jour.
+    pub fn set(&mut self, kind: EntryKind, label: &str, short_label: &str, template: &str) {
+        let label = one_line(label, KIND_LABEL_MAX);
+        let label = (!label.is_empty() && label != kind.label()).then_some(label);
+        let short_label = one_line(short_label, KIND_SHORT_LABEL_MAX);
+        let default_short_label = label.as_deref().unwrap_or(kind.short_label());
+        let short_label =
+            (!short_label.is_empty() && short_label != default_short_label).then_some(short_label);
+        let template = template_text(template);
+        let template = (template != kind.template()).then_some(template);
+        *self.custom_mut(kind) = KindCustom {
+            label,
+            short_label,
+            template,
+        };
+    }
+
+    /// Remet un type comme à l'origine.
+    pub fn reset(&mut self, kind: EntryKind) {
+        *self.custom_mut(kind) = KindCustom::default();
+    }
+
+    /// Les mêmes réglages, nettoyés comme à la saisie : utile pour relire ceux qui ont été
+    /// enregistrés (valeurs trop longues ou retouchées à la main).
+    pub fn cleaned(&self) -> Kinds {
+        let mut cleaned = Kinds::default();
+        for kind in EntryKind::ALL {
+            cleaned.set(
+                kind,
+                self.label(kind),
+                self.custom(kind).short_label.as_deref().unwrap_or_default(),
+                self.template(kind),
+            );
+        }
+        cleaned
+    }
+}
+
+/// Un nom sur une ligne : espaces superflus retirés, longueur limitée.
+fn one_line(text: &str, max: usize) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+/// Un modèle : fins de ligne unifiées, longueur limitée.
+fn template_text(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .chars()
+        .take(KIND_TEMPLATE_MAX)
+        .collect()
+}
+
 /// Une fiche enregistrée.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
@@ -147,6 +304,9 @@ pub struct Settings {
     /// Teinte posée sur ce verre, de 0 (verre nu) à 100 (le plus couvrant).
     #[serde(default = "default_glass_tint")]
     pub glass_tint: u8,
+    /// Noms et modèles des types de fiche, tels que la personne les a choisis.
+    #[serde(default)]
+    pub kinds: Kinds,
 }
 
 /// Teinte du verre par défaut : assez pour que le texte reste lisible sur un fond clair.
@@ -945,6 +1105,88 @@ mod tests {
             assert_eq!(EntryKind::parse(kind.as_str()), Some(kind));
         }
         assert_eq!(EntryKind::parse("autre"), None);
+    }
+
+    #[test]
+    fn kinds_keep_their_original_names_until_renamed() {
+        use super::Kinds;
+        let kinds = Kinds::default();
+        assert!(kinds.is_default());
+        for kind in EntryKind::ALL {
+            assert_eq!(kinds.label(kind), kind.label());
+            assert_eq!(kinds.short_label(kind), kind.short_label());
+            assert_eq!(kinds.template(kind), kind.template());
+        }
+    }
+
+    #[test]
+    fn a_renamed_kind_shows_its_new_name_everywhere() {
+        use super::Kinds;
+        let mut kinds = Kinds::default();
+        let template = "## Ingrédients\r\n\r\n## Étapes\r\n";
+        kinds.set(EntryKind::Fix, "  Recette   de cuisine ", "", template);
+        assert_eq!(kinds.label(EntryKind::Fix), "Recette de cuisine");
+        // Sans nom court choisi, la recherche montre le nouveau nom.
+        assert_eq!(kinds.short_label(EntryKind::Fix), "Recette de cuisine");
+        assert_eq!(
+            kinds.template(EntryKind::Fix),
+            "## Ingrédients\n\n## Étapes\n"
+        );
+        // Les autres types ne bougent pas.
+        assert_eq!(kinds.label(EntryKind::Note), "Note de cours");
+        assert!(!kinds.is_default());
+
+        let template = kinds.template(EntryKind::Fix).to_string();
+        kinds.set(EntryKind::Fix, "Recette de cuisine", "Recette", &template);
+        assert_eq!(kinds.short_label(EntryKind::Fix), "Recette");
+        assert_eq!(kinds.template(EntryKind::Fix), template);
+
+        kinds.reset(EntryKind::Fix);
+        assert!(kinds.is_default());
+    }
+
+    #[test]
+    fn kind_names_are_cleaned_and_limited() {
+        use super::{Kinds, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX};
+        let mut kinds = Kinds::default();
+        // Vide ou identique à l'origine : rien n'est gardé.
+        kinds.set(EntryKind::Note, "   ", "", EntryKind::Note.template());
+        assert!(kinds.custom(EntryKind::Note).is_empty());
+        kinds.set(
+            EntryKind::Note,
+            "Note de cours",
+            "Cours",
+            EntryKind::Note.template(),
+        );
+        assert!(kinds.is_default());
+        // Un nom court identique au nouveau nom suit ce nom.
+        kinds.set(EntryKind::Note, "Idée", "Idée", "");
+        assert_eq!(kinds.custom(EntryKind::Note).short_label, None);
+        // Un modèle vide est un choix : une fiche qui part de rien.
+        assert_eq!(kinds.template(EntryKind::Note), "");
+
+        let long = "x".repeat(100);
+        kinds.set(
+            EntryKind::Snippet,
+            &long,
+            &long,
+            EntryKind::Snippet.template(),
+        );
+        assert_eq!(kinds.label(EntryKind::Snippet).len(), KIND_LABEL_MAX);
+        assert_eq!(
+            kinds.short_label(EntryKind::Snippet).len(),
+            KIND_SHORT_LABEL_MAX
+        );
+        kinds.set(EntryKind::Snippet, "Ligne\nsuivante", "", "");
+        assert_eq!(kinds.label(EntryKind::Snippet), "Ligne suivante");
+
+        // Des réglages retouchés à la main sont remis en ordre.
+        let mut edited = Kinds::default();
+        edited.fix.label = Some(format!("  {long}  "));
+        edited.note.label = Some("Note de cours".into());
+        let cleaned = edited.cleaned();
+        assert_eq!(cleaned.label(EntryKind::Fix).len(), KIND_LABEL_MAX);
+        assert!(cleaned.custom(EntryKind::Note).is_empty());
     }
 
     #[test]

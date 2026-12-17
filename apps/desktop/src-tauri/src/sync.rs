@@ -1,6 +1,6 @@
 //! Synchronisation avec le serveur DBB.
 //!
-//! Une fois l'ordinateur connecté à un compte (Réglages → Fiches), chaque modification
+//! Une fois l'ordinateur connecté à un compte (Réglages → Synchro), chaque modification
 //! part au serveur dans les secondes qui suivent, et les fiches modifiées sur les autres
 //! ordinateurs arrivent ici : au démarrage, à l'ouverture de la barre de recherche et
 //! toutes les cinq minutes. Sans connexion, DBB marche comme avant, hors ligne.

@@ -4,8 +4,8 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, GlassShape, GlassStyle, SearchHit, Settings,
-    SyncStatus, UpdateStatus,
+    AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
+    SearchHit, Settings, SyncStatus, UpdateStatus,
 };
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
@@ -13,7 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{ai, appearance, glass, shortcut, sync, tray, updater, windows};
+use crate::{ai, appearance, glass, kinds, shortcut, sync, tray, updater, windows};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -240,6 +240,30 @@ pub async fn set_glass_look(
     Ok(current_settings(&app, &state))
 }
 
+/// Les noms et modèles des types de fiche, pour l'éditeur et la barre de recherche.
+#[tauri::command]
+pub async fn get_kinds(state: State<'_, AppState>) -> CommandResult<Kinds> {
+    Ok(kinds::load(&state))
+}
+
+/// Renomme un type de fiche, change son nom court ou son modèle.
+#[tauri::command]
+pub async fn set_kind(
+    app: AppHandle,
+    kind: EntryKind,
+    label: String,
+    short_label: String,
+    template: String,
+) -> CommandResult<Kinds> {
+    kinds::set(&app, kind, &label, &short_label, &template)
+}
+
+/// Remet un type de fiche comme à l'origine.
+#[tauri::command]
+pub async fn reset_kind(app: AppHandle, kind: EntryKind) -> CommandResult<Kinds> {
+    kinds::reset(&app, kind)
+}
+
 /// Une page envoie la forme de ses pièces de verre : le vrai verre de macOS est posé dessous.
 #[tauri::command]
 pub async fn window_glass(window: WebviewWindow, shapes: Vec<GlassShape>) -> CommandResult<()> {
@@ -326,5 +350,6 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
         glass_native: glass::available(),
         glass_style: appearance::glass_style(app),
         glass_tint: appearance::glass_tint(app),
+        kinds: kinds::load(state),
     }
 }

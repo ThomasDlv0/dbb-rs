@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use dbb_types::{Entry, SearchHit};
+use dbb_types::{Entry, Kinds, SearchHit};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -215,6 +215,8 @@ pub fn Palette() -> impl IntoView {
 
     // Le vrai verre de macOS suit la forme de la capsule et du panneau.
     crate::glass::watch();
+    // Noms des types de fiche, tels que choisis dans les Réglages.
+    let kinds = crate::kinds::watch();
 
     // Revenir sur la fenêtre remet aussi le curseur dans le champ.
     let _ = window_event_listener(ev::focus, move |_| {
@@ -334,12 +336,12 @@ pub fn Palette() -> impl IntoView {
                                     hits.get()
                                         .into_iter()
                                         .enumerate()
-                                        .map(|(index, hit)| result_row(index, hit, selected, activate))
+                                        .map(|(index, hit)| result_row(index, hit, selected, kinds, activate))
                                         .collect_view()
                                 }}
                             </ul>
                             <section class="preview" aria-label="Aperçu de la fiche" on:click=on_preview_click>
-                                {move || preview.get().map(|entry| preview_view(entry, rendered))}
+                                {move || preview.get().map(|entry| preview_view(entry, rendered, kinds))}
                             </section>
                         </div>
                     }
@@ -372,6 +374,7 @@ fn result_row(
     index: usize,
     hit: SearchHit,
     selected: RwSignal<usize>,
+    kinds: RwSignal<Kinds>,
     activate: impl Fn(bool) + Copy + 'static,
 ) -> impl IntoView {
     let snippet = util::highlight(&hit.snippet);
@@ -390,7 +393,9 @@ fn result_row(
             on:dblclick=move |_| activate(true)
         >
             <div class="result-top">
-                <span class=format!("kind kind-{}", kind.as_str())>{kind.short_label()}</span>
+                <span class=format!("kind kind-{}", kind.as_str())>
+                    {move || kinds.with(|kinds| kinds.short_label(kind).to_string())}
+                </span>
                 <span class="result-title">{hit.title}</span>
             </div>
             <div class="result-snippet" inner_html=snippet></div>
@@ -398,14 +403,20 @@ fn result_row(
     }
 }
 
-fn preview_view(entry: Entry, rendered: RwSignal<markdown::Rendered>) -> impl IntoView {
+fn preview_view(
+    entry: Entry,
+    rendered: RwSignal<markdown::Rendered>,
+    kinds: RwSignal<Kinds>,
+) -> impl IntoView {
     let kind = entry.kind;
     view! {
         <article class="preview-entry">
             <header class="preview-head">
                 <h1 class="preview-title">{entry.title}</h1>
                 <p class="preview-meta">
-                    <span class=format!("kind kind-{}", kind.as_str())>{kind.label()}</span>
+                    <span class=format!("kind kind-{}", kind.as_str())>
+                        {move || kinds.with(|kinds| kinds.label(kind).to_string())}
+                    </span>
                     {entry.tags.into_iter().map(|tag| view! { <span class="tag">"#"{tag}</span> }).collect_view()}
                     <span class="time">{util::relative_time(entry.updated_at)}</span>
                 </p>
