@@ -5,8 +5,8 @@ use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::state::AppState;
@@ -25,6 +25,12 @@ const SETTINGS_TAB_EVENT: &str = "settings-tab";
 /// systèmes envoient un « focus perdu » parasite au moment où la fenêtre apparaît.
 const BLUR_GRACE_MS: i64 = 300;
 
+/// Taille de la barre de recherche, et sa hauteur la plus grande pendant un aperçu.
+const PALETTE_SIZE: (f64, f64) = (780.0, 500.0);
+const PALETTE_LARGE_HEIGHT: f64 = 860.0;
+/// Place gardée sous la barre agrandie, pour le Dock ou la barre des tâches.
+const PALETTE_BOTTOM_MARGIN: f64 = 96.0;
+
 /// Crée la barre de recherche, cachée.
 pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
     let url = match appearance::url_params(app) {
@@ -38,7 +44,7 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
     );
     let builder = WebviewWindowBuilder::new(app, PALETTE, WebviewUrl::App(url.into()))
         .title("DBB")
-        .inner_size(780.0, 500.0)
+        .inner_size(PALETTE_SIZE.0, PALETTE_SIZE.1)
         .resizable(false)
         .decorations(false)
         .always_on_top(true)
@@ -88,6 +94,8 @@ pub fn show_palette(app: &AppHandle) {
     app.state::<AppState>()
         .palette_shown_at
         .store(now_ms(), Ordering::Relaxed);
+    // Un aperçu était peut-être ouvert quand la barre s'est cachée.
+    enlarge_palette(app, false);
     place_on_active_screen(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
@@ -95,6 +103,27 @@ pub fn show_palette(app: &AppHandle) {
     let _ = app.emit(PALETTE_SHOWN_EVENT, ());
     // Les fiches modifiées sur un autre ordinateur arrivent pendant qu'on tape.
     crate::sync::request_if_stale(app);
+}
+
+/// Agrandit la barre vers le bas, dans la limite de l'écran, le temps de regarder une source ;
+/// ou lui rend sa taille.
+pub fn enlarge_palette(app: &AppHandle, large: bool) {
+    let Some(window) = app.get_webview_window(PALETTE) else {
+        return;
+    };
+    let (width, normal) = PALETTE_SIZE;
+    let room = || {
+        let monitor = window.current_monitor().ok().flatten()?;
+        let top = window.outer_position().ok()?.y;
+        let bottom = monitor.position().y + monitor.size().height as i32;
+        Some(f64::from(bottom - top) / monitor.scale_factor() - PALETTE_BOTTOM_MARGIN)
+    };
+    let height = if large {
+        room().unwrap_or(normal).clamp(normal, PALETTE_LARGE_HEIGHT)
+    } else {
+        normal
+    };
+    let _ = window.set_size(LogicalSize::new(width, height));
 }
 
 pub fn hide_palette(app: &AppHandle) {

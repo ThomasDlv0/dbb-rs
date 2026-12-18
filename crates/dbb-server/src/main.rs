@@ -8,14 +8,18 @@
 //! dbb-server user delete thomas --yes
 //! ```
 //!
-//! L'adresse de PostgreSQL est lue dans `DATABASE_URL`.
+//! L'adresse de PostgreSQL est lue dans `DATABASE_URL`, et le dossier des fichiers joints aux
+//! fiches dans `DBB_FILES_DIR`.
 
 use std::error::Error;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use dbb_server::files::FileStore;
 use dbb_server::{api, auth, db};
+use dbb_types::readable_size;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
 
@@ -29,6 +33,14 @@ struct Cli {
     /// Adresse de la base PostgreSQL.
     #[arg(long, env = "DATABASE_URL", hide_env_values = true)]
     database_url: String,
+
+    /// Dossier des sources : les fichiers joints aux fiches.
+    #[arg(long, env = "DBB_FILES_DIR", default_value = "files")]
+    files_dir: PathBuf,
+
+    /// Place accordée aux fichiers de chaque compte, en mégaoctets.
+    #[arg(long, env = "DBB_QUOTA_MB", default_value_t = api::DEFAULT_QUOTA_BYTES / 1024 / 1024)]
+    quota_mb: u64,
 
     #[command(subcommand)]
     command: Command,
@@ -86,14 +98,25 @@ async fn main() -> ExitCode {
 async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let pool = db::connect(&cli.database_url).await?;
     db::migrate(&pool).await?;
+    let files = FileStore::new(&cli.files_dir);
     match cli.command {
-        Command::Serve { listen } => serve(pool, listen).await,
-        Command::User(command) => manage_users(&pool, command).await,
+        Command::Serve { listen } => {
+            // Sans ce dossier, les fiches se synchronisent quand même ; pas les fichiers.
+            if let Err(err) = files.check().await {
+                tracing::warn!(
+                    "impossible d'écrire dans {} : les sources ne seront pas gardées ({err})",
+                    cli.files_dir.display()
+                );
+            }
+            let state = api::AppState::new(pool, files).with_quota(cli.quota_mb * 1024 * 1024);
+            serve(state, listen).await
+        }
+        Command::User(command) => manage_users(&pool, &files, command).await,
     }
 }
 
-async fn serve(pool: PgPool, listen: SocketAddr) -> Result<(), Box<dyn Error>> {
-    let app = api::router(api::AppState::new(pool));
+async fn serve(state: api::AppState, listen: SocketAddr) -> Result<(), Box<dyn Error>> {
+    let app = api::router(state);
     let listener = tokio::net::TcpListener::bind(listen).await?;
     tracing::info!("DBB {} écoute sur {listen}", env!("CARGO_PKG_VERSION"));
     axum::serve(
@@ -127,7 +150,11 @@ async fn shutdown_signal() {
     }
 }
 
-async fn manage_users(pool: &PgPool, command: UserCommand) -> Result<(), Box<dyn Error>> {
+async fn manage_users(
+    pool: &PgPool,
+    files: &FileStore,
+    command: UserCommand,
+) -> Result<(), Box<dyn Error>> {
     match command {
         UserCommand::Add { username } => {
             let username = valid_username(&username)?;
@@ -162,9 +189,11 @@ async fn manage_users(pool: &PgPool, command: UserCommand) -> Result<(), Box<dyn
                     .map(|at| format!(", vu il y a {}", elapsed(db::now_ms() - at)))
                     .unwrap_or_default();
                 println!(
-                    "{} : {} fiche(s), {} ordinateur(s) connecté(s){seen}, créé il y a {}",
+                    "{} : {} fiche(s), {} fichier(s) ({}), {} ordinateur(s) connecté(s){seen}, créé il y a {}",
                     user.username,
                     user.entries,
+                    user.files,
+                    readable_size(user.file_bytes.max(0) as u64),
                     user.devices,
                     elapsed(db::now_ms() - user.created_at)
                 );
@@ -179,8 +208,12 @@ async fn manage_users(pool: &PgPool, command: UserCommand) -> Result<(), Box<dyn
                 )
                 .into());
             }
+            let user = db::find_user(pool, &username).await?;
             if db::delete_user(pool, &username).await? {
-                println!("Compte « {username} » supprimé, avec ses fiches.");
+                if let Some((user_id, _)) = user {
+                    files.remove_user(user_id).await?;
+                }
+                println!("Compte « {username} » supprimé, avec ses fiches et leurs fichiers.");
             } else {
                 return Err(format!("Aucun compte « {username} ».").into());
             }

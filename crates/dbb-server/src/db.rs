@@ -2,7 +2,10 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::{normalize_tags, EntryKind, SyncEntry, SyncRequest, SyncResponse, SYNC_BATCH};
+use dbb_types::{
+    normalize_tags, EntryKind, SourcesRequest, SourcesResponse, SyncEntry, SyncRequest,
+    SyncResponse, SyncSource, SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
+};
 use sqlx::postgres::{PgPool, PgPoolOptions, PgRow};
 use sqlx::Row;
 
@@ -48,6 +51,34 @@ const MIGRATIONS: &[&str] = &[
     );
 
     CREATE INDEX entries_by_revision ON entries (user_id, revision);
+    "#,
+    // 2 : sources des fiches, et les fichiers déjà reçus (leur contenu est sur le disque).
+    r#"
+    CREATE TABLE sources (
+        user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        id         TEXT   NOT NULL,
+        entry_id   TEXT   NOT NULL,
+        name       TEXT   NOT NULL,
+        size       BIGINT NOT NULL,
+        -- Empreinte SHA-256 du contenu.
+        hash       TEXT   NOT NULL,
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL,
+        deleted_at BIGINT,
+        revision   BIGINT NOT NULL,
+        PRIMARY KEY (user_id, id)
+    );
+
+    CREATE INDEX sources_by_revision ON sources (user_id, revision);
+    CREATE INDEX sources_by_hash ON sources (user_id, hash);
+
+    CREATE TABLE files (
+        user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        hash       TEXT   NOT NULL,
+        size       BIGINT NOT NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (user_id, hash)
+    );
     "#,
 ];
 
@@ -106,6 +137,9 @@ pub struct UserSummary {
     pub username: String,
     pub created_at: i64,
     pub entries: i64,
+    /// Fichiers gardés pour ses sources, et leur taille en octets.
+    pub files: i64,
+    pub file_bytes: i64,
     pub devices: i64,
     pub last_seen_at: Option<i64>,
 }
@@ -167,7 +201,9 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<UserSummary>, sqlx::Error> 
         "SELECT u.username, u.created_at,
                 (SELECT count(*) FROM entries e WHERE e.user_id = u.id AND e.deleted_at IS NULL),
                 (SELECT count(*) FROM devices d WHERE d.user_id = u.id),
-                (SELECT max(d.last_seen_at) FROM devices d WHERE d.user_id = u.id)
+                (SELECT max(d.last_seen_at) FROM devices d WHERE d.user_id = u.id),
+                (SELECT count(*) FROM files f WHERE f.user_id = u.id),
+                (SELECT coalesce(sum(f.size), 0)::BIGINT FROM files f WHERE f.user_id = u.id)
          FROM users u
          ORDER BY u.username",
     )
@@ -181,6 +217,8 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<UserSummary>, sqlx::Error> 
                 entries: row.try_get(2)?,
                 devices: row.try_get(3)?,
                 last_seen_at: row.try_get(4)?,
+                files: row.try_get(5)?,
+                file_bytes: row.try_get(6)?,
             })
         })
         .collect()
@@ -369,6 +407,194 @@ fn entry_from_row(row: &PgRow) -> Result<SyncEntry, sqlx::Error> {
         updated_at: row.try_get("updated_at")?,
         deleted_at: row.try_get("deleted_at")?,
     })
+}
+
+/// Enregistre les sources envoyées (la plus récente gagne), puis renvoie celles modifiées
+/// depuis la révision `since` et les fichiers qui manquent au serveur. Renvoie aussi les
+/// empreintes des fichiers devenus inutiles, à effacer du disque.
+pub async fn sync_sources(
+    pool: &PgPool,
+    user_id: i64,
+    request: &SourcesRequest,
+) -> Result<(SourcesResponse, Vec<String>), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    // Même verrou et même compteur de révisions que les fiches (voir [`sync`]).
+    let start: i64 = sqlx::query_scalar("SELECT revision FROM users WHERE id = $1 FOR UPDATE")
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let mut revision = start;
+    for change in &request.changes {
+        let next = revision + 1;
+        let stored = sqlx::query(
+            "INSERT INTO sources
+                (user_id, id, entry_id, name, size, hash, created_at, updated_at, deleted_at,
+                 revision)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             ON CONFLICT (user_id, id) DO UPDATE SET
+                entry_id = EXCLUDED.entry_id,
+                name = EXCLUDED.name,
+                size = EXCLUDED.size,
+                hash = EXCLUDED.hash,
+                created_at = EXCLUDED.created_at,
+                updated_at = EXCLUDED.updated_at,
+                deleted_at = EXCLUDED.deleted_at,
+                revision = EXCLUDED.revision
+             WHERE sources.updated_at < EXCLUDED.updated_at",
+        )
+        .bind(user_id)
+        .bind(&change.id)
+        .bind(&change.entry_id)
+        .bind(&change.name)
+        .bind(change.size as i64)
+        .bind(&change.hash)
+        .bind(change.created_at)
+        .bind(change.updated_at)
+        .bind(change.deleted_at)
+        .bind(next)
+        .execute(&mut *tx)
+        .await?;
+        if stored.rows_affected() > 0 {
+            revision = next;
+        }
+    }
+    let mut useless = Vec::new();
+    if revision != start {
+        sqlx::query("UPDATE users SET revision = $2 WHERE id = $1")
+            .bind(user_id)
+            .bind(revision)
+            .execute(&mut *tx)
+            .await?;
+        useless = sqlx::query_scalar(
+            "DELETE FROM files f
+             WHERE f.user_id = $1 AND NOT EXISTS (
+                SELECT 1 FROM sources s
+                WHERE s.user_id = f.user_id AND s.hash = f.hash AND s.deleted_at IS NULL)
+             RETURNING f.hash",
+        )
+        .bind(user_id)
+        .fetch_all(&mut *tx)
+        .await?;
+    }
+
+    let since = if request.since > revision {
+        0
+    } else {
+        request.since.max(0)
+    };
+    let rows = sqlx::query(
+        "SELECT id, entry_id, name, size, hash, created_at, updated_at, deleted_at, revision
+         FROM sources
+         WHERE user_id = $1 AND revision > $2
+         ORDER BY revision
+         LIMIT $3",
+    )
+    .bind(user_id)
+    .bind(since)
+    .bind(SYNC_BATCH as i64 + 1)
+    .fetch_all(&mut *tx)
+    .await?;
+    let missing: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT s.hash
+         FROM sources s
+         WHERE s.user_id = $1 AND s.deleted_at IS NULL AND s.size <= $2
+           AND NOT EXISTS (
+                SELECT 1 FROM files f WHERE f.user_id = s.user_id AND f.hash = s.hash)
+         LIMIT 1000",
+    )
+    .bind(user_id)
+    .bind(SOURCE_SYNC_MAX_BYTES as i64)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    let has_more = rows.len() > SYNC_BATCH;
+    let rows = &rows[..rows.len().min(SYNC_BATCH)];
+    let cursor = match rows.last() {
+        Some(last) if has_more => last.try_get("revision")?,
+        _ => revision,
+    };
+    let sources = rows.iter().map(source_from_row).collect::<Result<_, _>>()?;
+    let response = SourcesResponse {
+        sources,
+        cursor,
+        has_more,
+        missing,
+    };
+    Ok((response, useless))
+}
+
+fn source_from_row(row: &PgRow) -> Result<SyncSource, sqlx::Error> {
+    Ok(SyncSource {
+        id: row.try_get("id")?,
+        entry_id: row.try_get("entry_id")?,
+        name: row.try_get("name")?,
+        size: row.try_get::<i64, _>("size")?.max(0) as u64,
+        hash: row.try_get("hash")?,
+        created_at: row.try_get("created_at")?,
+        updated_at: row.try_get("updated_at")?,
+        deleted_at: row.try_get("deleted_at")?,
+    })
+}
+
+/// Le serveur a-t-il déjà ce fichier pour ce compte ?
+pub async fn has_file(pool: &PgPool, user_id: i64, hash: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM files WHERE user_id = $1 AND hash = $2)")
+        .bind(user_id)
+        .bind(hash)
+        .fetch_one(pool)
+        .await
+}
+
+/// Une source de ce compte attend-elle ce fichier ? Le serveur ne garde rien d'autre.
+pub async fn wants_file(pool: &PgPool, user_id: i64, hash: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+            SELECT 1 FROM sources WHERE user_id = $1 AND hash = $2 AND deleted_at IS NULL)",
+    )
+    .bind(user_id)
+    .bind(hash)
+    .fetch_one(pool)
+    .await
+}
+
+/// Place occupée par les fichiers d'un compte, en octets.
+pub async fn file_bytes(pool: &PgPool, user_id: i64) -> Result<u64, sqlx::Error> {
+    let bytes: i64 =
+        sqlx::query_scalar("SELECT coalesce(sum(size), 0)::BIGINT FROM files WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?;
+    Ok(bytes.max(0) as u64)
+}
+
+pub async fn record_file(
+    pool: &PgPool,
+    user_id: i64,
+    hash: &str,
+    size: u64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO files (user_id, hash, size, created_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, hash) DO NOTHING",
+    )
+    .bind(user_id)
+    .bind(hash)
+    .bind(size as i64)
+    .bind(now_ms())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Le fichier n'est plus sur le disque : un ordinateur qui l'a encore le renverra.
+pub async fn forget_file(pool: &PgPool, user_id: i64, hash: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM files WHERE user_id = $1 AND hash = $2")
+        .bind(user_id)
+        .bind(hash)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 pub fn now_ms() -> i64 {

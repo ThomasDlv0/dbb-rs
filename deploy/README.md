@@ -60,8 +60,12 @@ Une fois une version publiée sur GitHub (tag `vX.Y.Z`) :
 
 ## Sauvegardes
 
-Le service `backup` écrit chaque jour `backups/dbb-AAAA-MM-JJ.sql.gz` et garde les
-14 derniers jours. Pour restaurer dans une base vide :
+Les fichiers joints aux fiches (sources) sont dans `data/files`, un dossier par compte :
+30 Mo au plus par fichier et 5 Go par compte (`DBB_QUOTA_MB` dans `compose.yaml` pour
+changer). Le service `backup` en garde chaque jour une copie dans `data/snapshots`, faite de
+liens vers les mêmes fichiers : elle ne prend de place que pour ce qui a été supprimé depuis.
+
+Il écrit aussi chaque jour `backups/dbb-AAAA-MM-JJ.sql.gz` et garde les 14 derniers jours. Pour restaurer dans une base vide :
 
 ```bash
 gunzip -c backups/dbb-2026-12-15.sql.gz | docker compose exec -T db psql -U dbb -d dbb

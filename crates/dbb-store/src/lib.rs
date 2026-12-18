@@ -5,6 +5,7 @@
 
 mod migrations;
 mod search;
+mod sources;
 mod sync;
 
 use std::path::Path;
@@ -14,6 +15,7 @@ use dbb_types::{normalize_tags, Entry, EntryInput, EntryKind, SearchHit};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 pub use search::build_fts_query;
+pub use sources::{new_id, LocalFile, LocalSource};
 
 /// Résultat des opérations du stockage.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -77,7 +79,7 @@ impl Store {
                 id
             }
             None => {
-                let id = uuid::Uuid::now_v7().to_string();
+                let id = new_id();
                 self.conn.execute(
                     "INSERT INTO entries (id, kind, title, body, tags, created_at, updated_at)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
@@ -101,11 +103,13 @@ impl Store {
 
     /// Supprime la fiche. Elle est seulement marquée supprimée, pour la synchronisation.
     pub fn delete(&self, id: &str) -> Result<()> {
+        let now = now_ms();
         let changed = self.conn.execute(
             "UPDATE entries SET deleted_at = ?2, updated_at = ?2, dirty = 1
              WHERE id = ?1 AND deleted_at IS NULL",
-            params![id, now_ms()],
+            params![id, now],
         )?;
+        self.delete_sources_of(id, now)?;
         if changed == 0 {
             Err(Error::NotFound)
         } else {

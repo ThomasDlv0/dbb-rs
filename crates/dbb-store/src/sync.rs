@@ -108,6 +108,10 @@ impl Store {
                         entry.deleted_at,
                     ],
                 )?;
+                // Supprimée ailleurs, peut-être par un DBB qui ne connaît pas les sources.
+                if let Some(deleted_at) = entry.deleted_at {
+                    self.delete_sources_of(&entry.id, deleted_at)?;
+                }
                 Ok(true)
             }
         }
@@ -117,6 +121,8 @@ impl Store {
     pub fn mark_all_pending(&self) -> Result<()> {
         self.conn
             .execute("UPDATE entries SET dirty = 1 WHERE deleted_at IS NULL", [])?;
+        self.conn
+            .execute("UPDATE sources SET dirty = 1 WHERE deleted_at IS NULL", [])?;
         Ok(())
     }
 }

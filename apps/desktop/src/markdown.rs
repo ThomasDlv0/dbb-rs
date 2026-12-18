@@ -1,5 +1,6 @@
-//! Affichage des fiches : Markdown → HTML sûr, avec un bouton « Copier » sur chaque bloc
-//! de code.
+//! Affichage des fiches : Markdown → HTML sûr. Chaque bloc de code a un bouton « Copier » ;
+//! les commandes sont colorées et ont aussi un bouton « Terminal », qui les écrit dans le
+//! terminal sans les lancer.
 //!
 //! Sécurité : le HTML écrit dans une fiche est affiché comme du texte, les liens autres que
 //! web et e-mail sont neutralisés, et les images deviennent de simples liens.
@@ -7,6 +8,7 @@
 use pulldown_cmark::{html, CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd};
 use wasm_bindgen::JsCast;
 
+use crate::highlight;
 use crate::util::escape_html;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -14,6 +16,9 @@ pub struct Rendered {
     pub html: String,
     /// Contenu de chaque bloc de code, dans l'ordre : le bouton n° i copie `code_blocks[i]`.
     pub code_blocks: Vec<String>,
+    /// Commandes de chaque bloc, pour le bouton « Terminal » ; `None` si le bloc n'en
+    /// contient pas (message d'erreur, JSON…).
+    pub commands: Vec<Option<String>>,
 }
 
 pub fn render(markdown: &str) -> Rendered {
@@ -21,6 +26,7 @@ pub fn render(markdown: &str) -> Rendered {
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     let mut events = Vec::new();
     let mut code_blocks = Vec::new();
+    let mut commands = Vec::new();
     // Bloc de code en cours de lecture : (langage, contenu).
     let mut code: Option<(String, String)> = None;
 
@@ -35,9 +41,16 @@ pub fn render(markdown: &str) -> Rendered {
                 Event::End(TagEnd::CodeBlock) => {
                     if let Some((language, content)) = code.take() {
                         let content = content.trim_end_matches('\n').to_string();
-                        let html = code_block_html(code_blocks.len(), &language, &content);
+                        let command = highlight::commands(&language, &content);
+                        let html = code_block_html(
+                            code_blocks.len(),
+                            &language,
+                            &content,
+                            command.is_some(),
+                        );
                         events.push(Event::Html(html.into()));
                         code_blocks.push(content);
+                        commands.push(command);
                     }
                 }
                 _ => {}
@@ -84,6 +97,7 @@ pub fn render(markdown: &str) -> Rendered {
     Rendered {
         html: html_output,
         code_blocks,
+        commands,
     }
 }
 
@@ -99,19 +113,37 @@ fn safe_url(url: CowStr<'_>) -> CowStr<'_> {
     }
 }
 
-fn code_block_html(index: usize, language: &str, content: &str) -> String {
+fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) -> String {
     let label = if language.is_empty() {
         "code".to_string()
     } else {
         escape_html(language)
     };
+    let number = index + 1;
+    // PowerShell et cmd : pas de bouton « Terminal » hors de Windows (voir le CSS).
+    let class = if highlight::windows_only(language) {
+        "code-block windows-only"
+    } else {
+        "code-block"
+    };
+    let run = if runnable {
+        format!(
+            "<button type=\"button\" class=\"run-button\" data-run=\"{index}\" \
+             title=\"Écrit la commande dans le terminal, sans la lancer\" \
+             aria-label=\"Ouvrir le bloc de code {number} dans le terminal\">\
+             <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 7 5 5-5 5M13 18h6\"/></svg>\
+             Terminal</button>"
+        )
+    } else {
+        String::new()
+    };
     format!(
-        "<div class=\"code-block\"><div class=\"code-head\"><span class=\"code-lang\">{label}</span>\
+        "<div class=\"{class}\"><div class=\"code-head\"><span class=\"code-lang\">{label}</span>\
+         <span class=\"code-actions\">{run}\
          <button type=\"button\" class=\"copy-button\" data-copy=\"{index}\" \
-         aria-label=\"Copier le bloc de code {number}\">Copier</button></div>\
+         aria-label=\"Copier le bloc de code {number}\">Copier</button></span></div>\
          <pre><code>{code}</code></pre></div>",
-        number = index + 1,
-        code = escape_html(content),
+        code = highlight::html(language, content),
     )
 }
 
@@ -119,6 +151,8 @@ fn code_block_html(index: usize, language: &str, content: &str) -> String {
 pub enum ClickAction {
     /// Copier le bloc de code n° `usize`.
     Copy(usize),
+    /// Écrire les commandes du bloc n° `usize` dans le terminal.
+    OpenTerminal(usize),
     /// Ouvrir ce lien dans le navigateur.
     OpenLink(String),
 }
@@ -133,6 +167,13 @@ pub fn click_action(event: &web_sys::MouseEvent) -> Option<ClickAction> {
             .parse()
             .ok()
             .map(ClickAction::Copy);
+    }
+    if let Ok(Some(button)) = target.closest("[data-run]") {
+        return button
+            .get_attribute("data-run")?
+            .parse()
+            .ok()
+            .map(ClickAction::OpenTerminal);
     }
     if let Ok(Some(link)) = target.closest("a[href]") {
         event.prevent_default();
@@ -156,7 +197,26 @@ mod tests {
         assert!(rendered
             .html
             .contains("<span class=\"code-lang\">bash</span>"));
-        assert!(rendered.html.contains("echo &lt;hi&gt;"));
+        assert!(rendered.html.contains("&lt;"));
+        assert!(!rendered.html.contains("<hi>"));
+        assert_eq!(
+            rendered.commands,
+            vec![Some("ls -la".to_string()), Some("echo <hi>".to_string())]
+        );
+        assert!(rendered.html.contains("data-run=\"1\""));
+    }
+
+    #[test]
+    fn messages_have_no_terminal_button() {
+        let rendered = render("```\nerror: failed to push some refs\n```\n");
+        assert_eq!(rendered.commands, vec![None]);
+        assert!(!rendered.html.contains("data-run"));
+        assert!(rendered
+            .html
+            .contains("<span class=\"tok-err\">error:</span>"));
+        assert!(render("```powershell\nGet-Date\n```")
+            .html
+            .contains("windows-only"));
     }
 
     #[test]

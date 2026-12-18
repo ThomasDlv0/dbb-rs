@@ -24,6 +24,13 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 gethostname = "1"
+# Sources des fiches : empreinte des fichiers, texte des documents Word et PowerPoint (des
+# archives ZIP qui contiennent du XML), nom du fichier reçu de l'interface.
+sha2 = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+roxmltree = "0.21"
+percent-encoding = "2"
 
 # Trousseau du système pour les clés d'API (Claude, OpenAI).
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -59,6 +66,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# Commande transmise à PowerShell sans qu'il l'interprète.
+base64 = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

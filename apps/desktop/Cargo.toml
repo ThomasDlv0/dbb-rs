@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+send_wrapper = "0.6"
 dbb-types = { workspace = true }
 serde = { workspace = true }
 base64 = "0.22"
@@ -20,6 +21,7 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "Blob",
+    "BlobPropertyBag",
     "ClipboardEvent",
     "CssStyleDeclaration",
     "DataTransfer",
@@ -32,6 +34,7 @@ web-sys = { version = "0.3", features = [
     "EventTarget",
     "File",
     "FileList",
+    "FilePropertyBag",
     "HtmlElement",
     "HtmlInputElement",
     "HtmlTextAreaElement",
@@ -46,5 +49,6 @@ web-sys = { version = "0.3", features = [
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
     "Storage",
+    "Url",
     "Window",
 ] }

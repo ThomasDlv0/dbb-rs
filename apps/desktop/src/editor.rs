@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use dbb_types::{
     parse_tags, readable_size, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole,
-    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds,
+    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, Source, TerminalOpened,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -15,6 +15,7 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::markdown::{self, ClickAction};
+use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
 use crate::{api, attachments, diff, util};
 
 /// Largeur du panneau IA : par défaut, minimale et maximale, en pixels.
@@ -148,7 +149,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let ai_files_error = RwSignal::new(None::<String>);
     // Des fichiers glissés au-dessus de la fenêtre.
     let dropping = RwSignal::new(false);
+    // Au-dessus du panneau IA, ils vont à la conversation ; ailleurs, aux sources.
+    let dropping_on_ai = RwSignal::new(false);
     let drag_depth = StoredValue::new(0i32);
+
+    // Sources de la fiche, et celle ouverte en aperçu.
+    let source_list = RwSignal::new(Vec::<Source>::new());
+    let viewed = RwSignal::new(None::<String>);
+    let adding = RwSignal::new(0usize);
 
     // Largeur du panneau, réglée en faisant glisser le séparateur.
     let main_ref = NodeRef::<leptos::html::Div>::new();
@@ -255,6 +263,85 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         ai_summary.set(None);
     };
 
+    // La liste des sources enregistrées. Celles d'une fiche neuve attendent dans la page.
+    let refresh_sources = move || {
+        let Some(id) = entry_id.get_untracked() else {
+            return;
+        };
+        spawn_local(async move {
+            if let Ok(found) = api::list_sources(&id).await {
+                source_list.set(found);
+            }
+        });
+    };
+    refresh_sources();
+    api::on_sources_changed(move || {
+        // Pendant un ajout, la liste se met à jour à la fin.
+        if adding.get_untracked() == 0 {
+            refresh_sources();
+        }
+    });
+    let attach_sources = move |files: Vec<SendFile>| {
+        if files.is_empty() {
+            return;
+        }
+        adding.update(|count| *count += 1);
+        spawn_local(async move {
+            let mut problem = None;
+            for file in files {
+                let added = match entry_id.get_untracked() {
+                    Some(id) => api::add_source(&id, &file.0).await,
+                    None => sources::hold(&file.0).inspect(|_| mark_dirty()),
+                };
+                match added {
+                    Ok(source) => source_list.update(|list| list.push(source)),
+                    Err(err) => problem = Some(err),
+                }
+            }
+            adding.update(|count| *count -= 1);
+            refresh_sources();
+            if let Some(err) = problem {
+                show_status(Status::error(err));
+            }
+        });
+    };
+    let remove_source = move |id: String| {
+        if viewed.with_untracked(|viewed| viewed.as_deref() == Some(&*id)) {
+            viewed.set(None);
+        }
+        if entry_id.with_untracked(Option::is_none) {
+            sources::release(&id);
+            source_list.update(|list| list.retain(|source| source.id != id));
+            return;
+        }
+        spawn_local(async move {
+            match api::remove_source(&id).await {
+                Ok(()) => refresh_sources(),
+                Err(err) => show_status(Status::error(err)),
+            }
+        });
+    };
+    let source_editing = Editing {
+        add: Callback::new(attach_sources),
+        remove: Callback::new(remove_source),
+        adding,
+    };
+    // Une capture d'écran ou un fichier collé dans le texte devient une source.
+    let on_paste_source = move |event: ev::ClipboardEvent| {
+        let Some(data) = event.clipboard_data() else {
+            return;
+        };
+        let files = attachments::files(data.files());
+        // Word et Excel copient aussi une image du texte : c'est le texte qu'on veut.
+        let has_text = data
+            .get_data("text/plain")
+            .is_ok_and(|text| !text.is_empty());
+        if !files.is_empty() && !has_text {
+            event.prevent_default();
+            attach_sources(SendFile::all(files));
+        }
+    };
+
     let save = move |close_after: bool| {
         if saving.get_untracked() || loading.get_untracked() {
             return;
@@ -271,13 +358,28 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         spawn_local(async move {
             match api::save_entry(&input).await {
                 Ok(entry) => {
-                    entry_id.set(Some(entry.id));
+                    entry_id.set(Some(entry.id.clone()));
                     if edits.get_value() == edits_at_save {
                         dirty.set(false);
                     }
                     // Enregistrer, c'est garder ce que l'IA a écrit.
                     accept_ai();
-                    if close_after {
+                    // Les fichiers joints avant le premier enregistrement.
+                    let mut problem = None;
+                    for source in source_list.get_untracked() {
+                        let Some(file) = sources::held(&source.id).filter(|_| api::in_app()) else {
+                            continue;
+                        };
+                        match api::add_source(&entry.id, &file).await {
+                            Ok(_) => sources::release(&source.id),
+                            Err(err) => problem = Some(err),
+                        }
+                    }
+                    viewed.set(None);
+                    refresh_sources();
+                    if let Some(err) = problem {
+                        show_status(Status::error(err));
+                    } else if close_after {
                         let _ = api::close_window().await;
                     } else {
                         show_status(Status::ok("Fiche enregistrée"));
@@ -564,7 +666,15 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         ai_files_error.set(None);
     };
 
-    // Glisser des fichiers n'importe où sur la fenêtre les joint à la conversation.
+    // Des fichiers glissés sur le panneau IA vont à la conversation ; partout ailleurs, ils
+    // deviennent des sources de la fiche.
+    let over_ai = move |event: &ev::DragEvent| {
+        event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            .and_then(|element| element.closest(".ai-panel").ok().flatten())
+            .is_some()
+    };
     let on_drag_enter = move |event: ev::DragEvent| {
         if attachments::carries_files(&event) {
             event.prevent_default();
@@ -575,6 +685,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let on_drag_over = move |event: ev::DragEvent| {
         if attachments::carries_files(&event) {
             event.prevent_default();
+            let on_ai = over_ai(&event);
+            if dropping_on_ai.get_untracked() != on_ai {
+                dropping_on_ai.set(on_ai);
+            }
         }
     };
     let on_drag_leave = move |_: ev::DragEvent| {
@@ -589,9 +703,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         dropping.set(false);
         if attachments::carries_files(&event) {
             event.prevent_default();
-            add_files(attachments::files(
-                event.data_transfer().and_then(|transfer| transfer.files()),
-            ));
+            let files =
+                attachments::files(event.data_transfer().and_then(|transfer| transfer.files()));
+            if over_ai(&event) {
+                add_files(files);
+            } else {
+                attach_sources(SendFile::all(files));
+            }
         }
     };
 
@@ -727,6 +845,9 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     });
 
     let _ = window_event_listener(ev::keydown, move |event| {
+        if sources::viewer_key(&event, source_list, viewed) {
+            return;
+        }
         if event.is_composing() {
             return;
         }
@@ -776,6 +897,29 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 });
             }
         }
+        Some(ClickAction::OpenTerminal(index)) => {
+            let command = body.with_untracked(|body| {
+                markdown::render(body)
+                    .commands
+                    .get(index)
+                    .cloned()
+                    .flatten()
+            });
+            if let Some(command) = command {
+                spawn_local(async move {
+                    let status = match api::open_terminal(&command).await {
+                        Ok(TerminalOpened::Typed) => {
+                            Status::ok("Commande écrite dans le terminal : Entrée pour la lancer")
+                        }
+                        Ok(TerminalOpened::Copied) => {
+                            Status::ok("Terminal ouvert : colle la commande")
+                        }
+                        Err(err) => Status::error(err),
+                    };
+                    show_status(status);
+                });
+            }
+        }
         Some(ClickAction::OpenLink(url)) => spawn_local(async move {
             if let Err(err) = api::open_url(&url).await {
                 show_status(Status::error(err));
@@ -818,7 +962,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         >
             {move || dropping.get().then(|| view! {
                 <div class="drop-hint" aria-hidden="true">
-                    <p>"Dépose tes fichiers : ils seront joints à la conversation avec l'IA"</p>
+                    <p>
+                        {move || if dropping_on_ai.get() {
+                            "Dépose tes fichiers : ils seront joints à la conversation avec l'IA"
+                        } else {
+                            "Dépose tes fichiers : ils seront ajoutés aux sources de la fiche"
+                        }}
+                    </p>
                 </div>
             })}
             // Sur le vrai verre de macOS : la capsule du haut (titre, boutons de la fenêtre),
@@ -932,7 +1082,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 class:resizing=move || resizing.get()
                 style=move || format!("--ai-width: {}px", panel_width.get())
             >
-                <div class="editor-body">
+                <div class="editor-body" class:viewing=move || viewed.with(Option::is_some)>
+                    <div class="editor-text">
                     {move || {
                         if preview.get() {
                             let html = body.with(|body| markdown::render(body).html);
@@ -966,6 +1117,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                                         spellcheck="false"
                                         prop:value=move || body.get()
                                         on:scroll=move |_| sync_backdrop()
+                                        on:paste=on_paste_source
                                         on:input=move |event| {
                                             body.set(event_target_value(&event));
                                             mark_dirty();
@@ -976,6 +1128,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                                 .into_any()
                         }
                     }}
+                    </div>
+                    <Show when=move || viewed.with(Option::is_some)>
+                        <SourceViewer list=source_list viewed=viewed />
+                    </Show>
+                    <SourceStrip list=source_list viewed=viewed editing=source_editing />
                 </div>
 
                 <div

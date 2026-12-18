@@ -4,13 +4,18 @@
 //! propre schéma). Sans cette variable, ils sont ignorés.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
 use axum::http::{Request, StatusCode};
 use axum::Router;
+use dbb_server::files::{content_hash, FileStore};
 use dbb_server::{api, auth, db};
-use dbb_types::{EntryKind, SyncEntry, SyncRequest, SyncResponse, SYNC_BATCH};
+use dbb_types::{
+    EntryKind, SourcesRequest, SourcesResponse, SyncEntry, SyncRequest, SyncResponse, SyncSource,
+    SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
+};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
@@ -22,10 +27,21 @@ const PASSWORD: &str = "un mot de passe solide";
 struct TestServer {
     app: Router,
     pool: PgPool,
+    files: PathBuf,
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.files);
+    }
 }
 
 /// Un serveur branché sur un schéma PostgreSQL rien qu'à lui.
 async fn server() -> Option<TestServer> {
+    server_with_quota(api::DEFAULT_QUOTA_BYTES).await
+}
+
+async fn server_with_quota(quota: u64) -> Option<TestServer> {
     let Some(url) = std::env::var("DBB_TEST_DATABASE_URL")
         .ok()
         .filter(|url| !url.is_empty())
@@ -34,6 +50,7 @@ async fn server() -> Option<TestServer> {
         return None;
     };
     let schema = format!("test_{:016x}", rand::random::<u64>());
+    let files = std::env::temp_dir().join(format!("dbb-{schema}"));
     let admin = PgPoolOptions::new()
         .max_connections(1)
         .connect(&url)
@@ -59,9 +76,9 @@ async fn server() -> Option<TestServer> {
     db::migrate(&pool).await.unwrap();
     // Une deuxième fois ne doit rien changer.
     db::migrate(&pool).await.unwrap();
-    let app = api::router(api::AppState::new(pool.clone()))
-        .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4242))));
-    Some(TestServer { app, pool })
+    let state = api::AppState::new(pool.clone(), FileStore::new(&files)).with_quota(quota);
+    let app = api::router(state).layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4242))));
+    Some(TestServer { app, pool, files })
 }
 
 impl TestServer {
@@ -122,6 +139,80 @@ impl TestServer {
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         serde_json::from_value(body).unwrap()
+    }
+}
+
+impl TestServer {
+    /// Envoie ou demande un fichier.
+    async fn file(
+        &self,
+        method: &str,
+        hash: &str,
+        token: Option<&str>,
+        content: &[u8],
+    ) -> (StatusCode, Vec<u8>) {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(format!("/api/v1/files/{hash}"));
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
+        }
+        let request = request.body(Body::from(content.to_vec())).unwrap();
+        let response = self.app.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, bytes.to_vec())
+    }
+
+    async fn sync_sources(
+        &self,
+        token: &str,
+        since: i64,
+        changes: Vec<SyncSource>,
+    ) -> SourcesResponse {
+        let request = SourcesRequest { since, changes };
+        let (status, body) = self
+            .call(
+                "POST",
+                "/api/v1/sources",
+                Some(token),
+                Some(serde_json::to_value(&request).unwrap()),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        serde_json::from_value(body).unwrap()
+    }
+
+    /// Les fichiers vraiment présents sur le disque, tous comptes confondus.
+    fn files_on_disk(&self) -> Vec<String> {
+        let Ok(users) = std::fs::read_dir(&self.files) else {
+            return Vec::new();
+        };
+        users
+            .flat_map(|user| std::fs::read_dir(user.unwrap().path()).unwrap())
+            .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+            .collect()
+    }
+}
+
+fn source(id: &str, content: &[u8], updated_at: i64) -> SyncSource {
+    SyncSource {
+        id: id.into(),
+        entry_id: "fiche-1".into(),
+        name: format!("{id}.pdf"),
+        size: content.len() as u64,
+        hash: content_hash(content),
+        created_at: 1,
+        updated_at,
+        deleted_at: None,
+    }
+}
+
+fn removed(source: &SyncSource) -> SyncSource {
+    SyncSource {
+        updated_at: source.updated_at + 1,
+        deleted_at: Some(source.updated_at + 1),
+        ..source.clone()
     }
 }
 
@@ -449,4 +540,167 @@ async fn changing_the_password_disconnects_computers() {
     assert_eq!(users[0].devices, 0);
     assert!(db::delete_user(&server.pool, "thomas").await.unwrap());
     assert!(!db::delete_user(&server.pool, "thomas").await.unwrap());
+}
+
+#[tokio::test]
+async fn source_files_go_from_one_computer_to_another() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    server.add_user("lea").await;
+    let mac = server.login("thomas", "Mac").await;
+    let pc = server.login("thomas", "PC").await;
+    let lea = server.login("lea", "Portable").await;
+
+    let content = b"%PDF-1.7 cours".to_vec();
+    let pdf = source("cours", &content, 10);
+    let response = server.sync_sources(&mac, 0, vec![pdf.clone()]).await;
+    assert_eq!(response.missing, vec![pdf.hash.clone()]);
+
+    // Pas encore reçu ; un contenu différent de celui annoncé est refusé.
+    let (status, _) = server.file("GET", &pdf.hash, Some(&pc), b"").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = server
+        .file("PUT", &pdf.hash, Some(&mac), b"autre chose")
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Un autre compte ne peut ni l'envoyer, ni déposer un fichier que rien n'attend.
+    let (status, _) = server.file("PUT", &pdf.hash, Some(&lea), &content).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(server.files_on_disk().is_empty());
+
+    for _ in 0..2 {
+        let (status, _) = server.file("PUT", &pdf.hash, Some(&mac), &content).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(server.files_on_disk(), vec![pdf.hash.clone()]);
+
+    let response = server.sync_sources(&pc, 0, vec![]).await;
+    assert_eq!(response.sources, vec![pdf.clone()]);
+    assert!(response.missing.is_empty());
+    let (status, received) = server.file("GET", &pdf.hash, Some(&pc), b"").await;
+    assert_eq!((status, received), (StatusCode::OK, content));
+
+    // Ni un autre compte, ni un inconnu, ni une adresse bricolée.
+    let (status, _) = server.file("GET", &pdf.hash, Some(&lea), b"").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = server.file("GET", &pdf.hash, None, b"").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = server
+        .file("GET", "..%2F..%2Fetc%2Fpasswd", Some(&pc), b"")
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_file_is_erased_with_its_last_source() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+
+    // Le même fichier joint à deux fiches : un seul exemplaire.
+    let (one, two) = (source("un", b"schema", 10), source("deux", b"schema", 10));
+    let first = server
+        .sync_sources(&mac, 0, vec![one.clone(), two.clone()])
+        .await;
+    assert_eq!(first.missing, vec![one.hash.clone()]);
+    server.file("PUT", &one.hash, Some(&mac), b"schema").await;
+
+    server
+        .sync_sources(&mac, first.cursor, vec![removed(&one)])
+        .await;
+    assert_eq!(server.files_on_disk(), vec![one.hash.clone()]);
+    let last = server.sync_sources(&mac, 0, vec![removed(&two)]).await;
+    assert!(server.files_on_disk().is_empty());
+    assert!(last
+        .sources
+        .iter()
+        .all(|source| source.deleted_at.is_some()));
+    assert!(last.missing.is_empty());
+
+    // Une version plus ancienne ne ressuscite pas la source.
+    server.sync_sources(&mac, 0, vec![two]).await;
+    let (status, _) = server.file("PUT", &one.hash, Some(&mac), b"schema").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_file_lost_by_the_server_is_asked_again() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+    let image = source("schema", b"image", 10);
+    server.sync_sources(&mac, 0, vec![image.clone()]).await;
+    server.file("PUT", &image.hash, Some(&mac), b"image").await;
+
+    std::fs::remove_dir_all(&server.files).unwrap();
+    let (status, _) = server.file("GET", &image.hash, Some(&mac), b"").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let response = server.sync_sources(&mac, 0, vec![]).await;
+    assert_eq!(response.missing, vec![image.hash]);
+}
+
+#[tokio::test]
+async fn files_have_a_maximum_size_and_total() {
+    let Some(server) = server_with_quota(10).await else {
+        return;
+    };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+
+    let huge = vec![0u8; SOURCE_SYNC_MAX_BYTES as usize + 1];
+    let (small, big, enormous) = (
+        source("petit", b"12345678", 10),
+        source("grand", b"abcdefgh", 10),
+        source("enorme", &huge, 10),
+    );
+    let changes = vec![small.clone(), big.clone(), enormous.clone()];
+    let response = server.sync_sources(&mac, 0, changes).await;
+    // Le trop gros n'est pas demandé, et refusé si on l'envoie quand même.
+    assert!(!response.missing.contains(&enormous.hash));
+    let (status, _) = server.file("PUT", &enormous.hash, Some(&mac), &huge).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, _) = server
+        .file("PUT", &small.hash, Some(&mac), b"12345678")
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, body) = server.file("PUT", &big.hash, Some(&mac), b"abcdefgh").await;
+    assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
+    assert!(String::from_utf8_lossy(&body).contains("Plus de place"));
+}
+
+#[tokio::test]
+async fn sources_do_not_disturb_older_apps() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+    // Un DBB d'avant les sources ne connaît que /sync.
+    let first = server
+        .sync(&mac, 0, vec![entry("a", "Une fiche", 10)])
+        .await;
+    server
+        .sync_sources(&mac, 0, vec![source("cours", b"x", 10)])
+        .await;
+    let second = server
+        .sync(&mac, first.cursor, vec![entry("b", "Une autre", 20)])
+        .await;
+    assert_eq!(titles(&second), vec!["Une autre"]);
+    assert!(!second.has_more);
+    // Une source malformée est refusée.
+    let bad = SourcesRequest {
+        since: 0,
+        changes: vec![SyncSource {
+            id: "../x".into(),
+            ..source("y", b"y", 1)
+        }],
+    };
+    let (status, _) = server
+        .call(
+            "POST",
+            "/api/v1/sources",
+            Some(&mac),
+            Some(serde_json::to_value(&bad).unwrap()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

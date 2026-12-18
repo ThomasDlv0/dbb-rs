@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Fusionné par Tauri dans l'app : texte affiché quand macOS demande l'accord. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Le bouton « Terminal » d'une fiche écrit la commande dans ton terminal, sans la lancer.</string>
+</dict>
+</plist>

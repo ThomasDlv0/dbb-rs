@@ -4,25 +4,31 @@
 //! - `POST /api/v1/login`  : connecte un ordinateur à un compte et lui donne un jeton.
 //! - `POST /api/v1/logout` : déconnecte l'ordinateur (le jeton ne marche plus).
 //! - `POST /api/v1/sync`   : échange les fiches modifiées.
+//! - `POST /api/v1/sources`: échange les sources modifiées (nom, taille, empreinte).
+//! - `PUT  /api/v1/files/{empreinte}` : reçoit le fichier d'une source.
+//! - `GET  /api/v1/files/{empreinte}` : le renvoie à un autre ordinateur du compte.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, State};
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, State};
 use axum::http::request::Parts;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use dbb_types::{
-    ApiError, LoginRequest, LoginResponse, ServerInfo, SyncEntry, SyncRequest, SyncResponse,
+    is_content_hash, readable_size, ApiError, LoginRequest, LoginResponse, ServerInfo,
+    SourcesRequest, SourcesResponse, SyncEntry, SyncRequest, SyncResponse, SOURCE_SYNC_MAX_BYTES,
     SYNC_API_VERSION, SYNC_BATCH,
 };
 use sqlx::PgPool;
 
 use crate::auth::{self, RateLimiter};
 use crate::db::{self, Device};
+use crate::files::{content_hash, FileStore};
 
 /// Au-delà de 10 mots de passe faux en 15 minutes, une adresse ou un compte attend.
 const MAX_LOGIN_FAILURES: u32 = 10;
@@ -31,19 +37,31 @@ const LOGIN_WINDOW: Duration = Duration::from_secs(15 * 60);
 const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
 const MAX_BODY_CHARS: usize = 1_000_000;
 const MAX_TITLE_CHARS: usize = 500;
+/// Place par défaut pour les fichiers d'un compte : 5 Go.
+pub const DEFAULT_QUOTA_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct AppState {
     pool: PgPool,
     limiter: Arc<RateLimiter>,
+    files: FileStore,
+    quota: u64,
 }
 
 impl AppState {
-    pub fn new(pool: PgPool) -> Self {
+    pub fn new(pool: PgPool, files: FileStore) -> Self {
         Self {
             pool,
             limiter: Arc::new(RateLimiter::new(MAX_LOGIN_FAILURES, LOGIN_WINDOW)),
+            files,
+            quota: DEFAULT_QUOTA_BYTES,
         }
+    }
+
+    /// Change la place accordée aux fichiers de chaque compte.
+    pub fn with_quota(mut self, bytes: u64) -> Self {
+        self.quota = bytes;
+        self
     }
 }
 
@@ -53,6 +71,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/login", post(login))
         .route("/api/v1/logout", post(logout))
         .route("/api/v1/sync", post(sync))
+        .route("/api/v1/sources", post(sync_sources))
+        .route("/api/v1/files/{hash}", get(download_file).put(upload_file))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }
@@ -68,6 +88,9 @@ pub enum Failure {
     WrongCredentials,
     TooManyAttempts,
     BadRequest(String),
+    NotFound(&'static str),
+    /// Plus de place pour les fichiers de ce compte.
+    Full(String),
     Internal,
 }
 
@@ -87,6 +110,8 @@ impl IntoResponse for Failure {
                 "Trop d'essais ratés : réessaie dans un quart d'heure.".into(),
             ),
             Failure::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
+            Failure::NotFound(message) => (StatusCode::NOT_FOUND, message.into()),
+            Failure::Full(message) => (StatusCode::INSUFFICIENT_STORAGE, message),
             Failure::Internal => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Erreur du serveur : réessaie dans un moment.".into(),
@@ -214,6 +239,103 @@ async fn sync(
     }
     let response = db::sync(&state.pool, device.user_id, &request).await?;
     Ok(Json(response))
+}
+
+async fn sync_sources(
+    State(state): State<AppState>,
+    device: Device,
+    Json(request): Json<SourcesRequest>,
+) -> Result<Json<SourcesResponse>, Failure> {
+    if request.changes.len() > SYNC_BATCH {
+        return Err(Failure::BadRequest(format!(
+            "Trop de sources d'un coup : {SYNC_BATCH} au plus."
+        )));
+    }
+    if let Some(problem) = request.changes.iter().find_map(|source| source.problem()) {
+        return Err(Failure::BadRequest(problem.into()));
+    }
+    let (response, useless) = db::sync_sources(&state.pool, device.user_id, &request).await?;
+    state.files.remove(device.user_id, &useless).await;
+    Ok(Json(response))
+}
+
+/// Reçoit le fichier d'une source. Le serveur ne garde que ce qu'une source du compte
+/// attend, et vérifie que le contenu est bien celui annoncé.
+async fn upload_file(
+    State(state): State<AppState>,
+    device: Device,
+    Path(hash): Path<String>,
+    body: Bytes,
+) -> Result<StatusCode, Failure> {
+    let user = device.user_id;
+    if !is_content_hash(&hash) {
+        return Err(Failure::BadRequest("Empreinte de fichier invalide.".into()));
+    }
+    let size = body.len() as u64;
+    if size > SOURCE_SYNC_MAX_BYTES {
+        return Err(Failure::BadRequest(format!(
+            "Fichier trop gros : {} au plus.",
+            readable_size(SOURCE_SYNC_MAX_BYTES)
+        )));
+    }
+    if db::has_file(&state.pool, user, &hash).await? {
+        return Ok(StatusCode::NO_CONTENT);
+    }
+    if !db::wants_file(&state.pool, user, &hash).await? {
+        return Err(Failure::NotFound("Aucune source n'attend ce fichier."));
+    }
+    if db::file_bytes(&state.pool, user).await? + size > state.quota {
+        return Err(Failure::Full(format!(
+            "Plus de place pour tes sources sur le serveur ({} au plus).",
+            readable_size(state.quota)
+        )));
+    }
+    let content = body.clone();
+    let actual = tokio::task::spawn_blocking(move || content_hash(&content))
+        .await
+        .map_err(|_| Failure::Internal)?;
+    if actual != hash {
+        return Err(Failure::BadRequest(
+            "Fichier abîmé pendant l'envoi : il repartira au prochain échange.".into(),
+        ));
+    }
+    state.files.write(user, &hash, &body).await.map_err(disk)?;
+    db::record_file(&state.pool, user, &hash, size).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Renvoie le fichier d'une source à un ordinateur du même compte.
+async fn download_file(
+    State(state): State<AppState>,
+    device: Device,
+    Path(hash): Path<String>,
+) -> Result<Response, Failure> {
+    const ABSENT: Failure = Failure::NotFound("Ce fichier n'est pas encore sur le serveur.");
+    if !is_content_hash(&hash) || !db::has_file(&state.pool, device.user_id, &hash).await? {
+        return Err(ABSENT);
+    }
+    match state.files.read(device.user_id, &hash).await {
+        Ok(bytes) => Ok((
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::CONTENT_DISPOSITION, "attachment"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::CACHE_CONTROL, "private, no-store"),
+            ],
+            bytes,
+        )
+            .into_response()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            db::forget_file(&state.pool, device.user_id, &hash).await?;
+            Err(ABSENT)
+        }
+        Err(err) => Err(disk(err)),
+    }
+}
+
+fn disk(err: std::io::Error) -> Failure {
+    tracing::error!("fichiers : {err}");
+    Failure::Internal
 }
 
 /// Une fiche envoyée doit être raisonnable : l'app ne produit jamais le contraire.

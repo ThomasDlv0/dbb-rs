@@ -9,10 +9,12 @@ mod attachments;
 mod diff;
 mod editor;
 mod glass;
+mod highlight;
 mod kinds;
 mod markdown;
 mod palette;
 mod settings;
+mod sources;
 mod util;
 
 fn main() {

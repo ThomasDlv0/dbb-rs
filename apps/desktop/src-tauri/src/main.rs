@@ -9,10 +9,13 @@ mod appearance;
 mod commands;
 mod glass;
 mod kinds;
+mod office;
 mod secrets;
 mod shortcut;
+mod sources;
 mod state;
 mod sync;
+mod terminal;
 mod tray;
 mod updater;
 mod windows;
@@ -101,6 +104,15 @@ fn main() {
             commands::close_window,
             commands::copy_text,
             commands::open_url,
+            commands::open_terminal,
+            commands::list_sources,
+            commands::add_source,
+            commands::remove_source,
+            commands::source_bytes,
+            commands::source_text,
+            commands::open_source,
+            commands::reveal_source,
+            commands::enlarge_palette,
             commands::get_settings,
             commands::set_shortcut,
             commands::set_autostart,

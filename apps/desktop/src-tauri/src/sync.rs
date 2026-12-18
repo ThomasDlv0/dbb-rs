@@ -5,6 +5,9 @@
 //! ordinateurs arrivent ici : au démarrage, à l'ouverture de la barre de recherche et
 //! toutes les cinq minutes. Sans connexion, DBB marche comme avant, hors ligne.
 //!
+//! Les sources des fiches suivent : d'abord leur nom, puis les fichiers (30 Mo au plus) que
+//! le serveur ou cet ordinateur n'a pas encore.
+//!
 //! Le jeton de connexion est rangé dans le trousseau du système, jamais dans la base.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -13,14 +16,15 @@ use std::time::Duration;
 
 use dbb_store::Store;
 use dbb_types::{
-    ApiError, LoginRequest, LoginResponse, ServerInfo, SyncRequest, SyncResponse, SyncStatus,
-    SYNC_API_VERSION, SYNC_BATCH,
+    ApiError, LoginRequest, LoginResponse, ServerInfo, SourcesRequest, SourcesResponse,
+    SyncRequest, SyncResponse, SyncStatus, SOURCE_SYNC_MAX_BYTES, SYNC_API_VERSION, SYNC_BATCH,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::secrets;
+use crate::sources::{self, SourceFiles, SOURCES_EVENT};
 use crate::state::AppState;
 use crate::tray;
 
@@ -30,12 +34,17 @@ const USERNAME_SETTING: &str = "sync_username";
 /// Compte avec lequel cette base a été synchronisée : en changer renvoie tout.
 const ACCOUNT_SETTING: &str = "sync_account";
 const CURSOR_SETTING: &str = "sync_cursor";
+/// Les sources ont leur propre avancée : un DBB mis à jour les reçoit toutes, même s'il a
+/// déjà reçu les fiches.
+const SOURCES_CURSOR_SETTING: &str = "sync_sources_cursor";
 const LAST_SYNC_SETTING: &str = "sync_last";
 /// Synchronisation régulière, en plus de celles déclenchées par les modifications.
 const INTERVAL: Duration = Duration::from_secs(5 * 60);
 /// À l'ouverture de la barre de recherche, on récupère les nouveautés si la dernière
 /// synchronisation date de plus d'une minute.
 const STALE_AFTER_MS: i64 = 60_000;
+/// Un fichier de 30 Mo peut prendre plusieurs minutes sur une connexion lente.
+const FILE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// Événements envoyés à l'interface.
 pub const STATUS_EVENT: &str = "sync-status";
 pub const ENTRIES_EVENT: &str = "entries-changed";
@@ -50,6 +59,7 @@ pub struct SyncState {
 struct RunStatus {
     syncing: bool,
     error: Option<String>,
+    sources_unsupported: bool,
 }
 
 impl SyncState {
@@ -72,6 +82,7 @@ pub fn start(app: &AppHandle) {
 }
 
 fn run_loop(app: &AppHandle, wake: &Receiver<()>) {
+    sources::clean(app);
     // Première synchronisation peu après le démarrage.
     let mut timeout = Duration::from_secs(3);
     loop {
@@ -110,11 +121,15 @@ pub fn request_if_stale(app: &AppHandle) {
 
 /// L'état de la synchronisation, pour les Réglages.
 pub fn status(app: &AppHandle) -> SyncStatus {
-    let (syncing, error) = app
+    let (syncing, error, sources_unsupported) = app
         .try_state::<SyncState>()
         .map(|state| {
             let status = state.status();
-            (status.syncing, status.error.clone())
+            (
+                status.syncing,
+                status.error.clone(),
+                status.sources_unsupported,
+            )
         })
         .unwrap_or_default();
     let pending = app
@@ -130,6 +145,7 @@ pub fn status(app: &AppHandle) -> SyncStatus {
         last_sync: setting(app, LAST_SYNC_SETTING).and_then(|value| value.parse().ok()),
         pending,
         error,
+        sources_unsupported,
     }
 }
 
@@ -154,13 +170,20 @@ fn run_once(app: &AppHandle) {
     set_run_status(app, true, None);
     let result = tauri::async_runtime::block_on(exchange(app));
     match result {
-        Ok(changed) => {
+        Ok(outcome) => {
             set_setting(app, LAST_SYNC_SETTING, &now_ms().to_string());
-            if changed {
+            if outcome.entries_changed {
                 let _ = app.emit(ENTRIES_EVENT, ());
                 tray::refresh(app);
             }
-            set_run_status(app, false, None);
+            if outcome.sources_changed {
+                let _ = app.emit(SOURCES_EVENT, ());
+                sources::clean(app);
+            }
+            if let Some(state) = app.try_state::<SyncState>() {
+                state.status().sources_unsupported = outcome.sources_unsupported;
+            }
+            set_run_status(app, false, outcome.problem);
         }
         Err(SyncError::Disconnected(message)) => {
             // Jeton refusé (mot de passe changé, ordinateur déconnecté depuis le
@@ -177,17 +200,157 @@ fn run_once(app: &AppHandle) {
     }
 }
 
-async fn exchange(app: &AppHandle) -> Result<bool, SyncError> {
+/// Ce qu'un échange a changé sur cet ordinateur.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Outcome {
+    entries_changed: bool,
+    sources_changed: bool,
+    /// Le serveur est trop ancien pour les sources.
+    sources_unsupported: bool,
+    /// Un fichier n'est pas passé ; tout le reste est synchronisé.
+    problem: Option<String>,
+}
+
+async fn exchange(app: &AppHandle) -> Result<Outcome, SyncError> {
     let server = setting(app, SERVER_SETTING).ok_or_else(not_connected)?;
     let token = token().ok_or_else(not_connected)?;
     let client = client()?;
-    exchange_with(
-        app.state::<AppState>().store_lock(),
+    let state = app.state::<AppState>();
+    let entries_changed = exchange_with(state.store_lock(), &client, &server, &token).await?;
+    let mut outcome = exchange_sources(
+        state.store_lock(),
+        &SourceFiles::of(app),
         &client,
         &server,
         &token,
     )
-    .await
+    .await?;
+    outcome.entries_changed = entries_changed;
+    Ok(outcome)
+}
+
+/// Échange les sources, puis leurs fichiers : envoie ceux que le serveur attend, et reçoit
+/// ceux qui manquent ici. Un fichier refusé n'empêche pas les autres de passer.
+async fn exchange_sources(
+    store: &Mutex<Store>,
+    files: &SourceFiles,
+    client: &reqwest::Client,
+    server: &str,
+    token: &str,
+) -> Result<Outcome, SyncError> {
+    let mut outcome = Outcome::default();
+    // Un document modifié ici avec son app part avec le reste.
+    let live = lock(store)?.live_sources()?;
+    outcome.sources_changed =
+        sources::notice_edits(store, files, &live).map_err(SyncError::Failed)?;
+
+    let mut since = lock(store)?
+        .setting(SOURCES_CURSOR_SETTING)?
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let missing = loop {
+        let changes = lock(store)?.pending_sources(SYNC_BATCH)?;
+        let sent = changes.len();
+        let request = SourcesRequest { since, changes };
+        let response = client
+            .post(format!("{server}/api/v1/sources"))
+            .bearer_auth(token)
+            .json(&request)
+            .send()
+            .await
+            .map_err(network_error)?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            outcome.sources_unsupported = true;
+            return Ok(outcome);
+        }
+        let response: SourcesResponse = read(response).await?;
+        {
+            let store = lock(store)?;
+            store.mark_sources_sent(&request.changes)?;
+            for source in &response.sources {
+                outcome.sources_changed |= store.apply_remote_source(source)?;
+            }
+            since = response.cursor;
+            store.set_setting(SOURCES_CURSOR_SETTING, &since.to_string())?;
+        }
+        if !response.has_more && sent < SYNC_BATCH {
+            break response.missing;
+        }
+    };
+
+    let live = lock(store)?.live_sources()?;
+    let small = |size: u64| size <= SOURCE_SYNC_MAX_BYTES;
+    for hash in &missing {
+        let here = live.iter().find(|local| {
+            local.is_current() && local.source.hash == *hash && small(local.source.size)
+        });
+        let Some(Ok(bytes)) = here.map(|local| std::fs::read(files.path(&local.source))) else {
+            // Un autre ordinateur l'enverra.
+            continue;
+        };
+        let response = client
+            .put(format!("{server}/api/v1/files/{hash}"))
+            .bearer_auth(token)
+            .timeout(FILE_TIMEOUT)
+            .body(bytes)
+            .send()
+            .await
+            .map_err(network_error)?;
+        if let Err(err) = check(response).await {
+            outcome.keep(err)?;
+        }
+    }
+    for local in &live {
+        let source = &local.source;
+        if local.is_current() && files.path(source).is_file() || !small(source.size) {
+            continue;
+        }
+        let response = client
+            .get(format!("{server}/api/v1/files/{}", source.hash))
+            .bearer_auth(token)
+            .timeout(FILE_TIMEOUT)
+            .send()
+            .await
+            .map_err(network_error)?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            // L'ordinateur qui l'a ajouté ne l'a pas encore envoyé.
+            continue;
+        }
+        let bytes = match check(response).await {
+            Ok(response) => response.bytes().await.map_err(network_error)?,
+            Err(err) => {
+                outcome.keep(err)?;
+                continue;
+            }
+        };
+        if sources::content_hash(&bytes) != source.hash {
+            outcome.problem = Some(format!(
+                "« {} » est arrivé abîmé : il sera redemandé au prochain échange.",
+                source.name
+            ));
+            continue;
+        }
+        let written = files
+            .write(&source.id, &source.name, &bytes)
+            .map_err(|err| SyncError::Failed(format!("Impossible de ranger un fichier : {err}")))?;
+        sources::mark_downloaded(&files.path(source));
+        lock(store)?.set_source_file(&source.id, &written)?;
+        outcome.sources_changed = true;
+    }
+    Ok(outcome)
+}
+
+impl Outcome {
+    /// Retient un fichier refusé. Un ordinateur déconnecté arrête tout.
+    fn keep(&mut self, err: SyncError) -> Result<(), SyncError> {
+        match err {
+            SyncError::Failed(message) => {
+                self.problem = Some(message);
+                Ok(())
+            }
+            disconnected => Err(disconnected),
+        }
+    }
 }
 
 /// Envoie les modifications locales et récupère celles du serveur, par lots. Renvoie
@@ -272,9 +435,11 @@ pub async fn login(
         let state = app.state::<AppState>();
         let store = state.store()?;
         store.mark_all_pending().map_err(|err| err.to_string())?;
-        store
-            .set_setting(CURSOR_SETTING, "0")
-            .map_err(|err| err.to_string())?;
+        for cursor in [CURSOR_SETTING, SOURCES_CURSOR_SETTING] {
+            store
+                .set_setting(cursor, "0")
+                .map_err(|err| err.to_string())?;
+        }
         store
             .set_setting(ACCOUNT_SETTING, &account)
             .map_err(|err| err.to_string())?;
@@ -370,12 +535,18 @@ async fn post<B: Serialize, R: DeserializeOwned>(
 }
 
 async fn read<R: DeserializeOwned>(response: reqwest::Response) -> Result<R, SyncError> {
+    let text = check(response).await?.text().await.map_err(network_error)?;
+    serde_json::from_str(&text)
+        .map_err(|_| SyncError::Failed("Réponse inattendue du serveur.".into()))
+}
+
+/// La réponse si le serveur a accepté, sinon son message d'erreur.
+async fn check(response: reqwest::Response) -> Result<reqwest::Response, SyncError> {
     let status = response.status();
-    let text = response.text().await.map_err(network_error)?;
     if status.is_success() {
-        return serde_json::from_str(&text)
-            .map_err(|_| SyncError::Failed("Réponse inattendue du serveur.".into()));
+        return Ok(response);
     }
+    let text = response.text().await.map_err(network_error)?;
     let message = serde_json::from_str::<ApiError>(&text)
         .map(|error| error.error)
         .unwrap_or_else(|_| format!("Erreur du serveur (code {}).", status.as_u16()));
@@ -532,7 +703,8 @@ mod tests {
             .unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let app = dbb_server::api::router(dbb_server::api::AppState::new(pool));
+        let files = dbb_server::files::FileStore::new(std::env::temp_dir().join(&name));
+        let app = dbb_server::api::router(dbb_server::api::AppState::new(pool, files));
         tokio::spawn(async move {
             axum::serve(
                 listener,
@@ -555,6 +727,14 @@ mod tests {
     struct Computer {
         store: Mutex<Store>,
         token: String,
+        files: SourceFiles,
+        folder: std::path::PathBuf,
+    }
+
+    impl Drop for Computer {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
     }
 
     impl Computer {
@@ -570,10 +750,48 @@ mod tests {
                     .await
                     .ok()
                     .unwrap();
+            let folder = std::env::temp_dir().join(format!("dbb-{name}-{:x}", rand_suffix()));
             Self {
                 store: Mutex::new(Store::open_in_memory().unwrap()),
                 token: response.token,
+                files: SourceFiles::new(&folder),
+                folder,
             }
+        }
+
+        async fn sync_sources(&self, server: &str) -> Outcome {
+            let client = client().ok().unwrap();
+            exchange_sources(&self.store, &self.files, &client, server, &self.token)
+                .await
+                .ok()
+                .expect("échange des sources")
+        }
+
+        /// Joint un fichier, comme l'app quand on le glisse sur une fiche.
+        fn attach(&self, entry_id: &str, name: &str, content: &[u8]) -> String {
+            let id = dbb_store::new_id();
+            let file = self.files.write(&id, name, content).unwrap();
+            let store = self.store.lock().unwrap();
+            store
+                .add_source(&id, entry_id, name, content.len() as u64, &file.hash)
+                .unwrap();
+            store.set_source_file(&id, &file).unwrap();
+            id
+        }
+
+        /// Nom et contenu de chaque fichier d'une fiche ; `None` s'il n'est pas ici.
+        fn sources(&self, entry_id: &str) -> Vec<(String, Option<Vec<u8>>)> {
+            let sources = self.store.lock().unwrap().sources(entry_id).unwrap();
+            sources
+                .into_iter()
+                .map(|local| {
+                    let content = local
+                        .is_current()
+                        .then(|| std::fs::read(self.files.path(&local.source)).ok())
+                        .flatten();
+                    (local.source.name, content)
+                })
+                .collect()
         }
 
         async fn sync(&self, server: &str) -> bool {
@@ -656,5 +874,85 @@ mod tests {
         let tower = Computer::connect(&server, "Tour").await;
         assert!(tower.sync(&server).await);
         assert_eq!(tower.titles(), vec!["Version du PC, plus récente"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sources_follow_their_entry_from_one_computer_to_another() {
+        let Some(server) = start_server().await else {
+            eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
+            return;
+        };
+        let mac = Computer::connect(&server, "Mac").await;
+        let pc = Computer::connect(&server, "PC").await;
+        let entry = mac.save(None, "Cours réseau");
+        let pdf = mac.attach(&entry, "cours.pdf", b"%PDF version 1");
+        let image = mac.attach(&entry, "sch\u{e9}ma.png", b"image");
+        mac.sync(&server).await;
+        assert_eq!(mac.sync_sources(&server).await, Outcome::default());
+
+        // Le PC reçoit les fichiers, avec leur nom et leur contenu.
+        pc.sync(&server).await;
+        assert!(pc.sync_sources(&server).await.sources_changed);
+        assert_eq!(
+            pc.sources(&entry),
+            vec![
+                ("cours.pdf".to_string(), Some(b"%PDF version 1".to_vec())),
+                ("sch\u{e9}ma.png".to_string(), Some(b"image".to_vec())),
+            ]
+        );
+        // Rien de neuf : rien ne bouge.
+        assert_eq!(pc.sync_sources(&server).await, Outcome::default());
+
+        // Le PC ouvre le PDF, l'annote et l'enregistre : le Mac reçoit la nouvelle version.
+        std::thread::sleep(Duration::from_millis(20));
+        let on_pc = pc.store.lock().unwrap().source(&pdf).unwrap().unwrap();
+        std::fs::write(
+            pc.files.path(&on_pc.source),
+            b"%PDF version 2, annot\xc3\xa9e",
+        )
+        .unwrap();
+        assert!(pc.sync_sources(&server).await.sources_changed);
+        assert!(mac.sync_sources(&server).await.sources_changed);
+        assert_eq!(
+            mac.sources(&entry)[0].1.as_deref(),
+            Some("%PDF version 2, annotée".as_bytes())
+        );
+
+        // Un fichier effacé par erreur dans le Finder revient.
+        let on_mac = mac.store.lock().unwrap().source(&image).unwrap().unwrap();
+        std::fs::remove_file(mac.files.path(&on_mac.source)).unwrap();
+        mac.sync_sources(&server).await;
+        assert_eq!(mac.sources(&entry)[1].1.as_deref(), Some(&b"image"[..]));
+
+        // Trop gros pour le serveur : le PC voit son nom, pas son contenu.
+        let big = vec![7u8; SOURCE_SYNC_MAX_BYTES as usize + 1];
+        mac.attach(&entry, "video.mov", &big);
+        assert_eq!(mac.sync_sources(&server).await.problem, None);
+        pc.sync_sources(&server).await;
+        assert_eq!(pc.sources(&entry)[2], ("video.mov".to_string(), None));
+
+        // Retirée d'un côté, elle l'est de l'autre ; la fiche supprimée emporte le reste.
+        mac.store.lock().unwrap().remove_source(&image).unwrap();
+        mac.sync_sources(&server).await;
+        pc.sync_sources(&server).await;
+        assert_eq!(pc.sources(&entry).len(), 2);
+        pc.store.lock().unwrap().delete(&entry).unwrap();
+        pc.sync(&server).await;
+        pc.sync_sources(&server).await;
+        mac.sync(&server).await;
+        mac.sync_sources(&server).await;
+        assert!(mac.store.lock().unwrap().live_sources().unwrap().is_empty());
+
+        // Un ordinateur ajouté plus tard ne reçoit rien de ce qui a été supprimé.
+        let tower = Computer::connect(&server, "Tour").await;
+        tower.sync(&server).await;
+        tower.sync_sources(&server).await;
+        assert!(tower
+            .store
+            .lock()
+            .unwrap()
+            .live_sources()
+            .unwrap()
+            .is_empty());
     }
 }

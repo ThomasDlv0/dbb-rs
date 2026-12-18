@@ -39,11 +39,14 @@ Renomme les types de fiche (ici, « Note de cours » devient « Fiche de révisi
 - **Barre de recherche globale** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt+Espace</kbd> sur Windows et Linux. Le raccourci se change en un clic dans le menu de l'icône ou dans les Réglages, qui permettent aussi d'enregistrer n'importe quelle autre combinaison.
 - **Recherche instantanée** dans les titres, contenus et tags, sans tenir compte des accents ni des majuscules : `cert` trouve « certificat », `#docker` filtre par tag.
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
+- **Un bouton « Terminal » sur chaque commande** : il ouvre le terminal et y écrit la commande, sans la lancer. Tu la relis, puis Entrée. Sur Mac, il utilise Terminal, ou iTerm s'il est déjà ouvert (macOS demande ton accord la première fois) ; sous Windows, PowerShell ; sous Linux, le terminal s'ouvre avec la commande dans le presse-papiers.
+- **Des sources sur chaque fiche** : joins un PDF, une image, un Word, un PowerPoint ou n'importe quel fichier, avec le bouton « Joindre », en le glissant sur la fiche ou en collant une capture d'écran. Les sources restent épinglées en bas de la fiche, dans l'éditeur comme dans la barre de recherche, et un clic en ouvre l'aperçu : images, PDF, texte, et le contenu des documents Word et PowerPoint. « Ouvrir » les ouvre avec leur app ; si tu modifies le fichier, DBB garde la nouvelle version. Un programme (`.exe`, `.dmg`, `.sh`…) n'est jamais lancé, seulement montré dans son dossier.
+- **Commandes et messages en couleurs** : la commande, ses options, les chemins et les variables se distinguent d'un coup d'œil, et les erreurs et avertissements d'un message ressortent.
 - **Trois types de fiches** : problème → solution, note de cours, commande. Tu peux les renommer et changer leur modèle (le texte de départ d'une nouvelle fiche) dans Réglages → Fiches : l'éditeur, la recherche et l'assistant IA suivent. Ces noms restent sur l'ordinateur ; les fiches déjà écrites ne changent pas. Le contenu s'écrit en Markdown, avec aperçu.
 - **Assistant IA** dans l'éditeur (bouton IA de la barre d'outils, ou <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd>), avec **Claude ou ChatGPT** au choix :
   - un panneau de conversation sur tout le côté droit de la fiche, qui garde le fil tant qu'elle est ouverte. Tire le séparateur pour régler sa largeur : DBB la retient, et un double-clic revient à la largeur par défaut ;
   - colle des notes brutes, un message d'erreur ou la sortie d'une commande, demande une modification (« ajoute la cause », « plus court ») ou pose une question : l'IA rédige ou modifie la fiche, ou répond simplement. Ce qu'elle a écrit est **surligné** (fond bleuté et barre dans la marge) : tu gardes ou tu annules en un clic ;
-  - le bouton **+** joint des images (PNG, JPEG, GIF, WebP), des PDF ou des fichiers texte ; tu peux aussi les glisser sur la fiche ou coller une capture d'écran (<kbd>⌘/Ctrl</kbd> + <kbd>V</kbd>). L'IA les lit et ils restent dans la conversation, sans être enregistrés nulle part : 20 fichiers et 32 Mo au plus par conversation ;
+  - le bouton **+** joint des images (PNG, JPEG, GIF, WebP), des PDF ou des fichiers texte ; tu peux aussi les glisser sur le panneau de l'IA ou y coller une capture d'écran (<kbd>⌘/Ctrl</kbd> + <kbd>V</kbd>). L'IA les lit et ils restent dans la conversation, sans être enregistrés nulle part : 20 fichiers et 32 Mo au plus par conversation ;
   - il faut une clé d'API [Claude](https://platform.claude.com/settings/keys) ou [OpenAI](https://platform.openai.com/api-keys), rangée dans le trousseau du système. L'API est facturée à l'usage, à part des abonnements Claude et ChatGPT. Le fournisseur et le modèle se choisissent dans Réglages → Assistant IA, avec le coût estimé par message ; le coût réel s'affiche sous chaque réponse.
 - **Menu de l'icône** (barre des menus sur Mac, zone de notification ailleurs) : rechercher, nouvelle fiche, choix du raccourci, lancement à l'ouverture de session, nombre de fiches, accès à la base. `dbb --settings` ouvre directement les Réglages, `dbb --new` une nouvelle fiche.
 - **Fonctionne hors ligne** : les fiches sont dans une base SQLite sur ton ordinateur. La [synchronisation](#synchroniser-tes-ordinateurs) entre ordinateurs est facultative.
@@ -99,7 +102,7 @@ La synchronisation est facultative : sans elle, DBB marche entièrement en local
 1. Installe un serveur DBB : le guide [deploy/README.md](deploy/README.md) explique tout (Docker Compose, PostgreSQL, nginx pour le HTTPS, sauvegardes). Personne ne peut s'inscrire seul : c'est l'administrateur du serveur qui crée les comptes.
 2. Dans DBB, ouvre Réglages → Synchro et connecte-toi avec l'adresse du serveur, ton identifiant et ton mot de passe.
 
-Ensuite, chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant. Le jeton de connexion est rangé dans le trousseau du système, avec tes clés d'API.
+Ensuite, chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant. Les sources des fiches suivent aussi, jusqu'à 30 Mo par fichier ; un fichier plus gros reste sur l'ordinateur où tu l'as ajouté, et les autres ne voient que son nom. Il faut pour cela un serveur à jour (0.4.8 ou plus). Le jeton de connexion est rangé dans le trousseau du système, avec tes clés d'API.
 
 ## Développement
 
@@ -172,6 +175,8 @@ Dans une base SQLite (`dbb.sqlite3`), dans le dossier de données de l'app :
 - macOS : `~/Library/Application Support/io.github.thomasdlv0.dbb/`
 - Windows : `%APPDATA%\io.github.thomasdlv0.dbb\`
 - Linux : `~/.local/share/io.github.thomasdlv0.dbb/`
+
+Les fichiers joints aux fiches (sources) sont à côté, dans `sources/`, avec leur vrai nom.
 
 Ne range ni mots de passe ni clés d'API dans tes fiches.
 

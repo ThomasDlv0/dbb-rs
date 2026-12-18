@@ -5,15 +5,20 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    SearchHit, Settings, SyncStatus, UpdateStatus,
+    SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened, UpdateStatus,
 };
-use tauri::{AppHandle, State, WebviewWindow};
+use percent_encoding::percent_decode_str;
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::sources::SOURCES_EVENT;
 use crate::state::AppState;
-use crate::{ai, appearance, glass, kinds, shortcut, sync, tray, updater, windows};
+use crate::{
+    ai, appearance, glass, kinds, shortcut, sources, sync, terminal, tray, updater, windows,
+};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -96,6 +101,102 @@ pub async fn close_window(window: WebviewWindow) -> CommandResult<()> {
 #[tauri::command]
 pub async fn copy_text(app: AppHandle, text: String) -> CommandResult<()> {
     app.clipboard().write_text(text).map_err(message)
+}
+
+/// Les sources (fichiers joints) d'une fiche.
+#[tauri::command]
+pub async fn list_sources(app: AppHandle, entry: String) -> CommandResult<Vec<Source>> {
+    blocking(move || sources::list(&app, &entry)).await
+}
+
+/// Joint un fichier à une fiche. Le contenu arrive tel quel, pas en JSON : la fiche et le nom
+/// du fichier sont dans les en-têtes.
+#[tauri::command]
+pub async fn add_source(app: AppHandle, request: Request<'_>) -> CommandResult<Source> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(|value| percent_decode_str(value).decode_utf8_lossy().into_owned())
+            .ok_or_else(|| "Fichier illisible.".to_string())
+    };
+    let (entry, name) = (header("x-entry")?, header("x-name")?);
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Fichier illisible.".into());
+    };
+    let bytes = bytes.clone();
+    blocking(move || {
+        let source = sources::add(&app, &entry, &name, &bytes)?;
+        sources_changed(&app);
+        Ok(source)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remove_source(app: AppHandle, id: String) -> CommandResult<()> {
+    blocking(move || {
+        sources::remove(&app, &id)?;
+        sources_changed(&app);
+        Ok(())
+    })
+    .await
+}
+
+/// Le contenu d'une image ou d'un PDF, pour son aperçu.
+#[tauri::command]
+pub async fn source_bytes(app: AppHandle, id: String) -> CommandResult<Response> {
+    blocking(move || sources::bytes(&app, &id))
+        .await
+        .map(Response::new)
+}
+
+/// Le texte d'un document ou d'un fichier texte, pour son aperçu.
+#[tauri::command]
+pub async fn source_text(app: AppHandle, id: String) -> CommandResult<SourceText> {
+    blocking(move || sources::text(&app, &id)).await
+}
+
+/// Ouvre une source avec son app (Aperçu, Word…).
+#[tauri::command]
+pub async fn open_source(app: AppHandle, id: String) -> CommandResult<()> {
+    blocking(move || sources::open(&app, &id)).await
+}
+
+/// Montre une source dans le Finder ou l'Explorateur.
+#[tauri::command]
+pub async fn reveal_source(app: AppHandle, id: String) -> CommandResult<()> {
+    blocking(move || sources::reveal(&app, &id)).await
+}
+
+/// Agrandit la barre de recherche le temps d'un aperçu, puis lui rend sa taille.
+#[tauri::command]
+pub async fn enlarge_palette(app: AppHandle, large: bool) -> CommandResult<()> {
+    windows::enlarge_palette(&app, large);
+    Ok(())
+}
+
+/// Lire, écrire ou convertir un gros fichier ne doit pas retenir les autres commandes.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> CommandResult<T> + Send + 'static,
+) -> CommandResult<T> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(message)?
+}
+
+/// Prévient les fenêtres, et envoie le changement au serveur.
+fn sources_changed(app: &AppHandle) {
+    let _ = app.emit(SOURCES_EVENT, ());
+    sync::request(app);
+}
+
+/// Écrit une commande de fiche dans le terminal du système, sans la lancer.
+#[tauri::command]
+pub async fn open_terminal(app: AppHandle, command: String) -> CommandResult<TerminalOpened> {
+    // La première fois, macOS demande l'accord : la commande attend la réponse.
+    blocking(move || terminal::open(&app, &command)).await
 }
 
 /// Ouvre un lien d'une fiche dans le navigateur. Seuls les liens web et e-mail sont permis.

@@ -3,12 +3,13 @@
 
 use std::time::Duration;
 
-use dbb_types::{Entry, Kinds, SearchHit};
+use dbb_types::{Entry, Kinds, SearchHit, Source, TerminalOpened};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use crate::markdown::{self, ClickAction};
+use crate::sources::{self, SourceStrip, SourceViewer};
 use crate::{api, util};
 
 const RESULT_LIMIT: u32 = 50;
@@ -27,6 +28,10 @@ pub fn Palette() -> impl IntoView {
     // Numéros de requête : une réponse arrivée après une plus récente est ignorée.
     let search_version = StoredValue::new(0u64);
     let preview_version = StoredValue::new(0u64);
+    // Sources de la fiche affichée, et celle ouverte en aperçu.
+    let source_list = RwSignal::new(Vec::<Source>::new());
+    let viewed = RwSignal::new(None::<String>);
+    let viewing = Memo::new(move |_| viewed.with(Option::is_some));
 
     let run_search = move || {
         let text = query.get_untracked();
@@ -60,16 +65,24 @@ pub fn Palette() -> impl IntoView {
         let id = hits.with(|list| list.get(selected.get()).map(|hit| hit.id.clone()));
         preview_version.update_value(|version| *version += 1);
         let version = preview_version.get_value();
+        // Une autre fiche : l'aperçu de source se ferme.
+        let same = preview.with_untracked(|shown| shown.as_ref().map(|entry| entry.id.clone()));
+        if same != id {
+            viewed.set(None);
+        }
         let Some(id) = id else {
             preview.set(None);
             rendered.set(markdown::Rendered::default());
+            source_list.set(Vec::new());
             return;
         };
         spawn_local(async move {
             let entry = api::get_entry(&id).await.ok().flatten();
+            let found = api::list_sources(&id).await.unwrap_or_default();
             if preview_version.get_value() != version {
                 return;
             }
+            source_list.set(found);
             rendered.set(
                 entry
                     .as_ref()
@@ -78,6 +91,32 @@ pub fn Palette() -> impl IntoView {
             );
             preview.set(entry);
         });
+    });
+
+    // Une source ajoutée, retirée, ou arrivée d'un autre ordinateur.
+    api::on_sources_changed(move || {
+        let Some(id) = preview.with_untracked(|shown| shown.as_ref().map(|entry| entry.id.clone()))
+        else {
+            return;
+        };
+        let version = preview_version.get_value();
+        spawn_local(async move {
+            let found = api::list_sources(&id).await.unwrap_or_default();
+            if preview_version.get_value() == version {
+                source_list.set(found);
+            }
+        });
+    });
+    // Pendant un aperçu, la barre s'agrandit ; ensuite, le curseur revient dans le champ.
+    Effect::new(move |previous: Option<bool>| {
+        let open = viewing.get();
+        if previous.is_some_and(|previous| previous != open) {
+            spawn_local(api::enlarge_palette(open));
+            if let Some(input) = input_ref.get_untracked().filter(|_| !open) {
+                let _ = input.focus();
+            }
+        }
+        open
     });
 
     // Garde la ligne sélectionnée visible quand on se déplace au clavier.
@@ -153,7 +192,12 @@ pub fn Palette() -> impl IntoView {
     };
 
     let _ = window_event_listener(ev::keydown, move |event| {
-        if event.is_composing() {
+        if event.is_composing() || sources::viewer_key(&event, source_list, viewed) {
+            return;
+        }
+        // Dans l'aperçu ou sur une source, Entrée actionne le bouton choisi.
+        if viewing.get_untracked() || (event.key() == "Enter" && sources::on_source_button(&event))
+        {
             return;
         }
         let primary = util::primary_modifier(&event);
@@ -202,6 +246,7 @@ pub fn Palette() -> impl IntoView {
     // À chaque apparition, la barre arrive avec une petite animation.
     let appear = RwSignal::new(true);
     api::on_palette_shown(move || {
+        viewed.set(None);
         if let Some(input) = input_ref.get_untracked() {
             let _ = input.focus();
             input.select();
@@ -220,7 +265,10 @@ pub fn Palette() -> impl IntoView {
 
     // Revenir sur la fenêtre remet aussi le curseur dans le champ.
     let _ = window_event_listener(ev::focus, move |_| {
-        if let Some(input) = input_ref.get_untracked() {
+        if let Some(input) = input_ref
+            .get_untracked()
+            .filter(|_| !viewing.get_untracked())
+        {
             let _ = input.focus();
         }
     });
@@ -238,6 +286,22 @@ pub fn Palette() -> impl IntoView {
                     rendered.with_untracked(|rendered| rendered.code_blocks.get(index).cloned())
                 {
                     copy(code);
+                }
+            }
+            Some(ClickAction::OpenTerminal(index)) => {
+                let command = rendered
+                    .with_untracked(|rendered| rendered.commands.get(index).cloned().flatten());
+                if let Some(command) = command {
+                    spawn_local(async move {
+                        // Écrite dans le terminal : il passe devant, rien d'autre à dire.
+                        match api::open_terminal(&command).await {
+                            Ok(TerminalOpened::Typed) => {}
+                            Ok(TerminalOpened::Copied) => {
+                                toast.set(Some("Terminal ouvert : colle la commande".to_string()));
+                            }
+                            Err(err) => error.set(Some(err)),
+                        }
+                    });
                 }
             }
             Some(ClickAction::OpenLink(url)) => spawn_local(async move {
@@ -321,7 +385,7 @@ pub fn Palette() -> impl IntoView {
                 </button>
             </div>
 
-            <div class="palette-panel" data-glass="">
+            <div class="palette-panel" data-glass="" class:viewing=move || viewing.get()>
             {move || error.get().map(|message| view! { <p class="error-banner" role="alert">{message}</p> })}
 
             {move || {
@@ -340,14 +404,24 @@ pub fn Palette() -> impl IntoView {
                                         .collect_view()
                                 }}
                             </ul>
-                            <section class="preview" aria-label="Aperçu de la fiche" on:click=on_preview_click>
-                                {move || preview.get().map(|entry| preview_view(entry, rendered, kinds))}
-                            </section>
+                            <div class="preview-pane">
+                                <section class="preview" aria-label="Aperçu de la fiche" on:click=on_preview_click>
+                                    {move || preview.get().map(|entry| preview_view(entry, rendered, kinds))}
+                                </section>
+                                // Hors de la partie qui défile : toujours visible.
+                                <Show when=move || source_list.with(|list| !list.is_empty())>
+                                    <SourceStrip list=source_list viewed=viewed />
+                                </Show>
+                            </div>
                         </div>
                     }
                     .into_any()
                 }
             }}
+
+            <Show when=move || viewing.get()>
+                <SourceViewer list=source_list viewed=viewed with_strip=true />
+            </Show>
 
             <footer class="hints">
                 <span><kbd>"↑"</kbd><kbd>"↓"</kbd>" naviguer"</span>

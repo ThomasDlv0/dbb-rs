@@ -31,11 +31,17 @@ services:
     environment:
       DATABASE_URL: postgres://dbb:${POSTGRES_PASSWORD}@db:5432/dbb
       DBB_LISTEN: 0.0.0.0:8080
+      DBB_FILES_DIR: /files
+    # Les fichiers joints aux fiches (sources). Le dossier appartient à l'utilisateur 10001
+    # de l'image : deploy.sh s'en occupe.
+    volumes:
+      - ./data/files:/files
     # Seulement en local : nginx est la seule porte d'entrée depuis internet.
     ports:
       - "127.0.0.1:14080:8080"
 
-  # Sauvegarde de la base chaque jour, gardée 14 jours dans ./backups.
+  # Sauvegarde chaque jour, gardée 14 jours : la base dans ./backups, les fichiers joints
+  # dans ./data/snapshots (des liens vers les mêmes fichiers : aucune place en plus).
   backup:
     image: postgres:16-bookworm
     restart: unless-stopped
@@ -46,12 +52,25 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./backups:/backups
+      - ./data:/data
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         while true; do
-          file=/backups/dbb-$$(date +%Y-%m-%d).sql.gz
+          day=$$(date +%Y-%m-%d)
+          file=/backups/dbb-$$day.sql.gz
           pg_dump -h db -U dbb -d dbb --no-owner | gzip > "$$file.tmp" && mv "$$file.tmp" "$$file"
           find /backups -name 'dbb-*.sql.gz' -mtime +14 -delete
+          if [ -d /data/files ]; then
+            mkdir -p /data/snapshots
+            rm -rf /data/snapshots/.nouveau
+            # Un fichier renommé pendant la copie ne doit pas empêcher la sauvegarde.
+            cp -al /data/files /data/snapshots/.nouveau || true
+            rm -rf "/data/snapshots/$$day"
+            mv /data/snapshots/.nouveau "/data/snapshots/$$day"
+            ls -1 /data/snapshots | sort | head -n -14 | while read -r old; do
+              rm -rf "/data/snapshots/$$old"
+            done
+          fi
           sleep 86400
         done

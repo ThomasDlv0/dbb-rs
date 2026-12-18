@@ -1,0 +1,506 @@
+//! Les sources d'une fiche : la rangée épinglée en bas, toujours visible, et l'aperçu d'un
+//! fichier quand on clique dessus (image, PDF, Word, PowerPoint, texte).
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+
+use dbb_types::{extension, launches_code, readable_size, Source, SourceKind, SOURCE_MAX_BYTES};
+use leptos::ev;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use wasm_bindgen::JsCast;
+
+use crate::{api, highlight, markdown, util};
+
+/// Ajouter et retirer des sources, dans l'éditeur.
+#[derive(Clone, Copy)]
+pub struct Editing {
+    /// Joint les fichiers choisis à la fiche.
+    pub add: Callback<Vec<SendFile>>,
+    /// Retire une source, d'après son identifiant.
+    pub remove: Callback<String>,
+    /// Nombre de fichiers en cours d'ajout.
+    pub adding: RwSignal<usize>,
+}
+
+/// Un fichier choisi par l'utilisateur. La page n'a qu'un seul fil : il ne change jamais de
+/// mains, même si les signaux de Leptos demandent de le promettre.
+#[derive(Clone)]
+pub struct SendFile(pub send_wrapper::SendWrapper<web_sys::File>);
+
+impl SendFile {
+    pub fn all(files: Vec<web_sys::File>) -> Vec<Self> {
+        files
+            .into_iter()
+            .map(|file| Self(send_wrapper::SendWrapper::new(file)))
+            .collect()
+    }
+}
+
+thread_local! {
+    /// Fichiers que la page garde elle-même : ceux d'une fiche pas encore enregistrée, et
+    /// tous ceux du mode démo.
+    static HELD: RefCell<HashMap<String, web_sys::File>> = RefCell::default();
+    static NEXT: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Garde un fichier en attendant que la fiche soit enregistrée.
+pub fn hold(file: &web_sys::File) -> Result<Source, String> {
+    let size = file.size().max(0.0) as u64;
+    if size == 0 {
+        return Err(format!("« {} » est vide.", file.name()));
+    }
+    if size > SOURCE_MAX_BYTES {
+        return Err(format!(
+            "« {} » est trop gros : {} au plus par fichier.",
+            file.name(),
+            readable_size(SOURCE_MAX_BYTES)
+        ));
+    }
+    let id = format!("attente-{}", NEXT.replace(NEXT.get() + 1));
+    HELD.with(|held| held.borrow_mut().insert(id.clone(), file.clone()));
+    Ok(Source {
+        id,
+        name: file.name(),
+        size,
+        here: true,
+    })
+}
+
+/// Le fichier gardé par la page pour cette source, s'il y en a un.
+pub fn held(id: &str) -> Option<web_sys::File> {
+    HELD.with(|held| held.borrow().get(id).cloned())
+}
+
+pub fn release(id: &str) {
+    HELD.with(|held| held.borrow_mut().remove(id));
+}
+
+/// L'étiquette d'un fichier : son extension, en quatre lettres au plus.
+fn badge(name: &str) -> String {
+    let extension = extension(name).to_uppercase();
+    match extension.as_str() {
+        "" => "FICHIER".into(),
+        "JPEG" => "JPG".into(),
+        "MARKDOWN" => "MD".into(),
+        _ => extension.chars().take(4).collect(),
+    }
+}
+
+fn badge_class(name: &str) -> &'static str {
+    match SourceKind::of(name) {
+        SourceKind::Image => "source-badge image",
+        SourceKind::Pdf => "source-badge pdf",
+        SourceKind::Document => "source-badge document",
+        SourceKind::Text => "source-badge text",
+        SourceKind::Other => "source-badge",
+    }
+}
+
+/// La rangée des sources. Un clic ouvre l'aperçu ; dans l'éditeur, on peut aussi en ajouter et
+/// en retirer.
+#[component]
+pub fn SourceStrip(
+    list: RwSignal<Vec<Source>>,
+    /// Identifiant de la source affichée en aperçu.
+    viewed: RwSignal<Option<String>>,
+    #[prop(optional)] editing: Option<Editing>,
+) -> impl IntoView {
+    // Retirer demande deux clics : le premier pose la question.
+    let confirming = RwSignal::new(None::<String>);
+    let input_ref = NodeRef::<leptos::html::Input>::new();
+    let chip = move |source: Source| {
+        let id = StoredValue::new(source.id.clone());
+        let current = move || viewed.with(|viewed| viewed.as_deref() == Some(&*id.read_value()));
+        let asked = move || confirming.with(|asked| asked.as_deref() == Some(&*id.read_value()));
+        let name = source.name.clone();
+        let size = readable_size(source.size);
+        let title = if source.here {
+            format!("{name} · {size}")
+        } else {
+            format!("{name} · {size} · pas sur cet ordinateur")
+        };
+        let remove_label = format!("Retirer {name}");
+        view! {
+            <li class="source-chip" class:current=current class:away=!source.here>
+                <button
+                    type="button"
+                    class="source-open"
+                    title=title
+                    aria-pressed=move || current().to_string()
+                    on:click=move |_| {
+                        let id = id.get_value();
+                        viewed.update(|viewed| {
+                            *viewed = (viewed.as_ref() != Some(&id)).then_some(id);
+                        });
+                    }
+                >
+                    <span class=badge_class(&name) aria-hidden="true">{badge(&name)}</span>
+                    <span class="source-name">{name.clone()}</span>
+                </button>
+                {editing.map(|editing| view! {
+                    <button
+                        type="button"
+                        class="source-remove"
+                        class:asked=asked
+                        title=remove_label.clone()
+                        aria-label=move || if asked() { "Confirmer le retrait".to_string() } else { remove_label.clone() }
+                        on:click=move |_| {
+                            if asked() {
+                                confirming.set(None);
+                                editing.remove.run(id.get_value());
+                            } else {
+                                confirming.set(Some(id.get_value()));
+                                set_timeout(move || confirming.set(None), std::time::Duration::from_secs(3));
+                            }
+                        }
+                    >
+                        {move || if asked() { "Retirer ?" } else { "×" }}
+                    </button>
+                })}
+            </li>
+        }
+    };
+    view! {
+        <div class="source-strip" role="group" aria-label="Sources de la fiche">
+            <svg class="source-clip" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m21 11.5-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.6-8.6a3.7 3.7 0 0 1 5.3 5.3l-8.6 8.5a1.9 1.9 0 0 1-2.7-2.6l8-7.9" />
+            </svg>
+            <ul class="source-list">
+                <For each=move || list.get() key=|source| (source.id.clone(), source.here, source.size) children=chip />
+            </ul>
+            {editing.map(|editing| view! {
+                {move || list.with(Vec::is_empty).then(|| view! {
+                    <span class="source-hint">"Glisse ici un PDF, une image, un Word…"</span>
+                })}
+                <input
+                    type="file"
+                    multiple
+                    class="sr-only"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    node_ref=input_ref
+                    on:change=move |event| {
+                        let files = crate::attachments::take_input_files(&event);
+                        editing.add.run(SendFile::all(files));
+                    }
+                />
+                <button
+                    type="button"
+                    class="button small source-add"
+                    disabled=move || editing.adding.get() != 0
+                    on:click=move |_| {
+                        if let Some(input) = input_ref.get_untracked() {
+                            input.click();
+                        }
+                    }
+                >
+                    {move || if editing.adding.get() == 0 { "Joindre" } else { "Ajout…" }}
+                </button>
+            })}
+        </div>
+    }
+}
+
+/// Ce que montre l'aperçu.
+#[derive(Clone, PartialEq)]
+enum Shown {
+    Loading,
+    /// Adresse d'une image gardée en mémoire par la page.
+    Image(String),
+    Pdf(String),
+    Markdown(String),
+    /// Texte déjà échappé et coloré.
+    Text(String),
+    /// Pas d'aperçu : on explique pourquoi, et on propose de l'ouvrir.
+    Nothing(String),
+}
+
+/// L'aperçu d'une source. Échap le ferme, ← et → passent d'une source à l'autre.
+#[component]
+pub fn SourceViewer(
+    list: RwSignal<Vec<Source>>,
+    viewed: RwSignal<Option<String>>,
+    /// Répète la rangée des sources sous l'aperçu (quand elle n'est plus visible ailleurs).
+    #[prop(optional)]
+    with_strip: bool,
+) -> impl IntoView {
+    let shown = RwSignal::new(Shown::Loading);
+    let zoomed = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    let close_ref = NodeRef::<leptos::html::Button>::new();
+    let version = StoredValue::new(0u64);
+    // Adresse mémoire à libérer quand on passe à autre chose.
+    let address = StoredValue::new(None::<String>);
+    let release = move || {
+        if let Some(url) = address.try_update_value(Option::take).flatten() {
+            let _ = web_sys::Url::revoke_object_url(&url);
+        }
+    };
+    let source = Memo::new(move |_| {
+        let id = viewed.get()?;
+        list.with(|list| list.iter().find(|source| source.id == id).cloned())
+    });
+
+    Effect::new(move |_| {
+        version.update_value(|version| *version += 1);
+        let current = version.get_value();
+        release();
+        error.set(None);
+        zoomed.set(false);
+        shown.set(Shown::Loading);
+        let Some(source) = source.get() else { return };
+        spawn_local(async move {
+            let next = load(&source).await;
+            let url = match &next {
+                Shown::Image(url) | Shown::Pdf(url) => Some(url.clone()),
+                _ => None,
+            };
+            if version.try_get_value() != Some(current) {
+                // Fermé ou remplacé entre-temps.
+                if let Some(url) = url {
+                    let _ = web_sys::Url::revoke_object_url(&url);
+                }
+                return;
+            }
+            address.set_value(url);
+            shown.set(next);
+        });
+    });
+    on_cleanup(release);
+    Effect::new(move |_| {
+        if let Some(button) = close_ref.get() {
+            let _ = button.focus();
+        }
+    });
+
+    let act = move |open: bool| {
+        let Some(source) = source.get_untracked() else {
+            return;
+        };
+        spawn_local(async move {
+            let done = if open {
+                api::open_source(&source.id).await
+            } else {
+                api::reveal_source(&source.id).await
+            };
+            if let Err(err) = done {
+                error.set(Some(err));
+            }
+        });
+    };
+    let several = move || list.with(|list| list.len() > 1);
+    let folder_label = match util::platform() {
+        "mac" => "Afficher dans le Finder",
+        "windows" => "Afficher dans l'Explorateur",
+        _ => "Afficher dans le dossier",
+    };
+
+    view! {
+        <section
+            class="source-viewer"
+            role="dialog"
+            aria-label=move || source.with(|source| {
+                source.as_ref().map(|source| format!("Aperçu de {}", source.name)).unwrap_or_default()
+            })
+        >
+            <header class="source-viewer-head">
+                {move || several().then(|| view! {
+                    <button type="button" class="icon-button small" aria-label="Source précédente" title="Source précédente (←)" on:click=move |_| step(list, viewed, -1)>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+                    </button>
+                    <button type="button" class="icon-button small" aria-label="Source suivante" title="Source suivante (→)" on:click=move |_| step(list, viewed, 1)>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+                    </button>
+                })}
+                {move || source.get().map(|source| view! {
+                    <span class=badge_class(&source.name) aria-hidden="true">{badge(&source.name)}</span>
+                    <strong class="source-viewer-name" title=source.name.clone()>{source.name.clone()}</strong>
+                    <span class="source-size">{readable_size(source.size)}</span>
+                    <span class="source-viewer-actions">
+                        <button type="button" class="button small" on:click=move |_| act(false)>{folder_label}</button>
+                        // Un programme n'est jamais lancé depuis une fiche : on le montre seulement.
+                        {(!launches_code(&source.name)).then(|| view! {
+                            <button type="button" class="button small primary" on:click=move |_| act(true)>"Ouvrir"</button>
+                        })}
+                    </span>
+                })}
+                <button
+                    type="button"
+                    node_ref=close_ref
+                    class="icon-button small"
+                    aria-label="Fermer l'aperçu"
+                    title="Fermer l'aperçu (Échap)"
+                    on:click=move |_| viewed.set(None)
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </header>
+            {move || error.get().map(|message| view! { <p class="error-banner" role="alert">{message}</p> })}
+            <div class="source-viewer-body" aria-live="polite">
+                {move || match shown.get() {
+                    Shown::Loading => view! { <p class="source-message">"Ouverture…"</p> }.into_any(),
+                    Shown::Image(url) => view! {
+                        <button
+                            type="button"
+                            class="source-image"
+                            class:zoomed=move || zoomed.get()
+                            title=move || if zoomed.get() { "Voir l'image entière" } else { "Voir en taille réelle" }
+                            on:click=move |_| zoomed.update(|zoomed| *zoomed = !*zoomed)
+                        >
+                            <img
+                                src=url
+                                alt=move || source.with(|source| source.as_ref().map(|source| source.name.clone()))
+                                on:error=move |_| shown.set(Shown::Nothing(
+                                    "Cet ordinateur ne sait pas afficher ce format d'image ici.".into(),
+                                ))
+                            />
+                        </button>
+                    }
+                        .into_any(),
+                    Shown::Pdf(url) => view! { <iframe class="source-pdf" title="Document PDF" src=url></iframe> }.into_any(),
+                    Shown::Markdown(html) => view! { <div class="markdown source-document" inner_html=html on:click=open_links></div> }.into_any(),
+                    Shown::Text(html) => view! { <pre class="source-text" inner_html=html></pre> }.into_any(),
+                    Shown::Nothing(message) => view! { <p class="source-message">{message}</p> }.into_any(),
+                }}
+            </div>
+            {with_strip.then(|| view! {
+                <Show when=several>
+                    <SourceStrip list=list viewed=viewed />
+                </Show>
+            })}
+        </section>
+    }
+}
+
+/// Les liens d'un document s'ouvrent dans le navigateur, jamais dans la fenêtre de DBB.
+fn open_links(event: ev::MouseEvent) {
+    match markdown::click_action(&event) {
+        Some(markdown::ClickAction::OpenLink(url)) => spawn_local(async move {
+            let _ = api::open_url(&url).await;
+        }),
+        Some(markdown::ClickAction::Copy(_)) => {
+            // Le texte du bloc est à côté du bouton : pas besoin de relire le document.
+            let code = event
+                .target()
+                .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                .and_then(|target| target.closest(".code-block").ok().flatten())
+                .and_then(|block| block.query_selector("code").ok().flatten())
+                .and_then(|code| code.text_content());
+            if let Some(code) = code {
+                spawn_local(async move {
+                    let _ = api::copy_text(&code).await;
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Prépare l'aperçu d'un fichier.
+async fn load(source: &Source) -> Shown {
+    let kind = SourceKind::of(&source.name);
+    // La vue web de Linux n'a pas de lecteur de PDF.
+    if kind == SourceKind::Other || (kind == SourceKind::Pdf && util::platform() == "linux") {
+        return Shown::Nothing(
+            "Pas d'aperçu pour ce genre de fichier : ouvre-le avec son app.".into(),
+        );
+    }
+    let result = match kind {
+        SourceKind::Image => api::source_url(source, image_type(&source.name))
+            .await
+            .map(Shown::Image),
+        SourceKind::Pdf => api::source_url(source, "application/pdf")
+            .await
+            // Sans les barres d'outils du lecteur, la page en largeur.
+            .map(|url| Shown::Pdf(format!("{url}#toolbar=0&view=FitH"))),
+        _ => api::source_text(source).await.map(|content| {
+            if content.markdown {
+                Shown::Markdown(markdown::render(&content.text).html)
+            } else {
+                Shown::Text(highlight::html(&extension(&source.name), &content.text))
+            }
+        }),
+    };
+    result.unwrap_or_else(Shown::Nothing)
+}
+
+fn image_type(name: &str) -> &'static str {
+    match extension(name).as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "avif" => "image/avif",
+        "heic" | "heif" => "image/heic",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "tif" | "tiff" => "image/tiff",
+        _ => "image/png",
+    }
+}
+
+/// Passe à la source précédente ou suivante, en boucle.
+fn step(list: RwSignal<Vec<Source>>, viewed: RwSignal<Option<String>>, by: i64) {
+    let next = list.with_untracked(|list| {
+        let current = viewed.get_untracked()?;
+        let index = list.iter().position(|source| source.id == current)? as i64;
+        let next = (index + by).rem_euclid(list.len() as i64);
+        list.get(next as usize).map(|source| source.id.clone())
+    });
+    if next.is_some() {
+        viewed.set(next);
+    }
+}
+
+/// Une touche pendant l'aperçu : Échap le ferme, ← et → changent de source. Renvoie vrai si
+/// la touche a servi à ça.
+pub fn viewer_key(
+    event: &ev::KeyboardEvent,
+    list: RwSignal<Vec<Source>>,
+    viewed: RwSignal<Option<String>>,
+) -> bool {
+    if viewed.with_untracked(Option::is_none) {
+        return false;
+    }
+    let typing = event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .is_some_and(|element| matches!(element.tag_name().as_str(), "INPUT" | "TEXTAREA"));
+    match event.key().as_str() {
+        "Escape" => viewed.set(None),
+        "ArrowLeft" if !typing => step(list, viewed, -1),
+        "ArrowRight" if !typing => step(list, viewed, 1),
+        _ => return false,
+    }
+    event.prevent_default();
+    true
+}
+
+/// La touche vise-t-elle un bouton de la rangée ou de l'aperçu ? Entrée doit alors l'actionner,
+/// pas copier la commande de la fiche.
+pub fn on_source_button(event: &ev::KeyboardEvent) -> bool {
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .and_then(|element| {
+            element
+                .closest(".source-strip, .source-viewer")
+                .ok()
+                .flatten()
+        })
+        .is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn badges_stay_short() {
+        assert_eq!(badge("cours.pdf"), "PDF");
+        assert_eq!(badge("photo.jpeg"), "JPG");
+        assert_eq!(badge("page.webarchive"), "WEBA");
+        assert_eq!(badge("LISEZMOI"), "FICHIER");
+    }
+}

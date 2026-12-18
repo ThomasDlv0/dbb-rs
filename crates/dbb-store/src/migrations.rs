@@ -59,6 +59,28 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL
     );
     "#,
+    // 2 : sources des fiches (fichiers joints). Les fichiers eux-mêmes sont à côté de la base.
+    r#"
+    CREATE TABLE sources (
+        id          TEXT    PRIMARY KEY,
+        entry_id    TEXT    NOT NULL,
+        name        TEXT    NOT NULL,
+        size        INTEGER NOT NULL,
+        -- Empreinte SHA-256 du contenu.
+        hash        TEXT    NOT NULL,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        deleted_at  INTEGER,
+        -- 1 si la source a changé depuis le dernier envoi au serveur.
+        dirty       INTEGER NOT NULL DEFAULT 1,
+        -- Le fichier présent sur cet ordinateur (jamais synchronisé) : l'empreinte et la date
+        -- de ce qui y est écrit, pour remarquer qu'il a été modifié avec une autre app.
+        file_hash   TEXT,
+        file_mtime  INTEGER
+    );
+
+    CREATE INDEX sources_by_entry ON sources (entry_id);
+    "#,
 ];
 
 /// Applique les migrations manquantes.

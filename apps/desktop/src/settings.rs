@@ -1679,6 +1679,11 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                             {state_line}
                         </p>
                         {move || sync_error().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
+                        {move || sync.with(|sync| sync.as_ref().is_some_and(|sync| sync.sources_unsupported)).then(|| view! {
+                            <p class="help">
+                                "Les sources (fichiers joints aux fiches) restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Elles partiront dès qu'il sera à jour."
+                            </p>
+                        })}
                         <div class="row">
                             <button type="button" class="button" disabled=syncing on:click=sync_now>"Synchroniser maintenant"</button>
                             <button type="button" class="button" on:click=disconnect>"Se déconnecter"</button>

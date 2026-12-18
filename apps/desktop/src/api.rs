@@ -6,18 +6,28 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, SearchHit, Settings, SyncStatus, UpdateStatus,
+    GlassStyle, Kinds, SearchHit, Settings, Source, SourceKind, SourceText, SyncStatus,
+    TerminalOpened, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
 
-use crate::util;
+use crate::{sources, util};
 
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke, catch)]
     async fn tauri_invoke(command: &str, args: JsValue) -> Result<JsValue, JsValue>;
+
+    /// Avec un contenu binaire et des en-têtes, sans passer par du JSON.
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke, catch)]
+    async fn tauri_invoke_raw(
+        command: &str,
+        content: &JsValue,
+        options: &JsValue,
+    ) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "event"], js_name = listen, catch)]
     async fn tauri_listen(
@@ -84,6 +94,11 @@ pub fn on_kinds_changed(callback: impl Fn(Kinds) + 'static) {
     });
 }
 
+/// Les sources d'une fiche ont changé, ici ou sur un autre ordinateur.
+pub fn on_sources_changed(callback: impl Fn() + 'static) {
+    listen("sources-changed", move |_| callback());
+}
+
 /// Des fiches sont arrivées d'un autre ordinateur.
 pub fn on_entries_changed(callback: impl Fn() + 'static) {
     listen("entries-changed", move |_| callback());
@@ -106,15 +121,140 @@ async fn call<A: Serialize, R: DeserializeOwned>(command: &str, args: &A) -> Res
     let args = args
         .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
         .map_err(|err| err.to_string())?;
-    let value = tauri_invoke(command, args).await.map_err(|err| {
-        err.as_string()
-            .unwrap_or_else(|| "Erreur inattendue.".to_string())
-    })?;
+    let value = tauri_invoke(command, args).await.map_err(error_text)?;
     serde_wasm_bindgen::from_value(value).map_err(|err| err.to_string())
+}
+
+fn error_text(err: JsValue) -> String {
+    err.as_string()
+        .unwrap_or_else(|| "Erreur inattendue.".to_string())
 }
 
 #[derive(Serialize)]
 struct NoArgs {}
+
+// ---------------------------------------------------------------------------------------
+// Sources d'une fiche
+// ---------------------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct SourceId<'a> {
+    id: &'a str,
+}
+
+pub async fn list_sources(entry: &str) -> Result<Vec<Source>, String> {
+    if !in_app() {
+        return Ok(demo::sources(entry));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        entry: &'a str,
+    }
+    call("list_sources", &Args { entry }).await
+}
+
+/// Joint un fichier à une fiche enregistrée. Son contenu va droit du disque à l'app native.
+pub async fn add_source(entry: &str, file: &web_sys::File) -> Result<Source, String> {
+    if !in_app() {
+        return sources::hold(file).inspect(|source| demo::add_source(entry, source));
+    }
+    let content = JsFuture::from(file.array_buffer())
+        .await
+        .map_err(|_| format!("Impossible de lire « {} ».", file.name()))?;
+    let headers = js_sys::Object::new();
+    for (name, value) in [("x-entry", entry.to_string()), ("x-name", file.name())] {
+        let value = js_sys::encode_uri_component(&value);
+        let _ = js_sys::Reflect::set(&headers, &name.into(), &value);
+    }
+    let options = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&options, &"headers".into(), &headers);
+    let content = js_sys::Uint8Array::new(&content);
+    let value = tauri_invoke_raw("add_source", &content, &options)
+        .await
+        .map_err(error_text)?;
+    serde_wasm_bindgen::from_value(value).map_err(|err| err.to_string())
+}
+
+pub async fn remove_source(id: &str) -> Result<(), String> {
+    if !in_app() {
+        demo::remove_source(id);
+        return Ok(());
+    }
+    call("remove_source", &SourceId { id }).await
+}
+
+/// Adresse en mémoire du contenu d'une source, pour l'afficher. À libérer ensuite.
+pub async fn source_url(source: &Source, media_type: &str) -> Result<String, String> {
+    let unreadable = |_| "Impossible d'afficher ce fichier.".to_string();
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type(media_type);
+    let content: JsValue = match sources::held(&source.id) {
+        Some(file) => file.into(),
+        None if !in_app() => return Err("Fichier indisponible en mode démo.".into()),
+        None => {
+            let args = SourceId { id: &source.id }
+                .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+                .map_err(|err| err.to_string())?;
+            tauri_invoke("source_bytes", args)
+                .await
+                .map_err(error_text)?
+        }
+    };
+    let parts = js_sys::Array::of1(&content);
+    let blob =
+        web_sys::Blob::new_with_blob_sequence_and_options(&parts, &options).map_err(unreadable)?;
+    web_sys::Url::create_object_url_with_blob(&blob).map_err(unreadable)
+}
+
+pub async fn source_text(source: &Source) -> Result<SourceText, String> {
+    if let Some(file) = sources::held(&source.id) {
+        if SourceKind::of(&source.name) != SourceKind::Text {
+            return Err("L'aperçu de ce document sera là une fois la fiche enregistrée.".into());
+        }
+        let text = JsFuture::from(file.text())
+            .await
+            .ok()
+            .and_then(|text| text.as_string())
+            .ok_or("Impossible de lire ce fichier.")?;
+        let markdown = source.name.to_lowercase().ends_with(".md");
+        return Ok(SourceText { text, markdown });
+    }
+    call("source_text", &SourceId { id: &source.id }).await
+}
+
+/// Ouvre une source avec son app.
+pub async fn open_source(id: &str) -> Result<(), String> {
+    on_disk(id)?;
+    call("open_source", &SourceId { id }).await
+}
+
+/// Montre une source dans le Finder ou l'Explorateur.
+pub async fn reveal_source(id: &str) -> Result<(), String> {
+    on_disk(id)?;
+    call("reveal_source", &SourceId { id }).await
+}
+
+fn on_disk(id: &str) -> Result<(), String> {
+    if !in_app() {
+        return Err("En mode démo, les fichiers restent dans la page.".into());
+    }
+    match sources::held(id) {
+        Some(_) => Err("Enregistre d'abord la fiche.".into()),
+        None => Ok(()),
+    }
+}
+
+/// Agrandit la barre de recherche pendant un aperçu, ou lui rend sa taille.
+pub async fn enlarge_palette(large: bool) {
+    if !in_app() {
+        return;
+    }
+    #[derive(Serialize)]
+    struct Args {
+        large: bool,
+    }
+    let _: Result<(), String> = call("enlarge_palette", &Args { large }).await;
+}
 
 pub async fn search(query: &str, limit: u32) -> Result<Vec<SearchHit>, String> {
     if !in_app() {
@@ -222,6 +362,18 @@ pub async fn copy_text(text: &str) -> Result<(), String> {
         text: &'a str,
     }
     call("copy_text", &Args { text }).await
+}
+
+/// Écrit une commande dans le terminal du système, sans la lancer.
+pub async fn open_terminal(command: &str) -> Result<TerminalOpened, String> {
+    if !in_app() {
+        return Ok(TerminalOpened::Typed);
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        command: &'a str,
+    }
+    call("open_terminal", &Args { command }).await
 }
 
 pub async fn open_url(url: &str) -> Result<(), String> {
@@ -573,13 +725,14 @@ mod demo {
 
     use dbb_types::{
         normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, Kinds, SearchHit, Settings,
-        DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT,
+        Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT,
     };
 
     use crate::util;
 
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
+        static SOURCES: RefCell<Vec<(String, Source)>> = const { RefCell::new(Vec::new()) };
         /// Effet verre du mode démo : activé, verre, teinte.
         static GLASS: RefCell<(bool, GlassStyle, u8)> =
             const { RefCell::new((false, GlassStyle::Regular, DEFAULT_GLASS_TINT)) };
@@ -842,6 +995,46 @@ mod demo {
     }
 
     /// En mode démo, une seule page : on change d'écran en rechargeant.
+    /// Sources du mode démo, gardées dans la page. La fiche sur le modèle OSI en a déjà.
+    pub fn sources(entry: &str) -> Vec<Source> {
+        let osi = get(entry).is_some_and(|entry| entry.title.contains("OSI"));
+        let first_time =
+            SOURCES.with(|sources| !sources.borrow().iter().any(|(id, _)| id == entry));
+        if osi && first_time {
+            const SCHEMA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" font-family="sans-serif" font-size="20"><rect width="640" height="400" fill="#f5f6f8"/><g fill="#4f46e5"><rect x="120" y="30" width="400" height="42" rx="8"/><rect x="120" y="80" width="400" height="42" rx="8" opacity=".9"/><rect x="120" y="130" width="400" height="42" rx="8" opacity=".8"/><rect x="120" y="180" width="400" height="42" rx="8" opacity=".75"/><rect x="120" y="230" width="400" height="42" rx="8" opacity=".7"/><rect x="120" y="280" width="400" height="42" rx="8" opacity=".65"/><rect x="120" y="330" width="400" height="42" rx="8" opacity=".6"/></g><g fill="#fff" text-anchor="middle"><text x="320" y="58">7 Application</text><text x="320" y="108">6 Présentation</text><text x="320" y="158">5 Session</text><text x="320" y="208">4 Transport</text><text x="320" y="258">3 Réseau</text><text x="320" y="308">2 Liaison</text><text x="320" y="358">1 Physique</text></g></svg>"##;
+            for (name, content) in [
+                ("schéma-osi.svg", SCHEMA),
+                ("résumé.md", "# À retenir\n\n- **TCP** : fiable, avec connexion\n- **UDP** : rapide, sans garantie\n\n```bash\nping -c 4 1.1.1.1\n```"),
+                ("capture-ping.log", "PING 1.1.1.1\n64 bytes: time=12 ms\nerror: Request timeout for icmp_seq 3"),
+            ] {
+                let parts = js_sys::Array::of1(&content.into());
+                if let Ok(file) = web_sys::File::new_with_str_sequence(&parts, name) {
+                    if let Ok(source) = crate::sources::hold(&file) {
+                        add_source(entry, &source);
+                    }
+                }
+            }
+        }
+        SOURCES.with(|sources| {
+            let sources = sources.borrow();
+            let mine = sources.iter().filter(|(id, _)| id == entry);
+            mine.map(|(_, source)| source.clone()).collect()
+        })
+    }
+
+    pub fn add_source(entry: &str, source: &Source) {
+        SOURCES.with(|sources| {
+            sources
+                .borrow_mut()
+                .push((entry.to_string(), source.clone()));
+        });
+    }
+
+    pub fn remove_source(id: &str) {
+        SOURCES.with(|sources| sources.borrow_mut().retain(|(_, source)| source.id != id));
+        crate::sources::release(id);
+    }
+
     pub fn go_to(hash: &str) {
         let location = util::window().location();
         let _ = location.set_hash(hash);

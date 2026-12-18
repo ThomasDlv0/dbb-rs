@@ -316,6 +316,16 @@ fn default_glass_tint() -> u8 {
     DEFAULT_GLASS_TINT
 }
 
+/// Comment une commande de fiche est arrivée dans le terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TerminalOpened {
+    /// Écrite dans le terminal : il reste à appuyer sur Entrée.
+    Typed,
+    /// Le terminal est ouvert et la commande copiée : il reste à la coller.
+    Copied,
+}
+
 /// Les deux verres de macOS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -398,6 +408,195 @@ impl GlassAnchor {
             _ => GlassAnchor::TopLeft,
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------
+// Sources : les fichiers joints à une fiche (PDF, images, documents…)
+// ---------------------------------------------------------------------------------------
+
+/// Taille maximale d'un fichier ajouté à une fiche.
+pub const SOURCE_MAX_BYTES: u64 = 200 * 1024 * 1024;
+/// Au-delà, le fichier reste sur l'ordinateur où il a été ajouté : les autres ne reçoivent
+/// que son nom. Sous les 32 Mo par requête acceptés par nginx.
+pub const SOURCE_SYNC_MAX_BYTES: u64 = 30 * 1024 * 1024;
+/// Nombre maximal de sources par fiche.
+pub const SOURCES_PER_ENTRY: usize = 50;
+
+/// Une source d'une fiche, telle que l'interface l'affiche.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Source {
+    pub id: String,
+    /// Nom du fichier, avec son extension.
+    pub name: String,
+    pub size: u64,
+    /// Le fichier est sur cet ordinateur. Sinon, il arrive avec la synchronisation, ou il
+    /// est resté sur l'ordinateur où il a été ajouté (trop gros).
+    pub here: bool,
+}
+
+/// Le texte d'une source, pour son aperçu.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceText {
+    pub text: String,
+    /// Le texte est du Markdown (document Word, présentation, fichier `.md`).
+    pub markdown: bool,
+}
+
+/// Ce que DBB sait montrer d'une source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SourceKind {
+    Image,
+    Pdf,
+    /// Document dont DBB extrait le texte : Word et PowerPoint.
+    Document,
+    Text,
+    /// Pas d'aperçu : le fichier s'ouvre avec son app.
+    Other,
+}
+
+impl SourceKind {
+    pub fn of(name: &str) -> Self {
+        match extension(name).as_str() {
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "avif" | "heic" | "heif" | "svg"
+            | "ico" | "tif" | "tiff" => SourceKind::Image,
+            "pdf" => SourceKind::Pdf,
+            "docx" | "pptx" => SourceKind::Document,
+            extension if TEXT_EXTENSIONS.contains(&extension) => SourceKind::Text,
+            _ => SourceKind::Other,
+        }
+    }
+}
+
+/// L'extension d'un nom de fichier, en minuscules et sans le point ; vide s'il n'y en a pas.
+pub fn extension(name: &str) -> String {
+    name.rsplit_once('.')
+        .filter(|(stem, _)| !stem.is_empty())
+        .map(|(_, extension)| extension.to_lowercase())
+        .unwrap_or_default()
+}
+
+/// Un fichier qui lance un programme ou change le système quand on l'ouvre. DBB le montre
+/// dans son dossier au lieu de l'ouvrir : il a pu arriver d'un autre ordinateur.
+pub fn launches_code(name: &str) -> bool {
+    const LAUNCHABLE: [&str; 44] = [
+        "app",
+        "appimage",
+        "applescript",
+        "bat",
+        "bash",
+        "cmd",
+        "com",
+        "command",
+        "cpl",
+        "deb",
+        "desktop",
+        "dmg",
+        "exe",
+        "fish",
+        "hta",
+        "inf",
+        "inetloc",
+        "jar",
+        "js",
+        "jse",
+        "lnk",
+        "mpkg",
+        "msi",
+        "msix",
+        "pif",
+        "pkg",
+        "ps1",
+        "py",
+        "reg",
+        "rpm",
+        "run",
+        "scpt",
+        "scr",
+        "sh",
+        "terminal",
+        "tool",
+        "url",
+        "vbe",
+        "vbs",
+        "webloc",
+        "workflow",
+        "ws",
+        "wsf",
+        "zsh",
+    ];
+    let extension = extension(name);
+    LAUNCHABLE.contains(&extension.as_str())
+}
+
+/// Une source telle qu'elle est enregistrée et voyage entre un ordinateur et le serveur ; le
+/// contenu du fichier voyage à part, désigné par son empreinte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncSource {
+    pub id: String,
+    pub entry_id: String,
+    pub name: String,
+    pub size: u64,
+    /// Empreinte SHA-256 du contenu, en hexadécimal.
+    pub hash: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub deleted_at: Option<i64>,
+}
+
+impl SyncSource {
+    /// Ce qui cloche dans une source reçue du réseau ; `None` si elle est valable. Son
+    /// identifiant et son empreinte servent de noms de fichiers : rien d'autre que des
+    /// lettres, des chiffres et des tirets.
+    pub fn problem(&self) -> Option<&'static str> {
+        let id_ok = |id: &str| {
+            (1..=64).contains(&id.len())
+                && id
+                    .chars()
+                    .all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
+        };
+        if !id_ok(&self.id) || !id_ok(&self.entry_id) {
+            return Some("Source invalide : identifiant inattendu.");
+        }
+        if !is_content_hash(&self.hash) {
+            return Some("Source invalide : empreinte inattendue.");
+        }
+        if self.name.trim().is_empty()
+            || self.name.chars().count() > 255
+            || self.name.chars().any(char::is_control)
+        {
+            return Some("Source invalide : nom de fichier inattendu.");
+        }
+        if self.size > SOURCE_MAX_BYTES || self.created_at < 0 || self.updated_at < 0 {
+            return Some("Source invalide : taille ou date inattendue.");
+        }
+        None
+    }
+}
+
+/// Une empreinte SHA-256 en hexadécimal minuscule ?
+pub fn is_content_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .chars()
+            .all(|letter| letter.is_ascii_digit() || ('a'..='f').contains(&letter))
+}
+
+/// Un échange de sources : celles modifiées sur cet ordinateur, et la dernière révision
+/// déjà reçue (`POST /api/v1/sources`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SourcesRequest {
+    pub since: i64,
+    pub changes: Vec<SyncSource>,
+}
+
+/// La réponse du serveur : les sources modifiées depuis `since`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SourcesResponse {
+    pub sources: Vec<SyncSource>,
+    pub cursor: i64,
+    pub has_more: bool,
+    /// Empreintes des fichiers que le serveur attend encore.
+    pub missing: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -488,6 +687,9 @@ pub struct SyncStatus {
     pub pending: i64,
     /// Dernière erreur, à afficher telle quelle.
     pub error: Option<String>,
+    /// Le serveur est trop ancien pour garder les sources des fiches.
+    #[serde(default)]
+    pub sources_unsupported: bool,
 }
 
 /// Où en sont les mises à jour de l'app (publiées sur GitHub Releases).
@@ -1023,6 +1225,70 @@ pub fn parse_tags(input: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{is_content_hash, launches_code, SourceKind, SyncSource};
+
+    #[test]
+    fn a_source_is_shown_according_to_its_name() {
+        for (name, kind) in [
+            ("Schéma OSI.PNG", SourceKind::Image),
+            ("cours.réseau.pdf", SourceKind::Pdf),
+            ("TP 3.docx", SourceKind::Document),
+            ("notes.md", SourceKind::Text),
+            ("tableur.xlsx", SourceKind::Other),
+            ("sans extension", SourceKind::Other),
+            (".pdf", SourceKind::Other),
+        ] {
+            assert_eq!(SourceKind::of(name), kind, "{name}");
+        }
+        assert!(launches_code("Installer.EXE"));
+        assert!(launches_code("facture.pdf.command"));
+        assert!(!launches_code("facture.pdf"));
+    }
+
+    #[test]
+    fn a_source_from_the_network_is_checked() {
+        let good = SyncSource {
+            id: "0199-a".into(),
+            entry_id: "0199-b".into(),
+            name: "cours.pdf".into(),
+            size: 10,
+            hash: "a".repeat(64),
+            created_at: 1,
+            updated_at: 1,
+            deleted_at: None,
+        };
+        assert_eq!(good.problem(), None);
+        for bad in [
+            SyncSource {
+                id: "../../etc".into(),
+                ..good.clone()
+            },
+            SyncSource {
+                entry_id: String::new(),
+                ..good.clone()
+            },
+            SyncSource {
+                hash: "../x".into(),
+                ..good.clone()
+            },
+            SyncSource {
+                name: "a\nb".into(),
+                ..good.clone()
+            },
+            SyncSource {
+                name: "  ".into(),
+                ..good.clone()
+            },
+            SyncSource {
+                size: u64::MAX,
+                ..good.clone()
+            },
+        ] {
+            assert!(bad.problem().is_some(), "{bad:?}");
+        }
+        assert!(!is_content_hash(&"A".repeat(64)));
+    }
+
     use super::GlassStyle;
 
     #[test]
