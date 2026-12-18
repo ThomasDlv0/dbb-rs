@@ -226,16 +226,10 @@ mod system {
     ) -> Result<TerminalOpened, String> {
         // Au cas où le texte n'apparaîtrait pas : il suffit alors de le coller.
         copy()?;
-        // Dès que PowerShell attend une commande, il l'écrit lui-même sur la ligne de saisie.
-        // Le texte passe en base64 : PowerShell n'en interprète rien.
-        let script = format!(
-            "$texte = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')); \
-             Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 \
-             -MessageData $texte -Action {{ \
-             [Microsoft.PowerShell.PSConsoleReadLine]::Insert($Event.MessageData) }} | Out-Null",
-            STANDARD.encode(command)
-        );
-        let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let utf16: Vec<u8> = script(command)
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
         Command::new("powershell.exe")
             .args(["-NoLogo", "-NoExit", "-EncodedCommand"])
             .arg(STANDARD.encode(utf16))
@@ -245,6 +239,38 @@ mod system {
             .map_err(|err| {
                 format!("Impossible d'ouvrir PowerShell ({err}). La commande est copiée.")
             })
+    }
+
+    /// Le script donné à PowerShell. Il écrit la commande sur la ligne de saisie, sans la
+    /// lancer : PSReadLine, l'éditeur de ligne, l'insère pendant qu'il attend une saisie.
+    ///
+    /// Un minuteur réveille un abonnement que PSReadLine traite à ce moment-là. Son événement
+    /// `PowerShell.OnIdle` ne convient pas : sous Windows PowerShell 5.1, il peut ne jamais
+    /// arriver. Traité trop tôt, avant l'ouverture de la ligne de saisie (une invite lente à
+    /// s'afficher), l'abonnement se relance. Il est caché (`-SupportEvent`) et disparaît une
+    /// fois la commande écrite. Le texte passe en base64 : PowerShell n'en interprète rien.
+    ///
+    /// Un curseur qui change de ligne pendant l'abonnement, PSReadLine le prend pour une
+    /// sortie à l'écran : il redessinerait la commande une ligne plus bas. Une commande sur
+    /// plusieurs lignes (ou plus large que la fenêtre) laisse donc le curseur à son début.
+    pub(super) fn script(command: &str) -> String {
+        format!(
+            "& {{ $texte = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')); \
+             $minuteur = New-Object System.Timers.Timer 100; $minuteur.AutoReset = $false; \
+             Register-ObjectEvent -InputObject $minuteur -EventName Elapsed \
+             -SourceIdentifier DBB.Commande -SupportEvent \
+             -MessageData @{{ Texte = $texte; Essais = 0 }} -Action {{ \
+             $pret = (Get-PSCallStack).Command -contains 'PSConsoleHostReadLine'; \
+             $Event.MessageData.Essais += 1; \
+             if (-not $pret -and $Event.MessageData.Essais -le 50) {{ $Sender.Start(); return }} \
+             Unregister-Event -SourceIdentifier DBB.Commande -Force; $Sender.Dispose(); \
+             if ($pret) {{ $ligne = [Console]::CursorTop; \
+             [Microsoft.PowerShell.PSConsoleReadLine]::Insert($Event.MessageData.Texte); \
+             if ([Console]::CursorTop -ne $ligne) {{ \
+             [Microsoft.PowerShell.PSConsoleReadLine]::SetCursorPosition(0) }} }} }}; \
+             $minuteur.Start() }}",
+            STANDARD.encode(command)
+        )
     }
 }
 
@@ -326,5 +352,28 @@ mod tests {
             .output()
             .expect("zsh existe sur macOS");
         assert_eq!(String::from_utf8_lossy(&output.stdout), command);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn powershell_reads_the_script_without_errors() {
+        use std::process::Command;
+
+        use base64::engine::general_purpose::STANDARD;
+        use base64::Engine;
+
+        let script = system::script("echo 'ça va' \"$HOME\" && ls `\n  # { } é");
+        // L'analyseur de PowerShell lit le script, sans le lancer.
+        let check = format!(
+            "$erreurs = $null; [void][Management.Automation.Language.Parser]::ParseInput(\
+             [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')), [ref]$null, \
+             [ref]$erreurs); $erreurs.Count",
+            STANDARD.encode(&script)
+        );
+        let output = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &check])
+            .output()
+            .expect("PowerShell existe sous Windows");
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "0");
     }
 }
