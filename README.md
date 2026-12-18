@@ -89,7 +89,7 @@ Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publ
 | Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nouvelle fiche |
 | Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | réglages |
 | Recherche | <kbd>Échap</kbd> | effacer la recherche, puis fermer |
-| Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | enregistrer |
+| Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | enregistrer (une nouvelle fiche se ferme et la barre de recherche revient) |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | enregistrer et fermer |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | basculer entre écriture et aperçu |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |

@@ -991,6 +991,12 @@ html:not(.windows) .windows-only .run-button {
   height: 100vh;
 }
 
+/* L'éditeur occupe toute la fenêtre et chaque zone défile seule : la page, jamais (sous
+   Windows, ses barres de défilement resteraient visibles). */
+html.route-editor body {
+  overflow: hidden;
+}
+
 .editor-head {
   display: flex;
   flex-direction: column;
@@ -1744,8 +1750,12 @@ kbd.shortcut {
 
 /* Séparateur : on le fait glisser pour régler la largeur du panneau. */
 
+/* Panneau fermé, sa colonne a une largeur nulle : sans `overflow: hidden`, le trait et la
+   poignée dépasseraient à droite de la fenêtre, et Windows afficherait des barres de
+   défilement. */
 .ai-splitter {
   position: relative;
+  overflow: hidden;
   cursor: col-resize;
   touch-action: none;
 }

@@ -346,6 +346,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         if saving.get_untracked() || loading.get_untracked() {
             return;
         }
+        // Une nouvelle fiche, une fois enregistrée, laisse la place à la barre de recherche.
+        let close_after = close_after || is_new;
         saving.set(true);
         let edits_at_save = edits.get_value();
         let input = EntryInput {
@@ -380,6 +382,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     if let Some(err) = problem {
                         show_status(Status::error(err));
                     } else if close_after {
+                        // La barre s'affiche avant que la fenêtre ne se ferme : elle garde
+                        // ainsi le focus.
+                        if is_new {
+                            let _ = api::show_palette().await;
+                        }
                         let _ = api::close_window().await;
                     } else {
                         show_status(Status::ok("Fiche enregistrée"));
