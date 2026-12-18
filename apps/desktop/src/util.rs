@@ -1,6 +1,7 @@
 //! Petites fonctions utilitaires de l'interface.
 
 use dbb_types::{GlassState, GlassStyle, HIGHLIGHT_END, HIGHLIGHT_START};
+use leptos::prelude::request_animation_frame;
 use wasm_bindgen::JsValue;
 
 pub fn window() -> web_sys::Window {
@@ -9,6 +10,17 @@ pub fn window() -> web_sys::Window {
 
 pub fn document() -> web_sys::Document {
     window().document().expect("aucun document")
+}
+
+/// Fait défiler sa liste, s'il le faut, pour que l'élément `id` soit visible.
+pub fn keep_visible(id: String) {
+    request_animation_frame(move || {
+        if let Some(element) = document().get_element_by_id(&id) {
+            let options = web_sys::ScrollIntoViewOptions::new();
+            options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+            element.scroll_into_view_with_scroll_into_view_options(&options);
+        }
+    });
 }
 
 fn user_agent() -> String {

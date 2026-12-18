@@ -1603,8 +1603,12 @@ kbd.shortcut {
   background: transparent;
 }
 
-.body-input.with-backdrop {
-  overflow-y: scroll;
+/* Le texte et son fond gardent tous deux la place d'une barre de défilement : leurs lignes
+   se coupent au même endroit, sans montrer de barre quand tout tient à l'écran. */
+.body-input.with-backdrop,
+.body-backdrop {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* Fond derrière la zone de texte : mêmes lettres, invisibles, et lignes surlignées. */
@@ -1612,7 +1616,6 @@ kbd.shortcut {
   position: absolute;
   inset: 0;
   overflow-x: hidden;
-  overflow-y: scroll;
   padding: var(--s4) var(--s5);
   font-family: var(--mono);
   font-size: 15px;
@@ -1813,6 +1816,7 @@ kbd.shortcut {
 }
 
 .ai-panel-inner {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -1891,19 +1895,124 @@ kbd.shortcut {
   border-bottom: 1px solid var(--border);
 }
 
-.ai-provider {
+/* Logo d'un fournisseur d'IA, devant son nom. */
+.ai-logo {
   flex: none;
-  max-width: 60%;
-  min-height: 28px;
-  padding: 0 var(--s2);
-  font: inherit;
-  font-size: 12px;
+  width: 18px;
+  height: 18px;
+}
+
+/* Le choix de l'IA : un bouton, et la liste qu'il ouvre par-dessus la conversation. */
+.ai-provider {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  height: 32px;
+  padding: 0 6px 0 var(--s2);
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   cursor: pointer;
+  transition: background-color var(--fast), border-color var(--fast);
+}
+
+.ai-provider:hover:not(:disabled),
+.ai-provider[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.ai-provider:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ai-provider.by-mouse:focus-visible {
+  outline: none;
+}
+
+.ai-provider-arrow,
+.ai-provider-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ai-provider-arrow {
+  color: var(--text-muted);
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.ai-provider[aria-expanded="true"] .ai-provider-arrow {
+  transform: rotate(180deg);
+}
+
+/* 86 px : juste sous le bouton. La liste défile si la fenêtre est trop petite pour elle. */
+.ai-provider-list {
+  position: absolute;
+  top: 86px;
+  left: var(--s4);
+  z-index: 20;
+  width: min(320px, calc(100% - 2 * var(--s4)));
+  max-height: calc(100% - 86px - var(--s2));
+  margin: 0;
+  padding: var(--s1);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--card, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+  animation: menu-in var(--fast) var(--ease-out);
+}
+
+.ai-provider-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 var(--s2);
+  font-size: 13px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ai-provider-option.active {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.ai-provider-name {
+  flex: none;
+  font-weight: 600;
+}
+
+.ai-provider-detail {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ai-provider-check {
+  color: var(--primary);
+  stroke-width: 2.4;
+}
+
+.ai-provider-option[aria-selected="false"] .ai-provider-check {
+  visibility: hidden;
 }
 
 .ai-model {
@@ -2160,15 +2269,23 @@ kbd.shortcut {
 }
 
 .ai-composer-row {
+  position: relative;
   display: flex;
-  align-items: flex-end;
-  gap: var(--s1);
+  padding: 0 calc(34px + var(--s1));
+}
+
+/* + et Envoyer encadrent le texte : centrés sur lui tant qu'il tient sur deux lignes, puis
+   fixes près du bas, pour ne pas bouger pendant qu'on écrit. */
+.ai-attach,
+.ai-send {
+  position: absolute;
+  bottom: min(50% - 17px, 11.3px);
 }
 
 /* Bouton + : joindre une image, un PDF ou un fichier texte. */
 .ai-attach {
+  left: 0;
   display: grid;
-  flex: none;
   place-items: center;
   width: 34px;
   height: 34px;
@@ -2359,8 +2476,8 @@ kbd.shortcut {
 }
 
 .ai-send {
+  right: 0;
   display: grid;
-  flex: none;
   place-items: center;
   width: 34px;
   height: 34px;
@@ -2464,6 +2581,18 @@ kbd.shortcut {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: var(--s3);
+}
+
+.provider-switch .segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+}
+
+/* Un logo noir ou blanc reste net, même quand son fournisseur n'est pas choisi. */
+.provider-switch .ai-logo {
+  color: var(--text);
 }
 
 /* Mises à jour (Réglages) */
@@ -2646,6 +2775,13 @@ kbd.shortcut {
   from {
     opacity: 0;
     transform: scale(0.6);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
   }
 }
 
@@ -3016,6 +3152,11 @@ html.glass-native .text-input,
 html.glass-native .button:not(.primary) {
   background: var(--glass-fill);
   border-color: var(--glass-line);
+}
+
+html.glass-native .ai-provider:hover:not(:disabled),
+html.glass-native .ai-provider[aria-expanded="true"] {
+  background: var(--glass-hover);
 }
 
 html.glass-native .segment.active {

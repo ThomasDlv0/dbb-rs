@@ -15,6 +15,7 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::kinds::{color_style, original_color};
+use crate::logos::provider_logo;
 use crate::{api, util};
 
 /// Les onglets de la fenêtre.
@@ -1489,6 +1490,7 @@ fn ai_section(
                                 aria-pressed=move || (provider() == option).to_string()
                                 on:click=move |_| choose_provider(option)
                             >
+                                {provider_logo(option)}
                                 {option.label()}
                             </button>
                         }

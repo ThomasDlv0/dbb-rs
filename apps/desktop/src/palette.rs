@@ -122,15 +122,8 @@ pub fn Palette() -> impl IntoView {
 
     // Garde la ligne sélectionnée visible quand on se déplace au clavier.
     Effect::new(move |_| {
-        let index = selected.get();
         hits.track();
-        request_animation_frame(move || {
-            if let Some(row) = util::document().get_element_by_id(&format!("result-{index}")) {
-                let options = web_sys::ScrollIntoViewOptions::new();
-                options.set_block(web_sys::ScrollLogicalPosition::Nearest);
-                row.scroll_into_view_with_scroll_into_view_options(&options);
-            }
-        });
+        util::keep_visible(format!("result-{}", selected.get()));
     });
 
     let notify = move |message: &str| {

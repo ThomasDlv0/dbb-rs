@@ -15,6 +15,7 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
 use crate::markdown::{self, ClickAction};
+use crate::provider_menu::provider_menu;
 use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
 use crate::{api, attachments, diff, util};
 
@@ -949,6 +950,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         prompt_ref,
         chat_ref,
         content_present,
+        panel_width,
         files: ai_files,
         files_error: ai_files_error,
     };
@@ -1226,6 +1228,7 @@ struct AiChat {
     prompt_ref: NodeRef<leptos::html::Textarea>,
     chat_ref: NodeRef<leptos::html::Div>,
     content_present: Memo<bool>,
+    panel_width: RwSignal<f64>,
     /// Fichiers joints au prochain message.
     files: RwSignal<Vec<AiAttachment>>,
     files_error: RwSignal<Option<String>>,
@@ -1312,6 +1315,7 @@ fn ai_panel(
         prompt_ref,
         chat_ref,
         content_present,
+        panel_width,
         files,
         files_error,
     } = chat;
@@ -1395,6 +1399,16 @@ fn ai_panel(
             "Colle tes notes ou un message d'erreur, ou décris la fiche…"
         }
     };
+    // Le champ vide a la hauteur de son texte d'invite, qui dépend de la largeur du panneau.
+    Effect::new(move |_| {
+        placeholder();
+        panel_width.track();
+        request_animation_frame(move || {
+            if let Some(area) = prompt_ref.get_untracked() {
+                fit_height(&area);
+            }
+        });
+    });
     let keys_hint = if util::is_mac() {
         "↵ envoyer · ⇧↵ nouvelle ligne"
     } else {
@@ -1464,32 +1478,7 @@ fn ai_panel(
             </div>
         </header>
         <div class="ai-subhead">
-            <label for="ai-provider" class="sr-only">"Fournisseur d'IA"</label>
-            <select
-                id="ai-provider"
-                class="ai-provider"
-                disabled=move || busy.get()
-                on:change=move |event| {
-                    if let Some(chosen) = AiProvider::parse(&event_target_value(&event)) {
-                        switch_provider(chosen);
-                    }
-                }
-            >
-                {AiProvider::ALL
-                    .into_iter()
-                    .map(|option| {
-                        view! {
-                            <option value=option.as_str() prop:selected=move || provider() == option>
-                                {move || if to_set_up(option) {
-                                    format!("{} (à configurer)", option.label())
-                                } else {
-                                    option.label().to_string()
-                                }}
-                            </option>
-                        }
-                    })
-                    .collect_view()}
-            </select>
+            {provider_menu(settings, busy, to_set_up, switch_provider)}
             <span class="ai-model" title="Modèle choisi dans les Réglages, et coût estimé d'un message">{model_line}</span>
         </div>
         <div class="ai-progress" aria-hidden="true"></div>
