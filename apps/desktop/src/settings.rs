@@ -6,14 +6,15 @@ use std::future::Future;
 use std::time::Duration;
 
 use dbb_types::{
-    AiModel, AiProvider, EntryKind, GlassStyle, Kinds, Settings, SyncStatus, UpdateStatus,
-    DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
+    AiModel, AiProvider, EntryKind, GlassStyle, Kinds, OllamaModel, Settings, SyncStatus,
+    UpdateStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
 };
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::kinds::{color_style, original_color};
 use crate::{api, util};
 
 /// Les onglets de la fenêtre.
@@ -141,9 +142,9 @@ impl Tab {
     }
 }
 
-/// Le formulaire d'un type de fiche, dans l'onglet Fiches : son nom, son nom court et son
-/// modèle. Les champs vivent ici pendant qu'on tape : une réponse arrivée en retard ne les
-/// écrase pas. Ce qui est saisi est enregistré peu après la dernière touche.
+/// Le formulaire d'un type de fiche, dans l'onglet Fiches : son nom, son nom court, sa
+/// couleur et son modèle. Les champs vivent ici pendant qu'on tape : une réponse arrivée en
+/// retard ne les écrase pas. Ce qui est saisi est enregistré peu après la dernière touche.
 #[derive(Clone, Copy)]
 struct KindForm {
     settings: RwSignal<Option<Settings>>,
@@ -153,6 +154,8 @@ struct KindForm {
     label: RwSignal<String>,
     /// Le nom court saisi. `None` : il suit le nom.
     short_label: RwSignal<Option<String>>,
+    /// La couleur choisie. `None` : celle d'origine.
+    color: RwSignal<Option<String>>,
     template: RwSignal<String>,
     /// Enregistrement prévu, le temps de finir de taper.
     pending: StoredValue<Option<TimeoutHandle>>,
@@ -169,6 +172,7 @@ impl KindForm {
             kind: RwSignal::new(EntryKind::default()),
             label: RwSignal::new(String::new()),
             short_label: RwSignal::new(None),
+            color: RwSignal::new(None),
             template: RwSignal::new(String::new()),
             pending: StoredValue::new(None),
         };
@@ -199,6 +203,7 @@ impl KindForm {
         self.kind.set(kind);
         self.label.set(saved.label(kind).to_string());
         self.short_label.set(saved.custom(kind).short_label.clone());
+        self.color.set(saved.custom(kind).color.clone());
         self.template.set(saved.template(kind).to_string());
     }
 
@@ -214,6 +219,7 @@ impl KindForm {
             self.short_label.get().as_deref().unwrap_or_default(),
             &self.template.get(),
         );
+        kinds.set_color(self.kind.get(), self.color.get().as_deref());
         kinds
     }
 
@@ -251,14 +257,16 @@ impl KindForm {
         let label = self.label.get_untracked();
         let short_label = self.short_label.get_untracked().unwrap_or_default();
         let template = self.template.get_untracked();
+        let color = self.color.get_untracked();
         self.settings.update(|settings| {
             if let Some(settings) = settings {
                 settings.kinds.set(kind, &label, &short_label, &template);
+                settings.kinds.set_color(kind, color.as_deref());
             }
         });
         let (settings, status) = (self.settings, self.status);
         async move {
-            match api::set_kind(kind, &label, &short_label, &template).await {
+            match api::set_kind(kind, &label, &short_label, &template, color.as_deref()).await {
                 Ok(kinds) => settings.update(|settings| {
                     if let Some(settings) = settings {
                         settings.kinds = kinds;
@@ -988,7 +996,7 @@ pub fn SettingsPage() -> impl IntoView {
     }
 }
 
-/// Noms et modèles des trois types de fiche.
+/// Noms, couleurs et modèles des trois types de fiche.
 fn kinds_section(form: KindForm) -> impl IntoView {
     let shown = move || form.kind.get();
     let short_placeholder = move || form.preview().default_short_label(shown()).to_string();
@@ -998,7 +1006,7 @@ fn kinds_section(form: KindForm) -> impl IntoView {
         <section class="card" aria-labelledby="kinds-title">
             <h2 id="kinds-title">"Types de fiche"</h2>
             <p class="help">
-                "Donne à chaque type le nom et le modèle qui te parlent. Tes fiches déjà écrites ne changent pas."
+                "Donne à chaque type le nom, la couleur et le modèle qui te parlent. Tes fiches déjà écrites ne changent pas."
             </p>
             <div class="segmented kind-switch" role="group" aria-label="Type à modifier">
                 {EntryKind::ALL
@@ -1046,30 +1054,63 @@ fn kinds_section(form: KindForm) -> impl IntoView {
 
                 <label for="kind-short">"Nom court"</label>
                 <div class="field">
-                    <input
-                        id="kind-short"
-                        class="text-input short"
-                        type="text"
-                        autocomplete="off"
-                        maxlength=KIND_SHORT_LABEL_MAX.to_string()
-                        aria-describedby="kind-short-help"
-                        placeholder=short_placeholder
-                        prop:value=move || form.short_label.get().unwrap_or_else(short_placeholder)
-                        on:input=move |event| {
-                            form.short_label.set(Some(event_target_value(&event)));
-                            form.changed();
-                        }
-                        on:blur=move |_| {
-                            // Vide, il suit de nouveau le nom.
-                            if form.short_label.with_untracked(|short| short.as_deref().is_some_and(|s| s.trim().is_empty())) {
-                                form.short_label.set(None);
+                    <div class="kind-short">
+                        <input
+                            id="kind-short"
+                            class="text-input short"
+                            type="text"
+                            autocomplete="off"
+                            maxlength=KIND_SHORT_LABEL_MAX.to_string()
+                            aria-describedby="kind-short-help"
+                            placeholder=short_placeholder
+                            prop:value=move || form.short_label.get().unwrap_or_else(short_placeholder)
+                            on:input=move |event| {
+                                form.short_label.set(Some(event_target_value(&event)));
+                                form.changed();
                             }
-                            if let Some(save) = form.flush() {
-                                spawn_local(save);
+                            on:blur=move |_| {
+                                // Vide, il suit de nouveau le nom.
+                                if form.short_label.with_untracked(|short| short.as_deref().is_some_and(|s| s.trim().is_empty())) {
+                                    form.short_label.set(None);
+                                }
+                                if let Some(save) = form.flush() {
+                                    spawn_local(save);
+                                }
                             }
-                        }
-                    />
-                    <p class="help small" id="kind-short-help">"Dans les résultats de la recherche."</p>
+                        />
+                        <input
+                            type="color"
+                            class="color-dot"
+                            aria-label="Couleur du nom court"
+                            title="Choisir la couleur"
+                            prop:value=move || form.color.get().unwrap_or_else(|| original_color(shown()))
+                            on:input=move |event| {
+                                form.color.set(Some(event_target_value(&event)));
+                                form.changed();
+                            }
+                        />
+                        <Show when=move || form.color.with(Option::is_some)>
+                            <button
+                                type="button"
+                                class="link-button"
+                                on:click=move |_| {
+                                    form.color.set(None);
+                                    form.changed();
+                                }
+                            >
+                                "Couleur d'origine"
+                            </button>
+                        </Show>
+                    </div>
+                    <p class="help small kind-preview" id="kind-short-help">
+                        "Dans les résultats de la recherche :"
+                        <span
+                            class=move || format!("kind kind-{}", shown().as_str())
+                            style=move || color_style(&form.preview(), shown())
+                        >
+                            {move || form.preview().short_label(shown()).to_string()}
+                        </span>
+                    </p>
                 </div>
 
                 <label for="kind-template">"Modèle"</label>
@@ -1245,14 +1286,60 @@ fn read_combination(event: &web_sys::KeyboardEvent) -> Combination {
     Combination::Complete { accelerator, label }
 }
 
-/// Section « Assistant IA » : fournisseur (Claude ou ChatGPT), clé d'API (rangée dans le
-/// trousseau du système) et modèle.
+/// Un modèle à choisir : son nom, une étiquette s'il y a lieu, et ce qu'il faut en savoir.
+fn model_choice(
+    id: String,
+    checked: bool,
+    name: String,
+    badge: Option<&'static str>,
+    detail: String,
+    choose: impl Fn() + 'static,
+) -> impl IntoView {
+    view! {
+        <div class="choice">
+            <input
+                type="radio"
+                id=id.clone()
+                name="model"
+                prop:checked=checked
+                on:change=move |_| choose()
+            />
+            <label for=id class="model-choice">
+                <span class="model-line">
+                    <span class="model-name">{name}</span>
+                    {badge.map(|badge| view! { <span class="badge">{badge}</span> })}
+                </span>
+                <span class="model-detail">{detail}</span>
+            </label>
+        </div>
+    }
+}
+
+/// Ce qu'il faut savoir d'un fournisseur avant de s'en servir.
+fn provider_note(provider: AiProvider) -> &'static str {
+    match provider {
+        AiProvider::Claude => "Avec un abonnement Claude Max ou Ultra, des crédits API mensuels sont inclus : active-les dans les réglages de facturation de claude.ai.",
+        AiProvider::Openai => "L'API d'OpenAI est facturée à part de l'abonnement ChatGPT : ajoute du crédit sur platform.openai.com.",
+        AiProvider::Gemini => "Google propose un palier gratuit, limité, pour Gemini 4 Hydrogen et 3.5 Flash-Lite : tes textes peuvent alors servir à améliorer ses produits. Les coûts affichés sont ceux du palier payant.",
+        AiProvider::Mistral => "L'API de Mistral demande du crédit, ou la facturation à l'usage : active-la sur console.mistral.ai.",
+        AiProvider::Deepseek => "Les coûts affichés ici sont ceux des heures pleines (du lundi au vendredi, de 1 h à 4 h et de 6 h à 10 h UTC) : le reste du temps, c'est moitié prix. Ajoute du crédit sur platform.deepseek.com.",
+        AiProvider::Kimi => "Kimi est l'IA de Moonshot AI. K3.1 Pro est plus récent que K3, et moins cher. Ajoute du crédit sur platform.kimi.ai.",
+        AiProvider::Ollama => "Les modèles tournent sur l'ordinateur où Ollama est installé. Plus un modèle est gros, mieux il suit les consignes, mais plus il lui faut de mémoire. Aucun ne lit les PDF.",
+    }
+}
+
+/// Section « Assistant IA » : le fournisseur, sa clé d'API (rangée dans le trousseau du
+/// système) ou l'adresse d'Ollama, et le modèle.
 fn ai_section(
     settings: RwSignal<Option<Settings>>,
     status: RwSignal<Option<(bool, String)>>,
 ) -> impl IntoView {
     let key_input = RwSignal::new(String::new());
     let saving = RwSignal::new(false);
+    // L'adresse d'Ollama en cours de saisie. `None` : celle des réglages.
+    let url_input = RwSignal::new(None::<String>);
+    // Les modèles installés dans Ollama. `None` : on les demande.
+    let local_models = RwSignal::new(None::<Result<Vec<OllamaModel>, String>>);
     let ai = move || {
         settings.with(|settings| {
             settings
@@ -1262,11 +1349,11 @@ fn ai_section(
         })
     };
     let provider = move || ai().provider;
-    let provider_untracked = move || {
+    let ai_untracked = move || {
         settings.with_untracked(|settings| {
             settings
                 .as_ref()
-                .map(|settings| settings.ai.provider)
+                .map(|settings| settings.ai.clone())
                 .unwrap_or_default()
         })
     };
@@ -1299,7 +1386,7 @@ fn ai_section(
     let save_key = move |event: ev::SubmitEvent| {
         event.prevent_default();
         let key = key_input.get_untracked();
-        let chosen = provider_untracked();
+        let chosen = ai_untracked().provider;
         saving.set(true);
         spawn_local(async move {
             let result = api::ai_save_key(chosen, &key).await;
@@ -1315,23 +1402,70 @@ fn ai_section(
     };
 
     let remove_key = move |_| {
-        let chosen = provider_untracked();
+        let chosen = ai_untracked().provider;
         spawn_local(async move {
             let result = api::ai_remove_key(chosen).await;
             report(result, Some("Clé supprimée du trousseau.".into()));
         });
     };
 
-    let choose_model = move |model: AiModel| {
+    let choose_model = move |provider: AiProvider, id: String| {
         spawn_local(async move {
-            let result = api::ai_set_model(model.provider, model.id).await;
-            report(result, Some(format!("Modèle choisi : {}.", model.name)));
+            let result = api::ai_set_model(provider, &id).await;
+            report(
+                result,
+                Some(format!("Modèle choisi : {}.", provider.model_name(&id))),
+            );
+        });
+    };
+
+    let load_local_models = move || {
+        local_models.set(None);
+        spawn_local(async move {
+            let found = api::ai_ollama_models().await;
+            // Pas encore de modèle choisi, ou il n'est plus installé : le premier convient.
+            let chosen = ai_untracked().get(AiProvider::Ollama).model.clone();
+            let first = found
+                .as_ref()
+                .ok()
+                .filter(|models| !models.iter().any(|model| model.name == chosen))
+                .and_then(|models| models.first());
+            if let Some(first) = first {
+                if let Ok(saved) = api::ai_set_model(AiProvider::Ollama, &first.name).await {
+                    settings.set(Some(saved));
+                }
+            }
+            local_models.set(Some(found));
+        });
+    };
+    let uses_ollama = Memo::new(move |_| provider() == AiProvider::Ollama);
+    Effect::new(move |_| {
+        if uses_ollama.get() {
+            load_local_models();
+        }
+    });
+
+    let connect = move |event: ev::SubmitEvent| {
+        event.prevent_default();
+        let Some(url) = url_input.get_untracked() else {
+            // La même adresse : on réessaie.
+            load_local_models();
+            return;
+        };
+        spawn_local(async move {
+            let result = api::ai_set_ollama_url(&url).await;
+            let connected = result.is_ok();
+            report(result, None);
+            if connected {
+                url_input.set(None);
+                load_local_models();
+            }
         });
     };
 
     let open_keys_page = move |event: ev::MouseEvent| {
         event.prevent_default();
-        let url = provider_untracked().keys_url();
+        let url = ai_untracked().provider.keys_url();
         spawn_local(async move {
             let _ = api::open_url(url).await;
         });
@@ -1341,7 +1475,7 @@ fn ai_section(
         <section class="card" aria-labelledby="ai-title">
             <h2 id="ai-title">"Fournisseur"</h2>
             <p class="help">
-                "Le bouton IA de l'éditeur rédige ou modifie la fiche avec toi, et répond à tes questions. Chaque message part chez le fournisseur choisi, avec la fiche, et il est facturé à l'usage sur ta clé."
+                "Le bouton IA de l'éditeur rédige ou modifie la fiche avec toi, et répond à tes questions. Chaque message part chez le fournisseur choisi, avec la fiche, et il est facturé à l'usage sur ta clé. Avec Ollama, l'IA tourne sur ton ordinateur : rien ne part, et c'est gratuit."
             </p>
             <div class="segmented provider-switch" role="group" aria-label="Fournisseur d'IA">
                 {AiProvider::ALL
@@ -1365,7 +1499,40 @@ fn ai_section(
             {move || {
                 let current = provider();
                 let provider_settings = ai().get(current).clone();
-                if provider_settings.has_key {
+                if !current.uses_key() {
+                    view! {
+                        <form class="row" on:submit=connect>
+                            <label for="ollama-url" class="sr-only">"Adresse d'Ollama"</label>
+                            <input
+                                id="ollama-url"
+                                class="text-input"
+                                type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                prop:value=move || url_input.get().unwrap_or_else(|| ai().ollama_url)
+                                on:input=move |event| url_input.set(Some(event_target_value(&event)))
+                            />
+                            <button type="submit" class="button">"Se connecter"</button>
+                        </form>
+                        {move || match local_models.get() {
+                            None => view! { <p class="help small">"Connexion à Ollama…"</p> }.into_any(),
+                            Some(Ok(_)) => view! {
+                                <p class="key-status"><span class="badge ok">"Ollama répond"</span></p>
+                            }
+                                .into_any(),
+                            Some(Err(err)) => view! {
+                                <p class="status error" role="alert">{err}</p>
+                                <p class="help small">
+                                    "Installe-le depuis "
+                                    <a href=current.keys_url() on:click=open_keys_page>{current.keys_site()}</a>
+                                    ", lance-le, puis clique sur « Se connecter »."
+                                </p>
+                            }
+                                .into_any(),
+                        }}
+                    }
+                        .into_any()
+                } else if provider_settings.has_key {
                     view! {
                         <div class="key-status">
                             <span class="badge ok">{format!("Clé {} enregistrée", current.company())}</span>
@@ -1375,6 +1542,10 @@ fn ai_section(
                     }
                         .into_any()
                 } else {
+                    let example = match current.key_prefix() {
+                        "" => String::new(),
+                        prefix => format!(" : {prefix}…"),
+                    };
                     view! {
                         <form class="row" on:submit=save_key>
                             <label for="api-key" class="sr-only">{format!("Clé d'API {}", current.company())}</label>
@@ -1384,7 +1555,7 @@ fn ai_section(
                                 type="password"
                                 autocomplete="off"
                                 spellcheck="false"
-                                placeholder=format!("Clé d'API {} : {}…", current.company(), current.key_prefix())
+                                placeholder=format!("Clé d'API {}{example}", current.company())
                                 prop:value=move || key_input.get()
                                 on:input=move |event| key_input.set(event_target_value(&event))
                             />
@@ -1398,7 +1569,7 @@ fn ai_section(
                         </form>
                         <p class="help small">
                             "Crée une clé sur "
-                            <a href=current.keys_url() on:click=open_keys_page>{current.keys_url().trim_start_matches("https://").split('/').next().unwrap_or_default().to_string()}</a>
+                            <a href=current.keys_url() on:click=open_keys_page>{current.keys_site()}</a>
                             "."
                         </p>
                     }
@@ -1415,41 +1586,64 @@ fn ai_section(
                 {move || {
                     let current = provider();
                     let chosen = ai().get(current).model.clone();
-                    AiModel::of(current)
-                        .enumerate()
-                        .map(|(index, model)| {
-                            let id = format!("model-{}-{index}", current.as_str());
-                            let checked = chosen == model.id;
-                            view! {
-                                <div class="choice">
-                                    <input
-                                        type="radio"
-                                        id=id.clone()
-                                        name="model"
-                                        prop:checked=checked
-                                        on:change=move |_| choose_model(model)
-                                    />
-                                    <label for=id class="model-choice">
-                                        <span class="model-line">
-                                            <span class="model-name">{model.name}</span>
-                                            {(model.id == current.default_model()).then(|| view! { <span class="badge">"recommandé"</span> })}
-                                        </span>
-                                        <span class="model-detail">
-                                            {format!("{} · environ {} par message", model.description, util::typical_draft_cost(&model))}
-                                        </span>
-                                    </label>
-                                </div>
-                            }
-                        })
-                        .collect_view()
+                    if current.uses_key() {
+                        return AiModel::of(current)
+                            .enumerate()
+                            .map(|(index, model)| {
+                                let mut detail = format!(
+                                    "{} · environ {} par message",
+                                    model.description,
+                                    util::typical_draft_cost(&model),
+                                );
+                                if let Some(limits) = model.limits() {
+                                    detail.push_str(&format!(" · {limits}"));
+                                }
+                                model_choice(
+                                    format!("model-{}-{index}", current.as_str()),
+                                    chosen == model.id,
+                                    model.name.to_string(),
+                                    (model.id == current.default_model()).then_some("recommandé"),
+                                    detail,
+                                    move || choose_model(current, model.id.to_string()),
+                                )
+                            })
+                            .collect_view()
+                            .into_any();
+                    }
+                    match local_models.get() {
+                        Some(Ok(models)) if models.is_empty() => view! {
+                            <p class="help small">
+                                "Aucun modèle installé. Dans un terminal, lance par exemple "
+                                <code>"ollama pull gemma4"</code>
+                                ", puis clique sur « Se connecter »."
+                            </p>
+                        }
+                            .into_any(),
+                        Some(Ok(models)) => models
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, model)| {
+                                let size = match model.parameters.as_str() {
+                                    "" => String::new(),
+                                    parameters => format!("{parameters} · "),
+                                };
+                                let reads = if model.images { "lit les images" } else { "texte seulement" };
+                                model_choice(
+                                    format!("model-ollama-{index}"),
+                                    chosen == model.name,
+                                    current.model_name(&model.name),
+                                    None,
+                                    format!("{size}{reads} · gratuit"),
+                                    move || choose_model(AiProvider::Ollama, model.name.clone()),
+                                )
+                            })
+                            .collect_view()
+                            .into_any(),
+                        _ => view! { <p class="help small">"Tes modèles installés apparaîtront ici."</p> }.into_any(),
+                    }
                 }}
             </fieldset>
-            <p class="help small">
-                {move || match provider() {
-                    AiProvider::Claude => "Avec un abonnement Claude Max ou Ultra, des crédits API mensuels sont inclus : active-les dans les réglages de facturation de claude.ai.",
-                    AiProvider::Openai => "L'API d'OpenAI est facturée à part de l'abonnement ChatGPT : ajoute du crédit sur platform.openai.com.",
-                }}
-            </p>
+            <p class="help small">{move || provider_note(provider())}</p>
         </section>
     }
 }

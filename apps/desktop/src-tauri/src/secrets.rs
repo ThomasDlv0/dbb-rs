@@ -1,5 +1,5 @@
-//! Les secrets de DBB : clés d'API (Claude, OpenAI) et jeton de synchronisation, dans le
-//! trousseau du système (Trousseau d'accès sur Mac, Gestionnaire d'identification sous
+//! Les secrets de DBB : clés d'API des fournisseurs d'IA et jeton de synchronisation, dans
+//! le trousseau du système (Trousseau d'accès sur Mac, Gestionnaire d'identification sous
 //! Windows, Secret Service sous Linux).
 //!
 //! Ils sont regroupés en un seul élément, lu une seule fois par lancement. DBB n'étant pas
@@ -17,6 +17,10 @@ const ACCOUNT: &str = "secrets";
 
 pub const CLAUDE_KEY: &str = "anthropic-api-key";
 pub const OPENAI_KEY: &str = "openai-api-key";
+pub const GEMINI_KEY: &str = "gemini-api-key";
+pub const MISTRAL_KEY: &str = "mistral-api-key";
+pub const DEEPSEEK_KEY: &str = "deepseek-api-key";
+pub const KIMI_KEY: &str = "kimi-api-key";
 pub const SYNC_TOKEN: &str = "sync-token";
 /// Les anciens éléments, un par secret.
 const LEGACY_ACCOUNTS: [&str; 3] = [CLAUDE_KEY, OPENAI_KEY, SYNC_TOKEN];

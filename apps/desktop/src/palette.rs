@@ -8,6 +8,7 @@ use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
+use crate::kinds::color_style;
 use crate::markdown::{self, ClickAction};
 use crate::sources::{self, SourceStrip, SourceViewer};
 use crate::{api, util};
@@ -467,7 +468,10 @@ fn result_row(
             on:dblclick=move |_| activate(true)
         >
             <div class="result-top">
-                <span class=format!("kind kind-{}", kind.as_str())>
+                <span
+                    class=format!("kind kind-{}", kind.as_str())
+                    style=move || kinds.with(|kinds| color_style(kinds, kind))
+                >
                     {move || kinds.with(|kinds| kinds.short_label(kind).to_string())}
                 </span>
                 <span class="result-title">{hit.title}</span>
@@ -488,7 +492,10 @@ fn preview_view(
             <header class="preview-head">
                 <h1 class="preview-title">{entry.title}</h1>
                 <p class="preview-meta">
-                    <span class=format!("kind kind-{}", kind.as_str())>
+                    <span
+                        class=format!("kind kind-{}", kind.as_str())
+                        style=move || kinds.with(|kinds| color_style(kinds, kind))
+                    >
                         {move || kinds.with(|kinds| kinds.label(kind).to_string())}
                     </span>
                     {entry.tags.into_iter().map(|tag| view! { <span class="tag">"#"{tag}</span> }).collect_view()}

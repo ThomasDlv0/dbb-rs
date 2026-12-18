@@ -6,8 +6,8 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, SearchHit, Settings, Source, SourceKind, SourceText, SyncStatus,
-    TerminalOpened, UpdateStatus,
+    GlassStyle, Kinds, OllamaModel, SearchHit, Settings, Source, SourceKind, SourceText,
+    SyncStatus, TerminalOpened, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -472,10 +472,7 @@ pub async fn ai_save_key(provider: AiProvider, key: &str) -> Result<Settings, St
             .rev()
             .collect();
         return Ok(demo::update_ai(|ai| {
-            let settings = match provider {
-                AiProvider::Claude => &mut ai.claude,
-                AiProvider::Openai => &mut ai.openai,
-            };
+            let settings = ai.get_mut(provider);
             settings.has_key = true;
             settings.key_hint = Some(hint);
         }));
@@ -491,10 +488,7 @@ pub async fn ai_save_key(provider: AiProvider, key: &str) -> Result<Settings, St
 pub async fn ai_remove_key(provider: AiProvider) -> Result<Settings, String> {
     if !in_app() {
         return Ok(demo::update_ai(|ai| {
-            let settings = match provider {
-                AiProvider::Claude => &mut ai.claude,
-                AiProvider::Openai => &mut ai.openai,
-            };
+            let settings = ai.get_mut(provider);
             settings.has_key = false;
             settings.key_hint = None;
         }));
@@ -509,9 +503,8 @@ pub async fn ai_remove_key(provider: AiProvider) -> Result<Settings, String> {
 pub async fn ai_set_model(provider: AiProvider, model: &str) -> Result<Settings, String> {
     if !in_app() {
         let model = model.to_string();
-        return Ok(demo::update_ai(move |ai| match provider {
-            AiProvider::Claude => ai.claude.model = model,
-            AiProvider::Openai => ai.openai.model = model,
+        return Ok(demo::update_ai(move |ai| {
+            ai.get_mut(provider).model = model
         }));
     }
     #[derive(Serialize)]
@@ -520,6 +513,27 @@ pub async fn ai_set_model(provider: AiProvider, model: &str) -> Result<Settings,
         model: &'a str,
     }
     call("ai_set_model", &Args { provider, model }).await
+}
+
+/// Change l'adresse du serveur Ollama (vide : celle d'Ollama sur cet ordinateur).
+pub async fn ai_set_ollama_url(url: &str) -> Result<Settings, String> {
+    if !in_app() {
+        let url = url.to_string();
+        return Ok(demo::update_ai(move |ai| ai.ollama_url = url));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        url: &'a str,
+    }
+    call("ai_set_ollama_url", &Args { url }).await
+}
+
+/// Les modèles installés dans Ollama.
+pub async fn ai_ollama_models() -> Result<Vec<OllamaModel>, String> {
+    if !in_app() {
+        return Ok(demo::ollama_models());
+    }
+    call("ai_ollama_models", &NoArgs {}).await
 }
 
 /// Envoie un message à l'assistant IA : il modifie la fiche ou répond.
@@ -553,7 +567,7 @@ pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
     call("set_glass", &Args { enabled }).await
 }
 
-/// Les noms et modèles des types de fiche, tels que la personne les a choisis.
+/// Les noms, couleurs et modèles des types de fiche, tels que la personne les a choisis.
 pub async fn get_kinds() -> Result<Kinds, String> {
     if !in_app() {
         return Ok(demo::kinds());
@@ -563,16 +577,19 @@ pub async fn get_kinds() -> Result<Kinds, String> {
     call("get_kinds", &NoArgs {}).await
 }
 
-/// Renomme un type de fiche, change son nom court ou son modèle. Renvoie les types à jour.
+/// Renomme un type de fiche, change son nom court, son modèle ou sa couleur. Renvoie les
+/// types à jour.
 pub async fn set_kind(
     kind: EntryKind,
     label: &str,
     short_label: &str,
     template: &str,
+    color: Option<&str>,
 ) -> Result<Kinds, String> {
     if !in_app() {
         return Ok(demo::update_kinds(|kinds| {
-            kinds.set(kind, label, short_label, template)
+            kinds.set(kind, label, short_label, template);
+            kinds.set_color(kind, color);
         }));
     }
     #[derive(Serialize)]
@@ -582,6 +599,7 @@ pub async fn set_kind(
         label: &'a str,
         short_label: &'a str,
         template: &'a str,
+        color: Option<&'a str>,
     }
     call(
         "set_kind",
@@ -590,6 +608,7 @@ pub async fn set_kind(
             label,
             short_label,
             template,
+            color,
         },
     )
     .await
@@ -739,15 +758,12 @@ mod demo {
         /// Types de fiche du mode démo, tels que renommés dans les Réglages.
         static KINDS: RefCell<Kinds> = RefCell::new(Kinds::default());
         static AI: RefCell<dbb_types::AiSettings> = RefCell::new(dbb_types::AiSettings {
-            provider: dbb_types::AiProvider::Claude,
-            claude: dbb_types::ProviderSettings {
-                model: dbb_types::AiProvider::Claude.default_model().to_string(),
+            providers: dbb_types::AiProvider::ALL.map(|provider| dbb_types::ProviderSettings {
+                model: provider.default_model().to_string(),
                 ..Default::default()
-            },
-            openai: dbb_types::ProviderSettings {
-                model: dbb_types::AiProvider::Openai.default_model().to_string(),
-                ..Default::default()
-            },
+            }),
+            ollama_url: dbb_types::OLLAMA_URL.to_string(),
+            ..Default::default()
         });
     }
 
@@ -934,7 +950,17 @@ mod demo {
         settings()
     }
 
-    /// Brouillon factice : en mode démo, rien n'est envoyé à l'IA.
+    /// Des modèles locaux d'exemple, pour voir l'interface.
+    pub fn ollama_models() -> Vec<dbb_types::OllamaModel> {
+        [("gemma4:latest", "8.0B", true), ("qwen3:8b", "8.2B", false)]
+            .map(|(name, parameters, images)| dbb_types::OllamaModel {
+                name: name.to_string(),
+                parameters: parameters.to_string(),
+                images,
+            })
+            .to_vec()
+    }
+
     /// Réponse factice : en mode démo, rien n'est envoyé à l'IA. Une question reçoit une
     /// réponse sans toucher à la fiche ; le reste est ajouté à la fiche.
     pub fn chat(request: &dbb_types::AiRequest) -> dbb_types::AiReply {

@@ -5,7 +5,7 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened, UpdateStatus,
+    OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened, UpdateStatus,
 };
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -246,7 +246,7 @@ pub async fn set_autostart(
     Ok(current_settings(&app, &state))
 }
 
-/// Choisit le fournisseur utilisé par le bouton IA (Claude ou ChatGPT).
+/// Choisit le fournisseur utilisé par le bouton IA.
 #[tauri::command]
 pub async fn ai_set_provider(
     app: AppHandle,
@@ -288,6 +288,23 @@ pub async fn ai_set_model(
 ) -> CommandResult<Settings> {
     ai::set_model(&state, provider, &model)?;
     Ok(current_settings(&app, &state))
+}
+
+/// Change l'adresse du serveur Ollama (vide : celle d'origine).
+#[tauri::command]
+pub async fn ai_set_ollama_url(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+) -> CommandResult<Settings> {
+    ai::set_ollama_url(&state, &url)?;
+    Ok(current_settings(&app, &state))
+}
+
+/// Les modèles installés dans Ollama.
+#[tauri::command]
+pub async fn ai_ollama_models(state: State<'_, AppState>) -> CommandResult<Vec<OllamaModel>> {
+    ai::ollama_models(&state).await
 }
 
 /// Envoie un message à l'assistant IA de l'éditeur, qui modifie la fiche ou répond.
@@ -347,7 +364,7 @@ pub async fn get_kinds(state: State<'_, AppState>) -> CommandResult<Kinds> {
     Ok(kinds::load(&state))
 }
 
-/// Renomme un type de fiche, change son nom court ou son modèle.
+/// Renomme un type de fiche, change son nom court, son modèle ou sa couleur.
 #[tauri::command]
 pub async fn set_kind(
     app: AppHandle,
@@ -355,8 +372,16 @@ pub async fn set_kind(
     label: String,
     short_label: String,
     template: String,
+    color: Option<String>,
 ) -> CommandResult<Kinds> {
-    kinds::set(&app, kind, &label, &short_label, &template)
+    kinds::set(
+        &app,
+        kind,
+        &label,
+        &short_label,
+        &template,
+        color.as_deref(),
+    )
 }
 
 /// Remet un type de fiche comme à l'origine.

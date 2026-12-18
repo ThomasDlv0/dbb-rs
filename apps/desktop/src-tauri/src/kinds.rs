@@ -1,4 +1,5 @@
-//! Les noms et les modèles des types de fiche, que chacun adapte dans Réglages → Fiches.
+//! Les noms, les couleurs et les modèles des types de fiche, que chacun adapte dans
+//! Réglages → Fiches.
 //! Ils restent sur cet ordinateur, avec les autres réglages : les fiches gardent
 //! l'identifiant de leur type, donc la synchronisation n'en dépend pas.
 
@@ -11,7 +12,7 @@ use crate::state::AppState;
 
 const SETTING: &str = "kinds";
 /// Événement envoyé aux fenêtres quand un type change : l'éditeur et la barre de recherche
-/// affichent aussitôt ses nouveaux noms.
+/// affichent aussitôt ses nouveaux noms et sa couleur.
 pub const EVENT: &str = "kinds-changed";
 
 /// Une modification à la fois : deux saisies rapprochées ne s'écrasent pas.
@@ -34,15 +35,19 @@ fn read(saved: &str) -> Kinds {
         .unwrap_or_default()
 }
 
-/// Renomme un type, change son nom court ou son modèle.
+/// Renomme un type, change son nom court, son modèle ou sa couleur.
 pub fn set(
     app: &AppHandle,
     kind: EntryKind,
     label: &str,
     short_label: &str,
     template: &str,
+    color: Option<&str>,
 ) -> Result<Kinds, String> {
-    update(app, |kinds| kinds.set(kind, label, short_label, template))
+    update(app, |kinds| {
+        kinds.set(kind, label, short_label, template);
+        kinds.set_color(kind, color);
+    })
 }
 
 /// Remet un type comme à l'origine.
@@ -81,6 +86,12 @@ mod tests {
             saved,
             r###"{"note":{"label":"Recette","template":"## Ingrédients\n"}}"###
         );
+        assert_eq!(read(&saved), kinds);
+
+        kinds.reset(EntryKind::Note);
+        kinds.set_color(EntryKind::Snippet, Some("#1d4ed8"));
+        let saved = serde_json::to_string(&kinds).unwrap();
+        assert_eq!(saved, r##"{"snippet":{"color":"#1d4ed8"}}"##);
         assert_eq!(read(&saved), kinds);
     }
 

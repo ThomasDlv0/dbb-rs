@@ -1891,14 +1891,19 @@ kbd.shortcut {
   border-bottom: 1px solid var(--border);
 }
 
-.segmented.tiny {
-  padding: 2px;
-}
-
-.segmented.tiny .segment {
-  min-height: 24px;
+.ai-provider {
+  flex: none;
+  max-width: 60%;
+  min-height: 28px;
   padding: 0 var(--s2);
+  font: inherit;
   font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  cursor: pointer;
 }
 
 .ai-model {
@@ -2454,7 +2459,10 @@ kbd.shortcut {
   gap: var(--s2);
 }
 
+/* Sept fournisseurs : sur deux lignes. */
 .provider-switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: var(--s3);
 }
 
@@ -2518,6 +2526,52 @@ kbd.shortcut {
 
 .text-input.short {
   max-width: 220px;
+}
+
+/* Le nom court avec la pastille de sa couleur ; dessous, ce que ça donne. */
+.kind-short,
+.kind-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* Fenêtre étroite : le lien passe à la ligne plutôt que de tasser le champ. */
+.kind-short .text-input {
+  flex: 1 1 140px;
+}
+
+.kind-short .link-button {
+  margin: 0;
+}
+
+/* Cernée, la pastille se voit même quand sa couleur est proche du fond. */
+.color-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  background: none;
+  border: 1px solid var(--text-muted);
+  border-radius: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--fast);
+}
+
+.color-dot:hover {
+  border-color: var(--text);
+}
+
+.color-dot::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-dot::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
 }
 
 .template-input {
@@ -2955,6 +3009,7 @@ html.glass-native .glass-panel {
 
 /* Champs et commandes sur le verre. */
 html.glass-native .segmented,
+html.glass-native .ai-provider,
 html.glass-native .tags-field input,
 html.glass-native .shortcut-input,
 html.glass-native .text-input,

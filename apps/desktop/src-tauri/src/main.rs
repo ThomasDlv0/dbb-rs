@@ -123,6 +123,8 @@ fn main() {
             commands::ai_save_key,
             commands::ai_remove_key,
             commands::ai_set_model,
+            commands::ai_set_ollama_url,
+            commands::ai_ollama_models,
             commands::ai_chat,
             commands::update_status,
             commands::check_for_update,

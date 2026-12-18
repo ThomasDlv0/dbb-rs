@@ -1,5 +1,5 @@
 //! L'éditeur de fiche : titre, type, tags, contenu en Markdown avec aperçu, et un
-//! assistant IA (Claude ou ChatGPT) dans un panneau à droite, dont on règle la largeur en
+//! assistant IA dans un panneau à droite, dont on règle la largeur en
 //! faisant glisser le séparateur. L'IA rédige ou modifie la fiche ; ce qu'elle a écrit est
 //! surligné jusqu'à ce qu'on le garde ou l'annule.
 
@@ -547,8 +547,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     let (model, by) = if reply.model == "démo" {
                         ("Mode démo".to_string(), "le mode démo".to_string())
                     } else {
-                        let name = AiModel::find(reply.provider, &reply.model).name.to_string();
+                        let name = reply.provider.model_name(&reply.model);
                         (name.clone(), name)
+                    };
+                    let cost = if reply.provider.uses_key() {
+                        util::format_cost(reply.cost_usd)
+                    } else {
+                        "gratuit".to_string()
                     };
                     let changed = reply.entry.is_some();
                     if let Some(entry) = reply.entry {
@@ -575,7 +580,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         role: AiRole::Assistant,
                         text: reply.reply,
                         attachments: Vec::new(),
-                        meta: Some(format!("{model} · {}", util::format_cost(reply.cost_usd))),
+                        meta: Some(format!("{model} · {cost}")),
                         changed,
                         error: false,
                     });
@@ -1345,18 +1350,36 @@ fn ai_panel(
         settings
             .get()
             .map(|settings| {
-                let model = settings.current_model();
-                format!("{} · ≈ {}", model.name, util::typical_draft_cost(&model))
+                let provider = settings.provider;
+                let id = &settings.get(provider).model;
+                match AiModel::find(provider, id) {
+                    Some(model) => {
+                        format!("{} · ≈ {}", model.name, util::typical_draft_cost(&model))
+                    }
+                    None if id.is_empty() => String::new(),
+                    None => format!("{} · gratuit", provider.model_name(id)),
+                }
             })
             .unwrap_or_default()
     };
-    let missing_key = move || {
+    // Sans sa clé (ou son modèle local), un fournisseur ne peut pas répondre.
+    let to_set_up = move |provider: AiProvider| {
         api::in_app()
             && settings.with(|settings| {
                 settings
                     .as_ref()
-                    .is_some_and(|settings| !settings.get(settings.provider).has_key)
+                    .is_some_and(|settings| !settings.ready(provider))
             })
+    };
+    let note = move || {
+        let ai = settings.get().unwrap_or_default();
+        match ai.provider {
+            AiProvider::Ollama if ai.ollama_is_local() => {
+                "Traité sur ton ordinateur : rien ne part sur internet.".to_string()
+            }
+            AiProvider::Ollama => format!("Envoyé à ton serveur Ollama ({}).", ai.ollama_url),
+            provider => format!("Envoyé à {} : n'y mets pas de secrets.", provider.company()),
+        }
     };
     let open_settings = move |_| {
         spawn_local(async {
@@ -1441,32 +1464,44 @@ fn ai_panel(
             </div>
         </header>
         <div class="ai-subhead">
-            <div class="segmented tiny" role="group" aria-label="Fournisseur d'IA">
+            <label for="ai-provider" class="sr-only">"Fournisseur d'IA"</label>
+            <select
+                id="ai-provider"
+                class="ai-provider"
+                disabled=move || busy.get()
+                on:change=move |event| {
+                    if let Some(chosen) = AiProvider::parse(&event_target_value(&event)) {
+                        switch_provider(chosen);
+                    }
+                }
+            >
                 {AiProvider::ALL
                     .into_iter()
                     .map(|option| {
                         view! {
-                            <button
-                                type="button"
-                                class="segment"
-                                class:active=move || provider() == option
-                                aria-pressed=move || (provider() == option).to_string()
-                                disabled=move || busy.get()
-                                on:click=move |_| switch_provider(option)
-                            >
-                                {option.label()}
-                            </button>
+                            <option value=option.as_str() prop:selected=move || provider() == option>
+                                {move || if to_set_up(option) {
+                                    format!("{} (à configurer)", option.label())
+                                } else {
+                                    option.label().to_string()
+                                }}
+                            </option>
                         }
                     })
                     .collect_view()}
-            </div>
+            </select>
             <span class="ai-model" title="Modèle choisi dans les Réglages, et coût estimé d'un message">{model_line}</span>
         </div>
         <div class="ai-progress" aria-hidden="true"></div>
         {move || {
-            missing_key().then(|| view! {
+            let current = provider();
+            to_set_up(current).then(|| view! {
                 <p class="ai-warning">
-                    {format!("Ajoute ta clé d'API {} dans les Réglages.", provider().label())}
+                    {if current.uses_key() {
+                        format!("Ajoute ta clé d'API {} dans les Réglages.", current.label())
+                    } else {
+                        "Choisis un modèle Ollama dans les Réglages.".to_string()
+                    }}
                     <button type="button" class="button small" on:click=open_settings>"Réglages"</button>
                 </p>
             })
@@ -1604,7 +1639,7 @@ fn ai_panel(
             </div>
         </div>
         <p class="ai-note">
-            {move || format!("Envoyé à {} : n'y mets pas de secrets.", provider().company())}
+            {note}
             <span>{keys_hint}</span>
         </p>
     }

@@ -97,16 +97,23 @@ pub struct KindCustom {
     pub short_label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<String>,
+    /// Couleur de son nom dans la recherche (`#rrggbb`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 impl KindCustom {
     /// Rien n'a été changé dans ce type.
     pub fn is_empty(&self) -> bool {
-        self.label.is_none() && self.short_label.is_none() && self.template.is_none()
+        self.label.is_none()
+            && self.short_label.is_none()
+            && self.template.is_none()
+            && self.color.is_none()
     }
 }
 
-/// Les noms et les modèles des trois types de fiche, que chacun adapte dans les réglages.
+/// Les noms, les couleurs et les modèles des trois types de fiche, que chacun adapte dans
+/// les réglages.
 /// Seul ce qui a été changé est gardé : le reste suit les valeurs d'origine.
 ///
 /// Les fiches gardent l'identifiant de leur type (`fix`, `note`, `snippet`) : renommer un
@@ -170,6 +177,12 @@ impl Kinds {
             .unwrap_or(kind.template())
     }
 
+    /// Couleur choisie pour le nom du type dans la recherche (`#rrggbb`). `None` : celle
+    /// d'origine, qui suit le thème clair ou sombre.
+    pub fn color(&self, kind: EntryKind) -> Option<&str> {
+        self.custom(kind).color.as_deref()
+    }
+
     /// Aucun type n'a été changé.
     pub fn is_default(&self) -> bool {
         EntryKind::ALL
@@ -179,7 +192,8 @@ impl Kinds {
 
     /// Enregistre ce qui a été saisi pour un type, nettoyé. Un nom vide reprend celui
     /// d'origine ; un nom court vide suit le nom ; ce qui est identique à l'origine n'est
-    /// pas gardé, pour suivre les valeurs d'origine si elles changent un jour.
+    /// pas gardé, pour suivre les valeurs d'origine si elles changent un jour. La couleur
+    /// ne change pas.
     pub fn set(&mut self, kind: EntryKind, label: &str, short_label: &str, template: &str) {
         let label = one_line(label, KIND_LABEL_MAX);
         let label = (!label.is_empty() && label != kind.label()).then_some(label);
@@ -189,11 +203,15 @@ impl Kinds {
             (!short_label.is_empty() && short_label != default_short_label).then_some(short_label);
         let template = template_text(template);
         let template = (template != kind.template()).then_some(template);
-        *self.custom_mut(kind) = KindCustom {
-            label,
-            short_label,
-            template,
-        };
+        let custom = self.custom_mut(kind);
+        custom.label = label;
+        custom.short_label = short_label;
+        custom.template = template;
+    }
+
+    /// Change la couleur du nom. `None`, ou autre chose qu'un `#rrggbb` : celle d'origine.
+    pub fn set_color(&mut self, kind: EntryKind, color: Option<&str>) {
+        self.custom_mut(kind).color = color.and_then(hex_color);
     }
 
     /// Remet un type comme à l'origine.
@@ -212,6 +230,7 @@ impl Kinds {
                 self.custom(kind).short_label.as_deref().unwrap_or_default(),
                 self.template(kind),
             );
+            cleaned.set_color(kind, self.color(kind));
         }
         cleaned
     }
@@ -236,6 +255,42 @@ fn template_text(text: &str) -> String {
         .chars()
         .take(KIND_TEMPLATE_MAX)
         .collect()
+}
+
+/// Une couleur `#rrggbb`, en minuscules. Tout le reste est refusé : elle finit dans le
+/// style de la page.
+fn hex_color(text: &str) -> Option<String> {
+    let digits = text.trim().strip_prefix('#')?;
+    (digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| format!("#{}", digits.to_ascii_lowercase()))
+}
+
+/// Luminance relative d'une couleur `#rrggbb`, de 0 (noir) à 1 (blanc), selon WCAG.
+fn luminance(color: &str) -> f64 {
+    let channel = |start: usize| {
+        let value = color
+            .get(start..start + 2)
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            .unwrap_or_default();
+        let value = f64::from(value) / 255.0;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+/// La couleur du texte posé sur un fond `#rrggbb` : noir ou blanc, ce qui se lit le mieux.
+/// Le contraste dépasse ainsi toujours 4,5:1 (WCAG AA).
+pub fn text_on(background: &str) -> &'static str {
+    // À cette luminance, le noir et le blanc contrastent autant.
+    if luminance(background) > 0.179 {
+        "#000000"
+    } else {
+        "#ffffff"
+    }
 }
 
 /// Une fiche enregistrée.
@@ -720,16 +775,42 @@ pub enum AiProvider {
     Claude,
     /// ChatGPT (modèles GPT), d'OpenAI.
     Openai,
+    /// Gemini, de Google.
+    Gemini,
+    /// Les modèles de Mistral AI.
+    Mistral,
+    /// Les modèles de DeepSeek.
+    Deepseek,
+    /// Kimi, de Moonshot AI.
+    Kimi,
+    /// Des modèles qui tournent sur l'ordinateur, avec Ollama.
+    Ollama,
 }
 
+/// L'adresse habituelle d'Ollama sur l'ordinateur.
+pub const OLLAMA_URL: &str = "http://127.0.0.1:11434";
+
 impl AiProvider {
-    pub const ALL: [AiProvider; 2] = [AiProvider::Claude, AiProvider::Openai];
+    pub const ALL: [AiProvider; 7] = [
+        AiProvider::Claude,
+        AiProvider::Openai,
+        AiProvider::Gemini,
+        AiProvider::Mistral,
+        AiProvider::Deepseek,
+        AiProvider::Kimi,
+        AiProvider::Ollama,
+    ];
 
     /// Identifiant stable, utilisé dans les réglages.
     pub fn as_str(self) -> &'static str {
         match self {
             AiProvider::Claude => "claude",
             AiProvider::Openai => "openai",
+            AiProvider::Gemini => "gemini",
+            AiProvider::Mistral => "mistral",
+            AiProvider::Deepseek => "deepseek",
+            AiProvider::Kimi => "kimi",
+            AiProvider::Ollama => "ollama",
         }
     }
 
@@ -744,6 +825,11 @@ impl AiProvider {
         match self {
             AiProvider::Claude => "Claude",
             AiProvider::Openai => "ChatGPT",
+            AiProvider::Gemini => "Gemini",
+            AiProvider::Mistral => "Mistral",
+            AiProvider::Deepseek => "DeepSeek",
+            AiProvider::Kimi => "Kimi",
+            AiProvider::Ollama => "Ollama",
         }
     }
 
@@ -752,37 +838,78 @@ impl AiProvider {
         match self {
             AiProvider::Claude => "Anthropic",
             AiProvider::Openai => "OpenAI",
+            AiProvider::Gemini => "Google",
+            AiProvider::Mistral => "Mistral AI",
+            AiProvider::Deepseek => "DeepSeek",
+            AiProvider::Kimi => "Moonshot AI",
+            AiProvider::Ollama => "Ollama",
         }
     }
 
-    /// Début de toute clé d'API de ce fournisseur.
+    /// Faut-il une clé d'API ? Ollama tourne sur l'ordinateur : il n'en demande pas.
+    pub fn uses_key(self) -> bool {
+        self != AiProvider::Ollama
+    }
+
+    /// Début de toute clé d'API de ce fournisseur, quand elles en ont un en commun.
     pub fn key_prefix(self) -> &'static str {
         match self {
             AiProvider::Claude => "sk-ant-",
-            AiProvider::Openai => "sk-",
+            AiProvider::Openai | AiProvider::Deepseek | AiProvider::Kimi => "sk-",
+            AiProvider::Gemini | AiProvider::Mistral | AiProvider::Ollama => "",
         }
     }
 
-    /// Page où l'on crée une clé d'API.
+    /// Page où l'on crée une clé d'API ; pour Ollama, celle où on le télécharge.
     pub fn keys_url(self) -> &'static str {
         match self {
             AiProvider::Claude => "https://platform.claude.com/settings/keys",
             AiProvider::Openai => "https://platform.openai.com/api-keys",
+            AiProvider::Gemini => "https://aistudio.google.com/api-keys",
+            AiProvider::Mistral => "https://console.mistral.ai/api-keys",
+            AiProvider::Deepseek => "https://platform.deepseek.com/api_keys",
+            AiProvider::Kimi => "https://platform.kimi.ai/console/api-keys",
+            AiProvider::Ollama => "https://ollama.com/download",
         }
     }
 
-    /// Modèle utilisé tant qu'on n'en a pas choisi d'autre.
+    /// Le site de cette page, sans le chemin (`platform.openai.com`).
+    pub fn keys_site(self) -> &'static str {
+        self.keys_url()
+            .trim_start_matches("https://")
+            .split('/')
+            .next()
+            .unwrap_or_default()
+    }
+
+    /// Modèle utilisé tant qu'on n'en a pas choisi d'autre. Vide pour Ollama : ses modèles
+    /// sont ceux que la personne a installés.
     pub fn default_model(self) -> &'static str {
         match self {
             AiProvider::Claude => "claude-opus-5-5",
             AiProvider::Openai => "gpt-6.2-sol",
+            AiProvider::Gemini => "gemini-4-hydrogen",
+            AiProvider::Mistral => "mistral-large-4-0",
+            AiProvider::Deepseek => "deepseek-flash",
+            AiProvider::Kimi => "kimi-k3.1-pro",
+            AiProvider::Ollama => "",
+        }
+    }
+
+    /// Le nom d'un modèle, tel qu'on l'affiche. Ceux d'Ollama gardent le leur, sans
+    /// `:latest`.
+    pub fn model_name(self, id: &str) -> String {
+        match AiModel::known(self, id) {
+            Some(model) => model.name.to_string(),
+            None => id.strip_suffix(":latest").unwrap_or(id).to_string(),
         }
     }
 }
 
 /// Modèles proposés, du plus capable au plus économique, avec leur prix en dollars par
-/// million de tokens (entrée, sortie).
-pub const AI_MODELS: [AiModel; 6] = [
+/// million de tokens (entrée, sortie) et les fichiers qu'ils lisent. DeepSeek : le prix des
+/// heures pleines.
+pub const AI_MODELS: [AiModel; 16] = [
     AiModel {
         provider: AiProvider::Claude,
         id: "claude-opus-5-5",
@@ -790,6 +917,8 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "le plus capable",
         input_price: 4.0,
         output_price: 20.0,
+        images: true,
+        pdfs: true,
     },
     AiModel {
         provider: AiProvider::Claude,
@@ -798,6 +927,8 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "équilibré",
         input_price: 2.0,
         output_price: 10.0,
+        images: true,
+        pdfs: true,
     },
     AiModel {
         provider: AiProvider::Claude,
@@ -806,6 +937,8 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "le plus rapide et le moins cher",
         input_price: 0.10,
         output_price: 0.50,
+        images: true,
+        pdfs: true,
     },
     AiModel {
         provider: AiProvider::Openai,
@@ -814,6 +947,8 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "le plus capable",
         input_price: 8.0,
         output_price: 40.0,
+        images: true,
+        pdfs: true,
     },
     AiModel {
         provider: AiProvider::Openai,
@@ -822,6 +957,8 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "équilibré",
         input_price: 2.0,
         output_price: 10.0,
+        images: true,
+        pdfs: true,
     },
     AiModel {
         provider: AiProvider::Openai,
@@ -830,6 +967,108 @@ pub const AI_MODELS: [AiModel; 6] = [
         description: "le plus rapide et le moins cher",
         input_price: 0.10,
         output_price: 0.50,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Gemini,
+        id: "gemini-4-carbon",
+        name: "Gemini 4 Carbon",
+        description: "le plus capable",
+        input_price: 4.0,
+        output_price: 20.0,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Gemini,
+        id: "gemini-4-hydrogen",
+        name: "Gemini 4 Hydrogen",
+        description: "équilibré",
+        input_price: 1.5,
+        output_price: 7.5,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Gemini,
+        id: "gemini-3.5-flash-lite",
+        name: "Gemini 3.5 Flash-Lite",
+        description: "le plus rapide et le moins cher",
+        input_price: 0.30,
+        output_price: 2.50,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Mistral,
+        id: "mistral-large-4-0",
+        name: "Mistral Large 4",
+        description: "le plus capable",
+        input_price: 0.70,
+        output_price: 2.10,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Mistral,
+        id: "mistral-5-flash",
+        name: "Mistral 5 Flash",
+        description: "tout nouveau, encore en aperçu",
+        input_price: 0.21,
+        output_price: 0.60,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Mistral,
+        id: "mistral-small-2603",
+        name: "Mistral Small 4",
+        description: "le plus rapide et le moins cher",
+        input_price: 0.15,
+        output_price: 0.60,
+        images: true,
+        pdfs: true,
+    },
+    AiModel {
+        provider: AiProvider::Deepseek,
+        id: "deepseek-v4-pro",
+        name: "DeepSeek V4 Pro",
+        description: "le plus capable",
+        input_price: 1.32,
+        output_price: 3.96,
+        images: false,
+        pdfs: false,
+    },
+    AiModel {
+        provider: AiProvider::Deepseek,
+        id: "deepseek-flash",
+        name: "DeepSeek Flash",
+        description: "le plus rapide et le moins cher",
+        input_price: 0.30,
+        output_price: 1.20,
+        images: true,
+        pdfs: false,
+    },
+    AiModel {
+        provider: AiProvider::Kimi,
+        id: "kimi-k3.1-pro",
+        name: "Kimi K3.1 Pro",
+        description: "le plus récent et le plus capable",
+        input_price: 2.0,
+        output_price: 10.0,
+        images: true,
+        pdfs: false,
+    },
+    AiModel {
+        provider: AiProvider::Kimi,
+        id: "kimi-k3",
+        name: "Kimi K3",
+        description: "la version précédente",
+        input_price: 3.0,
+        output_price: 15.0,
+        images: true,
+        pdfs: false,
     },
 ];
 
@@ -844,6 +1083,10 @@ pub struct AiModel {
     pub input_price: f64,
     /// Prix en dollars par million de tokens produits.
     pub output_price: f64,
+    /// Lit les images jointes.
+    pub images: bool,
+    /// Lit les PDF joints.
+    pub pdfs: bool,
 }
 
 impl AiModel {
@@ -854,13 +1097,25 @@ impl AiModel {
             .filter(move |model| model.provider == provider)
     }
 
-    /// Retrouve un modèle par son identifiant, même daté (`gpt-6.2-sol-2026-06-01`) ;
-    /// à défaut, le modèle par défaut du fournisseur.
-    pub fn find(provider: AiProvider, id: &str) -> AiModel {
-        Self::of(provider)
-            .find(|model| id == model.id || id.starts_with(&format!("{}-", model.id)))
-            .or_else(|| Self::of(provider).find(|model| model.id == provider.default_model()))
-            .unwrap_or(AI_MODELS[0])
+    /// Un modèle proposé, par son identifiant, même daté (`gpt-6.2-sol-2026-06-01`).
+    pub fn known(provider: AiProvider, id: &str) -> Option<AiModel> {
+        Self::of(provider).find(|model| id == model.id || id.starts_with(&format!("{}-", model.id)))
+    }
+
+    /// Un modèle par son identifiant ; à défaut, celui par défaut du fournisseur. `None`
+    /// pour Ollama : ses modèles sont ceux que la personne a installés.
+    pub fn find(provider: AiProvider, id: &str) -> Option<AiModel> {
+        Self::known(provider, id).or_else(|| Self::known(provider, provider.default_model()))
+    }
+
+    /// Ce que le modèle ne sait pas lire, s'il y a lieu.
+    pub fn limits(&self) -> Option<&'static str> {
+        match (self.images, self.pdfs) {
+            (true, true) => None,
+            (true, false) => Some("ne lit pas les PDF"),
+            (false, true) => Some("ne lit pas les images"),
+            (false, false) => Some("ne lit ni les images ni les PDF"),
+        }
     }
 
     /// Coût en dollars d'un appel.
@@ -877,8 +1132,18 @@ pub struct ProviderSettings {
     pub has_key: bool,
     /// Les 4 derniers caractères de la clé, pour la reconnaître.
     pub key_hint: Option<String>,
-    /// Identifiant du modèle choisi.
+    /// Identifiant du modèle choisi. Vide tant qu'on n'en a pas choisi dans Ollama.
     pub model: String,
+}
+
+/// Un modèle installé dans Ollama.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OllamaModel {
+    pub name: String,
+    /// Son nombre de paramètres, tel qu'Ollama l'écrit (`8.0B`). Vide s'il ne le dit pas.
+    pub parameters: String,
+    /// Lit les images jointes.
+    pub images: bool,
 }
 
 /// Réglages de l'assistant IA.
@@ -886,21 +1151,40 @@ pub struct ProviderSettings {
 pub struct AiSettings {
     /// Fournisseur utilisé par le bouton IA de l'éditeur.
     pub provider: AiProvider,
-    pub claude: ProviderSettings,
-    pub openai: ProviderSettings,
+    /// Les réglages de chaque fournisseur, dans l'ordre de [`AiProvider::ALL`].
+    pub providers: [ProviderSettings; AiProvider::ALL.len()],
+    /// Adresse du serveur Ollama.
+    pub ollama_url: String,
 }
 
 impl AiSettings {
     pub fn get(&self, provider: AiProvider) -> &ProviderSettings {
-        match provider {
-            AiProvider::Claude => &self.claude,
-            AiProvider::Openai => &self.openai,
+        &self.providers[provider as usize]
+    }
+
+    pub fn get_mut(&mut self, provider: AiProvider) -> &mut ProviderSettings {
+        &mut self.providers[provider as usize]
+    }
+
+    /// Un fournisseur est prêt quand il a sa clé ou, pour Ollama, un modèle choisi.
+    pub fn ready(&self, provider: AiProvider) -> bool {
+        let settings = self.get(provider);
+        if provider.uses_key() {
+            settings.has_key
+        } else {
+            !settings.model.is_empty()
         }
     }
 
-    /// Le modèle choisi pour le fournisseur actif.
-    pub fn current_model(&self) -> AiModel {
-        AiModel::find(self.provider, &self.get(self.provider).model)
+    /// Ollama tourne-t-il sur cet ordinateur ? Sinon, les fiches partent sur le réseau.
+    pub fn ollama_is_local(&self) -> bool {
+        let address = self.ollama_url.split("://").nth(1).unwrap_or_default();
+        let address = address.split('/').next().unwrap_or_default();
+        let host = match address.rsplit_once(':') {
+            Some((host, port)) if port.bytes().all(|byte| byte.is_ascii_digit()) => host,
+            _ => address,
+        };
+        matches!(host, "127.0.0.1" | "localhost" | "[::1]")
     }
 }
 
@@ -1456,6 +1740,44 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_keeps_its_color_until_it_is_reset() {
+        use super::Kinds;
+        let snippet = EntryKind::Snippet;
+        let mut kinds = Kinds::default();
+        assert_eq!(kinds.color(snippet), None);
+        kinds.set_color(snippet, Some("#1D4ED8"));
+        assert_eq!(kinds.color(snippet), Some("#1d4ed8"));
+        assert!(!kinds.is_default());
+        // Renommer le type ou relire les réglages ne la perd pas.
+        kinds.set(snippet, "Commande", "Shell", snippet.template());
+        assert_eq!(kinds.cleaned().color(snippet), Some("#1d4ed8"));
+        kinds.set_color(snippet, None);
+        assert_eq!(kinds.color(snippet), None);
+        assert_eq!(kinds.short_label(snippet), "Shell");
+
+        // Autre chose qu'une couleur n'arrive jamais dans le style de la page.
+        for wrong in ["", "red", "#fff", "#12345g", "#é1234", "#1d4ed8;top:0"] {
+            kinds.set_color(snippet, Some(wrong));
+            assert_eq!(kinds.color(snippet), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn text_is_readable_on_every_color() {
+        use super::{luminance, text_on};
+        for red in (0..=255).step_by(5) {
+            for green in (0..=255).step_by(5) {
+                for blue in (0..=255).step_by(5) {
+                    let color = format!("#{red:02x}{green:02x}{blue:02x}");
+                    let (a, b) = (luminance(&color), luminance(text_on(&color)));
+                    let contrast = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+                    assert!(contrast >= 4.5, "{color} : {contrast:.2}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn shortcuts_are_shown_like_the_system_does() {
         assert_eq!(pretty_shortcut("Alt+Space", true), "⌥ Espace");
         assert_eq!(pretty_shortcut("Alt+Space", false), "Alt+Espace");
@@ -1506,20 +1828,58 @@ mod tests {
 
     #[test]
     fn ai_cost_is_computed_per_million_tokens() {
-        let haiku = AiModel::find(AiProvider::Claude, "claude-haiku-5-5");
+        let id = |provider, id| AiModel::find(provider, id).map(|model| model.id);
+        let haiku = AiModel::known(AiProvider::Claude, "claude-haiku-5-5").unwrap();
         assert!((haiku.cost(2_000, 1_000) - 0.0007).abs() < 1e-9);
+        assert_eq!(id(AiProvider::Claude, "inconnu"), Some("claude-opus-5-5"));
         assert_eq!(
-            AiModel::find(AiProvider::Claude, "inconnu").id,
-            "claude-opus-5-5"
+            id(AiProvider::Openai, "gpt-6.2-sol-2026-06-01"),
+            Some("gpt-6.2-sol")
         );
-        assert_eq!(
-            AiModel::find(AiProvider::Openai, "gpt-6.2-sol-2026-06-01").id,
-            "gpt-6.2-sol"
-        );
-        assert_eq!(
-            AiModel::find(AiProvider::Openai, "inconnu").id,
-            "gpt-6.2-sol"
-        );
+        assert_eq!(id(AiProvider::Openai, "inconnu"), Some("gpt-6.2-sol"));
+        assert_eq!(id(AiProvider::Kimi, "kimi-k3"), Some("kimi-k3"));
+        assert_eq!(id(AiProvider::Ollama, "gemma4:latest"), None);
         assert_eq!(AiModel::of(AiProvider::Openai).count(), 3);
+    }
+
+    #[test]
+    fn every_provider_is_complete() {
+        for (index, provider) in AiProvider::ALL.into_iter().enumerate() {
+            // Les réglages sont rangés dans cet ordre.
+            assert_eq!(provider as usize, index);
+            assert_eq!(AiProvider::parse(provider.as_str()), Some(provider));
+            assert!(provider.keys_url().starts_with("https://"));
+            assert_eq!(
+                AiModel::known(provider, provider.default_model()).is_some(),
+                provider.uses_key(),
+                "{provider:?}"
+            );
+        }
+        assert_eq!(AiProvider::Kimi.keys_site(), "platform.kimi.ai");
+        assert_eq!(AiProvider::Kimi.model_name("kimi-k3"), "Kimi K3");
+        assert_eq!(AiProvider::Ollama.model_name("gemma4:latest"), "gemma4");
+        assert_eq!(AiProvider::Ollama.model_name("qwen3:8b"), "qwen3:8b");
+    }
+
+    #[test]
+    fn a_provider_is_ready_with_its_key_or_its_local_model() {
+        use super::AiSettings;
+        let mut ai = AiSettings::default();
+        ai.get_mut(AiProvider::Mistral).has_key = true;
+        assert!(ai.ready(AiProvider::Mistral) && !ai.ready(AiProvider::Gemini));
+        assert!(!ai.ready(AiProvider::Ollama));
+        ai.get_mut(AiProvider::Ollama).model = "gemma4:latest".into();
+        assert!(ai.ready(AiProvider::Ollama));
+
+        for (url, local) in [
+            (super::OLLAMA_URL, true),
+            ("http://localhost:11434", true),
+            ("http://[::1]:11434/ollama", true),
+            ("http://192.168.1.20:11434", false),
+            ("https://localhost.exemple.fr", false),
+        ] {
+            ai.ollama_url = url.into();
+            assert_eq!(ai.ollama_is_local(), local, "{url}");
+        }
     }
 }

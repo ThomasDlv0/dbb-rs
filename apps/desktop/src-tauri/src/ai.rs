@@ -1,16 +1,17 @@
-//! Assistant IA de l'éditeur : une petite conversation avec Claude (Anthropic) ou ChatGPT
-//! (OpenAI) qui rédige, modifie ou commente la fiche ouverte.
+//! Assistant IA de l'éditeur : une petite conversation avec l'IA choisie (Claude, ChatGPT,
+//! Gemini, Mistral, DeepSeek, Kimi, ou un modèle local avec Ollama) qui rédige, modifie ou
+//! commente la fiche ouverte.
 //!
 //! Les clés d'API sont rangées dans le trousseau du système (Trousseau d'accès sur Mac,
 //! Gestionnaire d'identification sous Windows, Secret Service sous Linux). Elles ne passent
 //! jamais par l'interface et ne sont jamais écrites dans la base de fiches.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{
     normalize_tags, readable_size, AiAttachment, AiEntry, AiModel, AiProvider, AiReply, AiRequest,
-    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, ProviderSettings,
-    MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES,
+    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, OllamaModel,
+    ProviderSettings, MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES, OLLAMA_URL,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -18,13 +19,20 @@ use serde_json::{json, Value};
 use crate::state::AppState;
 use crate::{kinds, secrets};
 
+mod compatible;
+mod gemini;
+mod ollama;
+
 const PROVIDER_SETTING: &str = "ai_provider";
+const OLLAMA_URL_SETTING: &str = "ollama_url";
 /// Au-delà, le texte est sans doute collé par erreur (et coûterait cher).
 const MAX_MESSAGE_CHARS: usize = 60_000;
 /// Contexte gardé de la conversation : les derniers messages seulement, et abrégés. La
 /// fiche à jour est envoyée à chaque fois, elle contient déjà l'essentiel des échanges.
 const HISTORY_MESSAGES: usize = 10;
 const HISTORY_MESSAGE_CHARS: usize = 1_500;
+/// Ce qui est relu du cache d'une API coûte au moins dix fois moins cher.
+const CACHE_DISCOUNT: u64 = 10;
 
 /// Début des consignes données à l'IA. Les types de fiche y sont décrits ensuite, avec les
 /// noms et les modèles choisis dans les réglages (voir [`system_prompt`]).
@@ -48,6 +56,13 @@ const PROMPT_RULES: &str = r###"Règles :
 - Dans "body", uniquement la fiche : pas de phrase d'introduction ni de conclusion.
 - Quand la fiche existe déjà, garde toutes ses informations et sa structure, et ne change que ce qui est demandé.
 - La conversation passée sert de contexte. La fiche actuelle en tient déjà compte, et la personne a pu la retoucher à la main depuis : c'est elle qui fait foi."###;
+
+/// Le format de la réponse, montré dans les consignes aux IA dont l'API ne l'impose pas
+/// (DeepSeek) ou à qui un exemple rend service (les modèles locaux).
+const PROMPT_JSON: &str = r###"
+
+Réponds uniquement par un objet JSON, avec toujours ces six champs, comme dans cet exemple :
+{"update": true, "reply": "J'ai ajouté la cause.", "kind": "fix", "title": "Port 80 déjà utilisé par nginx", "tags": ["nginx", "linux"], "body": "## Problème\n\nnginx ne démarre pas.\n"}"###;
 
 /// Ce que l'IA sait d'un type tel qu'à l'origine : à quoi il sert, et comment rédiger son
 /// contenu.
@@ -122,11 +137,16 @@ fn system_prompt(kinds: &Kinds) -> String {
 // ---------------------------------------------------------------------------------------
 
 /// Le nom de la clé d'un fournisseur parmi les secrets de DBB.
-fn secret_name(provider: AiProvider) -> &'static str {
-    match provider {
+fn secret_name(provider: AiProvider) -> Result<&'static str, String> {
+    Ok(match provider {
         AiProvider::Claude => secrets::CLAUDE_KEY,
         AiProvider::Openai => secrets::OPENAI_KEY,
-    }
+        AiProvider::Gemini => secrets::GEMINI_KEY,
+        AiProvider::Mistral => secrets::MISTRAL_KEY,
+        AiProvider::Deepseek => secrets::DEEPSEEK_KEY,
+        AiProvider::Kimi => secrets::KIMI_KEY,
+        AiProvider::Ollama => return Err("Ollama n'a pas besoin de clé d'API.".into()),
+    })
 }
 
 fn model_setting(provider: AiProvider) -> String {
@@ -149,21 +169,20 @@ pub fn settings(state: &AppState) -> AiSettings {
     };
     let provider_settings = |provider: AiProvider| {
         let key_hint = read(&key_hint_setting(provider));
-        let model = read(&model_setting(provider))
-            .map(|id| AiModel::find(provider, &id).id)
-            .unwrap_or(provider.default_model());
+        let saved = read(&model_setting(provider)).unwrap_or_default();
         ProviderSettings {
             has_key: key_hint.is_some(),
             key_hint,
-            model: model.to_string(),
+            // Ollama : le nom tel quel, ou rien tant qu'on n'a pas choisi de modèle.
+            model: AiModel::find(provider, &saved).map_or(saved, |model| model.id.to_string()),
         }
     };
     AiSettings {
         provider: read(PROVIDER_SETTING)
             .and_then(|value| AiProvider::parse(&value))
             .unwrap_or_default(),
-        claude: provider_settings(AiProvider::Claude),
-        openai: provider_settings(AiProvider::Openai),
+        providers: AiProvider::ALL.map(provider_settings),
+        ollama_url: read(OLLAMA_URL_SETTING).unwrap_or_else(|| OLLAMA_URL.to_string()),
     }
 }
 
@@ -176,18 +195,23 @@ pub fn set_provider(state: &AppState, provider: AiProvider) -> Result<(), String
 
 /// Vérifie la forme de la clé puis la range dans le trousseau du système.
 pub fn save_key(state: &AppState, provider: AiProvider, key: &str) -> Result<(), String> {
+    let name = secret_name(provider)?;
     let key = key.trim();
-    let looks_valid = key.starts_with(provider.key_prefix())
-        && key.len() >= 20
-        && !key.chars().any(char::is_whitespace);
+    let prefix = provider.key_prefix();
+    let looks_valid =
+        key.starts_with(prefix) && key.len() >= 20 && !key.chars().any(char::is_whitespace);
     if !looks_valid {
+        let advice = if prefix.is_empty() {
+            format!("copie-la en entier depuis {}", provider.keys_site())
+        } else {
+            format!("elle doit commencer par « {prefix} »")
+        };
         return Err(format!(
-            "Cette clé ne ressemble pas à une clé d'API {} : elle doit commencer par « {} ».",
-            provider.company(),
-            provider.key_prefix()
+            "Cette clé ne ressemble pas à une clé d'API {} : {advice}.",
+            provider.company()
         ));
     }
-    secrets::set(secret_name(provider), key)?;
+    secrets::set(name, key)?;
     let hint: String = key
         .chars()
         .skip(key.chars().count().saturating_sub(4))
@@ -200,7 +224,7 @@ pub fn save_key(state: &AppState, provider: AiProvider, key: &str) -> Result<(),
 
 /// Retire la clé du trousseau.
 pub fn remove_key(state: &AppState, provider: AiProvider) -> Result<(), String> {
-    secrets::remove(secret_name(provider))?;
+    secrets::remove(secret_name(provider)?)?;
     state
         .store()?
         .set_setting(&key_hint_setting(provider), "")
@@ -208,17 +232,32 @@ pub fn remove_key(state: &AppState, provider: AiProvider) -> Result<(), String> 
 }
 
 pub fn set_model(state: &AppState, provider: AiProvider, model: &str) -> Result<(), String> {
-    let model = AiModel::of(provider)
-        .find(|known| known.id == model)
-        .ok_or_else(|| format!("Modèle inconnu : {model}"))?;
+    if provider.uses_key() && !AiModel::of(provider).any(|known| known.id == model) {
+        return Err(format!("Modèle inconnu : {model}"));
+    }
     state
         .store()?
-        .set_setting(&model_setting(provider), model.id)
+        .set_setting(&model_setting(provider), model)
         .map_err(|err| err.to_string())
 }
 
+/// Change l'adresse du serveur Ollama. Vide : celle d'Ollama sur cet ordinateur.
+pub fn set_ollama_url(state: &AppState, url: &str) -> Result<(), String> {
+    let url = ollama::clean_url(url)?;
+    state
+        .store()?
+        .set_setting(OLLAMA_URL_SETTING, &url)
+        .map_err(|err| err.to_string())
+}
+
+/// Les modèles installés dans Ollama.
+pub async fn ollama_models(state: &AppState) -> Result<Vec<OllamaModel>, String> {
+    let url = settings(state).ollama_url;
+    ollama::models(&url).await
+}
+
 fn api_key(provider: AiProvider) -> Result<String, String> {
-    secrets::get(secret_name(provider))?.ok_or_else(|| {
+    secrets::get(secret_name(provider)?)?.ok_or_else(|| {
         format!(
             "Ajoute d'abord ta clé d'API {} dans les Réglages.",
             provider.label()
@@ -236,16 +275,39 @@ pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, Strin
 
     let settings = settings(state);
     let provider = settings.provider;
-    let model = settings.current_model();
-    let key = api_key(provider)?;
+    let model = &settings.get(provider).model;
+    let system = system_prompt(&kinds::load(state));
+    let answer = match AiModel::find(provider, model) {
+        Some(model) => ask_online(&api_key(provider)?, &model, &system, &request).await?,
+        None => ollama::chat(&settings.ollama_url, model, &system, &request).await?,
+    };
+    let mut reply = to_reply(provider, answer, request.current.as_ref())?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    if provider == AiProvider::Deepseek && compatible::deepseek_is_off_peak(now) {
+        reply.cost_usd /= 2.0;
+    }
+    Ok(reply)
+}
+
+/// Envoie la demande à l'API d'un fournisseur, sur internet.
+async fn ask_online(
+    key: &str,
+    model: &AiModel,
+    system: &str,
+    request: &AiRequest,
+) -> Result<Answer, String> {
+    let provider = model.provider;
+    check_files(request, model.name, model.images, model.pdfs)?;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(180))
         .build()
         .map_err(|err| err.to_string())?;
-    let system = system_prompt(&kinds::load(state));
     let http = match provider {
-        AiProvider::Claude => anthropic::request(&client, &key, model.id, &system, &request),
-        AiProvider::Openai => openai::request(&client, &key, model.id, &system, &request),
+        AiProvider::Claude => anthropic::request(&client, key, model.id, system, request),
+        AiProvider::Gemini => gemini::request(&client, key, model, system, request),
+        _ => compatible::request(&client, key, model, system, request),
     };
 
     let response = http
@@ -260,13 +322,31 @@ pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, Strin
     if !(200..300).contains(&status) {
         return Err(match provider {
             AiProvider::Claude => anthropic::error(status, &text),
-            AiProvider::Openai => openai::error(status, &text),
+            _ => api_error(provider, status, &text),
         });
     }
     match provider {
         AiProvider::Claude => anthropic::parse(&text),
-        AiProvider::Openai => openai::parse(&text),
+        AiProvider::Gemini => gemini::parse(&text, model),
+        _ => compatible::parse(&text, model),
     }
+}
+
+/// Refuse, avant l'envoi, un fichier de la conversation que le modèle ne sait pas lire :
+/// mieux vaut le dire que de répondre à côté.
+fn check_files(request: &AiRequest, model: &str, images: bool, pdfs: bool) -> Result<(), String> {
+    for (_, file) in attachments(request) {
+        let unreadable = match file.kind() {
+            Some(AttachmentKind::Image) if !images => "les images",
+            Some(AttachmentKind::Pdf) if !pdfs => "les PDF",
+            _ => continue,
+        };
+        return Err(format!(
+            "{model} ne lit pas {unreadable} (« {} »). Choisis un autre modèle dans les Réglages, ou commence une nouvelle conversation sans ce fichier.",
+            file.name
+        ));
+    }
+    Ok(())
 }
 
 /// Le dernier message doit être une demande (du texte, des fichiers joints ou les deux), ni
@@ -429,35 +509,68 @@ fn describe_current(current: &EntryInput) -> String {
     )
 }
 
+/// Ce qu'une API a répondu, avant d'en faire une réponse pour l'éditeur.
+struct Answer {
+    /// Le JSON demandé (voir [`reply_schema`]).
+    json: String,
+    model: String,
+    input_tokens: u64,
+    /// Les jetons d'entrée au prix plein, pour le coût affiché : ceux relus du cache coûtent
+    /// beaucoup moins cher.
+    billed_input_tokens: u64,
+    output_tokens: u64,
+}
+
+/// Les champs demandés. Seul `update` est indispensable : sans format imposé, une IA peut en
+/// oublier.
 #[derive(Deserialize)]
 struct ReplyFields {
     update: bool,
+    #[serde(default)]
     reply: String,
+    #[serde(default)]
     kind: String,
+    #[serde(default)]
     title: String,
+    #[serde(default)]
     tags: Vec<String>,
+    #[serde(default)]
     body: String,
 }
 
-/// Transforme le JSON renvoyé par l'IA en réponse pour l'éditeur.
-/// `billed_input_tokens` : les jetons d'entrée au prix plein (ceux relus du cache coûtent
-/// beaucoup moins cher), pour le coût affiché.
-fn reply_from_json(
-    json_text: &str,
+/// Transforme le JSON renvoyé par l'IA en réponse pour l'éditeur. Ce qu'elle a oublié garde
+/// sa valeur dans la fiche actuelle.
+fn to_reply(
     provider: AiProvider,
-    model: String,
-    input_tokens: u64,
-    billed_input_tokens: u64,
-    output_tokens: u64,
+    answer: Answer,
+    current: Option<&EntryInput>,
 ) -> Result<AiReply, String> {
-    let fields: ReplyFields = serde_json::from_str(json_text)
-        .map_err(|_| "La réponse de l'IA est illisible.".to_string())?;
-    let cost_usd = AiModel::find(provider, &model).cost(billed_input_tokens, output_tokens);
-    let entry = (fields.update && !fields.body.trim().is_empty()).then(|| AiEntry {
-        kind: EntryKind::parse(&fields.kind).unwrap_or_default(),
-        title: fields.title.trim().to_string(),
-        tags: normalize_tags(fields.tags),
-        body: fields.body.trim().to_string() + "\n",
+    // Certaines IA entourent leur JSON d'un bloc de code.
+    let json = &answer.json;
+    let object = json
+        .find('{')
+        .zip(json.rfind('}'))
+        .and_then(|(start, end)| json.get(start..=end))
+        .unwrap_or(json);
+    let fields: ReplyFields = serde_json::from_str(object)
+        .map_err(|_| "La réponse de l'IA est illisible : réessaie.".to_string())?;
+    let cost_usd = AiModel::find(provider, &answer.model).map_or(0.0, |model| {
+        model.cost(answer.billed_input_tokens, answer.output_tokens)
+    });
+    let entry = (fields.update && !fields.body.trim().is_empty()).then(|| {
+        let current = current.cloned().unwrap_or_default();
+        let title = fields.title.trim();
+        let tags = normalize_tags(fields.tags);
+        AiEntry {
+            kind: EntryKind::parse(&fields.kind).unwrap_or(current.kind),
+            title: if title.is_empty() {
+                current.title
+            } else {
+                title.to_string()
+            },
+            tags: if tags.is_empty() { current.tags } else { tags },
+            body: fields.body.trim().to_string() + "\n",
+        }
     });
     let reply = match fields.reply.trim() {
         "" if entry.is_some() => "Fiche mise à jour.".to_string(),
@@ -468,9 +581,9 @@ fn reply_from_json(
         reply,
         entry,
         provider,
-        model,
-        input_tokens,
-        output_tokens,
+        model: answer.model,
+        input_tokens: answer.input_tokens,
+        output_tokens: answer.output_tokens,
         cost_usd,
     })
 }
@@ -489,19 +602,59 @@ fn network_error(provider: AiProvider, err: reqwest::Error) -> String {
     }
 }
 
-/// Message d'erreur renvoyé par une API (même forme chez Anthropic et OpenAI).
+/// Le message et le code d'une erreur renvoyée par une API. Chacune les range à sa façon :
+/// Gemini dans une liste, Mistral à la racine, Ollama dans un simple texte.
 fn error_message(body: &str) -> (String, String) {
-    let value = serde_json::from_str::<Value>(body).unwrap_or(Value::Null);
-    let message = value["error"]["message"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    let code = value["error"]["code"]
-        .as_str()
-        .or_else(|| value["error"]["type"].as_str())
-        .unwrap_or_default()
-        .to_string();
-    (message, code)
+    let root = serde_json::from_str::<Value>(body).unwrap_or(Value::Null);
+    let root = root.get(0).unwrap_or(&root);
+    let error = if root["error"].is_object() {
+        &root["error"]
+    } else {
+        root
+    };
+    let first = |names: &[&str]| {
+        names
+            .iter()
+            .find_map(|name| error[*name].as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
+    (
+        first(&["message", "detail", "error"]),
+        first(&["code", "type"]),
+    )
+}
+
+/// Une erreur renvoyée par une API, expliquée. Celles de Claude ont leurs propres messages.
+fn api_error(provider: AiProvider, status: u16, body: &str) -> String {
+    let name = provider.label();
+    let api = match provider {
+        AiProvider::Openai => provider.company(),
+        _ => name,
+    };
+    let (message, code) = error_message(body);
+    let no_credit = status == 402
+        || matches!(
+            code.as_str(),
+            "insufficient_quota" | "exceeded_current_quota_error"
+        );
+    // Gemini répond 400, et non 401, à une mauvaise clé.
+    let bad_key = status == 401 || message.contains("API key not valid");
+    match status {
+        _ if no_credit => format!(
+            "Crédit API {api} épuisé, ou pas encore activé : ajoute du crédit sur {}.",
+            provider.keys_site()
+        ),
+        _ if bad_key => format!("Clé d'API {api} refusée : vérifie-la dans les Réglages."),
+        403 => format!("Cette clé d'API {api} n'a pas accès à ce modèle."),
+        404 => format!("Ce modèle n'est pas disponible avec ta clé d'API {api} : choisis-en un autre dans les Réglages."),
+        429 => "Trop de demandes d'un coup, ou limite de ton compte atteinte : réessaie dans un moment.".into(),
+        500 | 502 | 503 | 504 => {
+            format!("{name} est surchargé en ce moment : réessaie dans quelques secondes.")
+        }
+        _ if message.is_empty() => format!("Erreur de l'API {api} (code {status})."),
+        _ => format!("Erreur de l'API {api} (code {status}) : {message}"),
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -612,7 +765,7 @@ mod anthropic {
         cache_read_input_tokens: Option<u64>,
     }
 
-    pub(super) fn parse(text: &str) -> Result<AiReply, String> {
+    pub(super) fn parse(text: &str) -> Result<Answer, String> {
         let response: Response = serde_json::from_str(text)
             .map_err(|_| "Réponse inattendue de l'API Claude.".to_string())?;
         match response.stop_reason.as_deref() {
@@ -629,7 +782,7 @@ mod anthropic {
         }
         // Avec un format imposé, la réponse est un bloc de texte contenant le JSON
         // (d'éventuels blocs de réflexion le précèdent).
-        let json_text = response
+        let json = response
             .content
             .iter()
             .find(|block| block["type"] == "text")
@@ -641,14 +794,13 @@ mod anthropic {
         let input_tokens = usage.input_tokens + written + read;
         // Mise en cache : 1,25 fois le prix ; relecture du cache : un dixième.
         let billed = usage.input_tokens + written + written / 4 + read / 10;
-        reply_from_json(
-            json_text,
-            AiProvider::Claude,
-            response.model,
+        Ok(Answer {
+            json: json.to_string(),
             input_tokens,
-            billed,
-            usage.output_tokens,
-        )
+            billed_input_tokens: billed,
+            output_tokens: usage.output_tokens,
+            model: response.model,
+        })
     }
 
     pub(super) fn error(status: u16, body: &str) -> String {
@@ -663,154 +815,6 @@ mod anthropic {
             }
             _ if message.is_empty() => format!("Erreur de l'API Claude (code {status})."),
             _ => format!("Erreur de l'API Claude (code {status}) : {message}"),
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// ChatGPT (OpenAI)
-// ---------------------------------------------------------------------------------------
-
-mod openai {
-    use super::*;
-
-    const API_URL: &str = "https://api.openai.com/v1/chat/completions";
-
-    pub(super) fn body(model: &str, system: &str, request: &AiRequest) -> Value {
-        json!({
-            "model": model,
-            "messages": [
-                { "role": "developer", "content": system },
-                { "role": "user", "content": content(request) }
-            ],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": { "name": "reponse", "strict": true, "schema": reply_schema() }
-            },
-            "reasoning_effort": "low",
-            "max_completion_tokens": 16000
-        })
-    }
-
-    /// Le message : les fichiers joints d'abord (OpenAI garde en cache le début des
-    /// demandes qui se répètent), puis la conversation.
-    fn content(request: &AiRequest) -> Value {
-        let files = attachments(request);
-        if files.is_empty() {
-            return json!(user_message(request));
-        }
-        let mut parts = Vec::new();
-        for (index, file) in files {
-            let label = attachment_label(request, index, file);
-            match file.kind() {
-                Some(AttachmentKind::Image) => {
-                    parts.push(json!({ "type": "text", "text": label }));
-                    parts.push(json!({
-                        "type": "image_url",
-                        "image_url": { "url": format!("data:{};base64,{}", file.media_type, file.data) }
-                    }));
-                }
-                Some(AttachmentKind::Pdf) => {
-                    parts.push(json!({ "type": "text", "text": label }));
-                    parts.push(json!({
-                        "type": "file",
-                        "file": {
-                            "filename": file.name,
-                            "file_data": format!("data:application/pdf;base64,{}", file.data)
-                        }
-                    }));
-                }
-                _ => parts.push(json!({ "type": "text", "text": attachment_text(&label, file) })),
-            }
-        }
-        parts.push(json!({ "type": "text", "text": user_message(request) }));
-        Value::Array(parts)
-    }
-
-    pub(super) fn request(
-        client: &reqwest::Client,
-        key: &str,
-        model: &str,
-        system: &str,
-        request: &AiRequest,
-    ) -> reqwest::RequestBuilder {
-        client
-            .post(API_URL)
-            .bearer_auth(key)
-            .json(&body(model, system, request))
-    }
-
-    #[derive(Deserialize)]
-    struct Response {
-        model: String,
-        choices: Vec<Choice>,
-        usage: Usage,
-    }
-
-    #[derive(Deserialize)]
-    struct Choice {
-        message: Message,
-        finish_reason: Option<String>,
-    }
-
-    #[derive(Deserialize)]
-    struct Message {
-        content: Option<String>,
-        refusal: Option<String>,
-    }
-
-    #[derive(Deserialize)]
-    struct Usage {
-        prompt_tokens: u64,
-        completion_tokens: u64,
-    }
-
-    pub(super) fn parse(text: &str) -> Result<AiReply, String> {
-        let response: Response = serde_json::from_str(text)
-            .map_err(|_| "Réponse inattendue de l'API ChatGPT.".to_string())?;
-        let choice = response
-            .choices
-            .into_iter()
-            .next()
-            .ok_or_else(|| "ChatGPT n'a pas répondu.".to_string())?;
-        if choice.message.refusal.is_some() {
-            return Err(
-                "ChatGPT a refusé de traiter ce texte. Retire les passages sensibles ou reformule."
-                    .into(),
-            );
-        }
-        if choice.finish_reason.as_deref() == Some("length") {
-            return Err(
-                "La réponse de ChatGPT a été coupée : raccourcis le texte et réessaie.".into(),
-            );
-        }
-        let json_text = choice
-            .message
-            .content
-            .ok_or_else(|| "ChatGPT n'a pas répondu.".to_string())?;
-        reply_from_json(
-            &json_text,
-            AiProvider::Openai,
-            response.model,
-            response.usage.prompt_tokens,
-            response.usage.prompt_tokens,
-            response.usage.completion_tokens,
-        )
-    }
-
-    pub(super) fn error(status: u16, body: &str) -> String {
-        let (message, code) = error_message(body);
-        match status {
-            401 => "Clé d'API OpenAI refusée : vérifie-la dans les Réglages.".into(),
-            403 => "Cette clé d'API OpenAI n'a pas accès à ce modèle.".into(),
-            404 => "Ce modèle n'est pas disponible avec ta clé d'API OpenAI : choisis-en un autre dans les Réglages.".into(),
-            429 if code == "insufficient_quota" => {
-                "Crédit API OpenAI épuisé : ajoute du crédit sur platform.openai.com.".into()
-            }
-            429 => "Trop de demandes d'un coup : réessaie dans un moment.".into(),
-            500 | 502 | 503 => "ChatGPT est surchargé en ce moment : réessaie dans quelques secondes.".into(),
-            _ if message.is_empty() => format!("Erreur de l'API OpenAI (code {status})."),
-            _ => format!("Erreur de l'API OpenAI (code {status}) : {message}"),
         }
     }
 }
@@ -847,7 +851,7 @@ mod tests {
     }
 
     /// Une capture jointe au premier message, un PDF et un fichier texte au nouveau.
-    fn request_with_files() -> AiRequest {
+    pub(super) fn request_with_files() -> AiRequest {
         let mut first = user("voici l'erreur");
         first
             .attachments
@@ -887,24 +891,6 @@ mod tests {
     }
 
     #[test]
-    fn chatgpt_gets_images_and_pdfs_as_parts() {
-        let body = openai::body("gpt-5.5", &default_prompt(), &request_with_files());
-        let parts = body["messages"][1]["content"].as_array().unwrap();
-        assert_eq!(parts[1]["type"], "image_url");
-        assert_eq!(
-            parts[1]["image_url"]["url"],
-            "data:image/png;base64,iVBORw0KGgo="
-        );
-        assert_eq!(parts[3]["type"], "file");
-        assert_eq!(parts[3]["file"]["filename"], "cours.pdf");
-        assert_eq!(
-            parts[3]["file"]["file_data"],
-            "data:application/pdf;base64,JVBERi0xLjc="
-        );
-        assert_eq!(parts.last().unwrap()["type"], "text");
-    }
-
-    #[test]
     fn without_files_the_message_stays_plain_text() {
         let body = anthropic::body(
             "claude-opus-5-5",
@@ -912,8 +898,6 @@ mod tests {
             &request("nginx plante"),
         );
         assert!(body["messages"][0]["content"].is_string());
-        let body = openai::body("gpt-5.5", &default_prompt(), &request("nginx plante"));
-        assert!(body["messages"][1]["content"].is_string());
     }
 
     #[test]
@@ -941,14 +925,14 @@ mod tests {
             .contains("au plus par conversation"));
     }
 
-    fn request(text: &str) -> AiRequest {
+    pub(super) fn request(text: &str) -> AiRequest {
         AiRequest {
             messages: vec![user(text)],
             current: None,
         }
     }
 
-    fn default_prompt() -> String {
+    pub(super) fn default_prompt() -> String {
         system_prompt(&Kinds::default())
     }
 
@@ -1019,20 +1003,6 @@ mod tests {
     }
 
     #[test]
-    fn openai_body_uses_strict_json_schema() {
-        let body = openai::body("gpt-6.2-sol", &default_prompt(), &request("nginx plante"));
-        assert_eq!(body["model"], "gpt-6.2-sol");
-        assert_eq!(body["messages"][0]["role"], "developer");
-        assert_eq!(body["response_format"]["type"], "json_schema");
-        assert_eq!(body["response_format"]["json_schema"]["strict"], true);
-        assert_eq!(body["reasoning_effort"], "low");
-        assert!(body["messages"][1]["content"]
-            .as_str()
-            .unwrap()
-            .contains("nginx plante"));
-    }
-
-    #[test]
     fn the_conversation_and_the_current_entry_give_the_context() {
         let request = AiRequest {
             messages: vec![
@@ -1097,7 +1067,7 @@ mod tests {
         assert!(validate(&request("ajoute la cause")).is_ok());
     }
 
-    fn reply_json(update: bool) -> String {
+    pub(super) fn reply_json(update: bool) -> String {
         json!({
             "update": update,
             "reply": "J'ai ajouté la cause.",
@@ -1122,9 +1092,13 @@ mod tests {
         .to_string()
     }
 
+    fn read_claude(text: &str) -> Result<AiReply, String> {
+        to_reply(AiProvider::Claude, anthropic::parse(text)?, None)
+    }
+
     #[test]
     fn claude_response_is_parsed_with_its_cost() {
-        let reply = anthropic::parse(&claude_response(reply_json(true))).unwrap();
+        let reply = read_claude(&claude_response(reply_json(true))).unwrap();
         assert_eq!(reply.reply, "J'ai ajouté la cause.");
         let entry = reply.entry.unwrap();
         assert_eq!(entry.kind, EntryKind::Fix);
@@ -1137,26 +1111,41 @@ mod tests {
 
     #[test]
     fn an_answer_without_update_leaves_the_entry_alone() {
-        let reply = anthropic::parse(&claude_response(reply_json(false))).unwrap();
+        let reply = read_claude(&claude_response(reply_json(false))).unwrap();
         assert!(reply.entry.is_none());
         assert_eq!(reply.reply, "J'ai ajouté la cause.");
     }
 
     #[test]
-    fn openai_response_is_parsed_with_its_cost() {
-        let response = json!({
-            "model": "gpt-6-luna-2026-05-18",
-            "choices": [{
-                "message": { "role": "assistant", "content": reply_json(true), "refusal": null },
-                "finish_reason": "stop"
-            }],
-            "usage": { "prompt_tokens": 2000, "completion_tokens": 1000 }
-        })
-        .to_string();
-        let reply = openai::parse(&response).unwrap();
-        assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
-        assert_eq!(reply.provider, AiProvider::Openai);
-        assert!((reply.cost_usd - 0.0007).abs() < 1e-9);
+    fn what_a_loose_answer_forgets_is_kept_from_the_entry() {
+        let current = EntryInput {
+            id: None,
+            kind: EntryKind::Snippet,
+            title: "Lister les conteneurs".into(),
+            body: "docker ps".into(),
+            tags: vec!["docker".into()],
+        };
+        // Un bloc de code autour, et seulement deux champs.
+        let answer = |json: &str| Answer {
+            json: json.into(),
+            model: "gemma4:latest".into(),
+            input_tokens: 10,
+            billed_input_tokens: 0,
+            output_tokens: 5,
+        };
+        let loose = answer("```json\n{\"update\": true, \"body\": \"docker ps -a\"}\n```");
+        let reply = to_reply(AiProvider::Ollama, loose, Some(&current)).unwrap();
+        assert_eq!(reply.reply, "Fiche mise à jour.");
+        let entry = reply.entry.unwrap();
+        assert_eq!(entry.kind, EntryKind::Snippet);
+        assert_eq!(entry.title, "Lister les conteneurs");
+        assert_eq!(entry.tags, vec!["docker"]);
+        assert_eq!(entry.body, "docker ps -a\n");
+
+        let unreadable = answer("Bien sûr, voici ta fiche.");
+        assert!(to_reply(AiProvider::Ollama, unreadable, Some(&current))
+            .unwrap_err()
+            .contains("illisible"));
     }
 
     #[test]
@@ -1166,22 +1155,41 @@ mod tests {
             "usage": { "input_tokens": 10, "output_tokens": 0 }
         })
         .to_string();
-        assert!(anthropic::parse(&refusal).unwrap_err().contains("refusé"));
+        assert!(read_claude(&refusal).unwrap_err().contains("refusé"));
         assert!(anthropic::error(401, "{}").contains("Clé d'API Claude refusée"));
         let credit = r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#;
         assert!(anthropic::error(400, credit).contains("Crédit API Claude épuisé"));
 
-        let openai_refusal = json!({
-            "model": "gpt-6.2-sol",
-            "choices": [{ "message": { "content": null, "refusal": "no" }, "finish_reason": "stop" }],
-            "usage": { "prompt_tokens": 10, "completion_tokens": 1 }
-        })
-        .to_string();
-        assert!(openai::parse(&openai_refusal)
-            .unwrap_err()
-            .contains("refusé"));
-        let quota = r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#;
-        assert!(openai::error(429, quota).contains("Crédit API OpenAI épuisé"));
-        assert!(openai::error(404, "{}").contains("pas disponible"));
+        // Les réponses des vraies API à une mauvaise clé.
+        let gemini = r#"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}]"#;
+        for (provider, status, body, name) in [
+            (AiProvider::Gemini, 400, gemini, "Gemini"),
+            (
+                AiProvider::Mistral,
+                401,
+                r#"{"detail":"Invalid API Key"}"#,
+                "Mistral",
+            ),
+            (AiProvider::Openai, 401, "{}", "OpenAI"),
+        ] {
+            let error = api_error(provider, status, body);
+            assert!(
+                error.starts_with(&format!("Clé d'API {name} refusée")),
+                "{error}"
+            );
+        }
+
+        let openai = r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#;
+        assert!(api_error(AiProvider::Openai, 429, openai).contains("Crédit API OpenAI épuisé"));
+        let kimi = r#"{"error":{"message":"Account balance is insufficient","type":"exceeded_current_quota_error"}}"#;
+        assert!(api_error(AiProvider::Kimi, 429, kimi).contains("platform.kimi.ai"));
+        assert!(api_error(AiProvider::Deepseek, 402, "{}").contains("Crédit API DeepSeek épuisé"));
+        let mistral = r#"{"object":"error","message":"Invalid model: x","type":"invalid_model","code":"1500"}"#;
+        assert!(api_error(AiProvider::Mistral, 400, mistral).contains("Invalid model: x"));
+        assert!(api_error(AiProvider::Openai, 404, "{}").contains("pas disponible"));
+        assert_eq!(
+            error_message(r#"{"error":"model failed"}"#).0,
+            "model failed"
+        );
     }
 }
