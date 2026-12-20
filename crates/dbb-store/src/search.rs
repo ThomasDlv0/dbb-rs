@@ -5,6 +5,13 @@ use rusqlite::{params, Connection, Row};
 
 use crate::{split_tags, Result};
 
+/// Les fiches où chercher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    All,
+    Favorites,
+}
+
 /// Longueur maximale d'un extrait affiché sous un résultat.
 const EXCERPT_CHARS: usize = 160;
 
@@ -35,34 +42,48 @@ pub fn build_fts_query(input: &str) -> String {
     terms.join(" ")
 }
 
-/// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les plus récentes.
-pub(crate) fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+/// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les plus récentes, ou
+/// les favoris en commençant par le dernier ajouté.
+pub(crate) fn search(
+    conn: &Connection,
+    query: &str,
+    limit: usize,
+    scope: Scope,
+) -> Result<Vec<SearchHit>> {
     let fts_query = build_fts_query(query);
     if fts_query.is_empty() {
-        return recent(conn, limit);
+        return match scope {
+            Scope::All => recent(conn, limit),
+            Scope::Favorites => favorites(conn, limit),
+        };
     }
+    let only = match scope {
+        Scope::All => "",
+        Scope::Favorites => "AND e.id IN (SELECT entry_id FROM favorites WHERE favorite = 1)",
+    };
     // Classement : un mot trouvé dans le titre compte 8 fois plus que dans le contenu,
     // dans les tags 4 fois plus ; à égalité, la fiche modifiée le plus récemment d'abord.
     // L'extrait n'est calculé qu'ensuite, pour les fiches gardées : le calculer pour toutes
     // les fiches trouvées prenait l'essentiel du temps. Le « + » devant `rowid` évite de
     // relancer la recherche plein texte pour chacune d'elles.
-    let mut stmt = conn.prepare_cached(
+    let mut stmt = conn.prepare_cached(&format!(
         "WITH top AS MATERIALIZED (
              SELECT e.pk AS pk, e.id AS id, e.kind AS kind, e.title AS title, e.tags AS tags,
                     e.updated_at AS updated_at, bm25(entries_fts, 8.0, 1.0, 4.0) AS score
              FROM entries_fts
              JOIN entries AS e ON e.pk = entries_fts.rowid
-             WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL
+             WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL {only}
              ORDER BY score, e.updated_at DESC
              LIMIT ?2
          )
          SELECT top.id, top.kind, top.title, top.tags, top.updated_at,
-                snippet(entries_fts, 1, char(2), char(3), '…', 14)
+                snippet(entries_fts, 1, char(2), char(3), '…', 14),
+                EXISTS (SELECT 1 FROM favorites WHERE entry_id = top.id AND favorite = 1)
          FROM entries_fts
          JOIN top ON top.pk = +entries_fts.rowid
          WHERE entries_fts MATCH ?1
-         ORDER BY top.score, top.updated_at DESC",
-    )?;
+         ORDER BY top.score, top.updated_at DESC"
+    ))?;
     let hits = stmt
         .query_map(params![fts_query, limit as i64], |row| {
             hit_from_row(row, clean_snippet)
@@ -72,13 +93,33 @@ pub(crate) fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec
 }
 
 fn recent(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT id, kind, title, tags, updated_at, substr(body, 1, 600)
+    list(
+        conn,
+        "SELECT id, kind, title, tags, updated_at, substr(body, 1, 600),
+                EXISTS (SELECT 1 FROM favorites WHERE entry_id = entries.id AND favorite = 1)
          FROM entries
          WHERE deleted_at IS NULL
          ORDER BY updated_at DESC
          LIMIT ?1",
-    )?;
+        limit,
+    )
+}
+
+fn favorites(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
+    list(
+        conn,
+        "SELECT e.id, e.kind, e.title, e.tags, e.updated_at, substr(e.body, 1, 600), 1
+         FROM favorites AS f
+         JOIN entries AS e ON e.id = f.entry_id
+         WHERE f.favorite = 1 AND e.deleted_at IS NULL
+         ORDER BY f.updated_at DESC, e.pk DESC
+         LIMIT ?1",
+        limit,
+    )
+}
+
+fn list(conn: &Connection, sql: &str, limit: usize) -> Result<Vec<SearchHit>> {
+    let mut stmt = conn.prepare_cached(sql)?;
     let hits = stmt
         .query_map(params![limit as i64], |row| hit_from_row(row, excerpt))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -96,6 +137,7 @@ fn hit_from_row(row: &Row<'_>, make_snippet: fn(&str) -> String) -> rusqlite::Re
         tags: split_tags(&tags),
         snippet: make_snippet(&text),
         updated_at: row.get(4)?,
+        favorite: row.get(6)?,
     })
 }
 
@@ -232,7 +274,7 @@ mod tests {
                 .unwrap()
                 .collect::<rusqlite::Result<_>>()
                 .unwrap();
-            let found: Vec<(String, String)> = search(&store.conn, query, 50)
+            let found: Vec<(String, String)> = search(&store.conn, query, 50, Scope::All)
                 .unwrap()
                 .into_iter()
                 .map(|hit| (hit.id, hit.snippet))

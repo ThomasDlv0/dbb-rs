@@ -329,6 +329,8 @@ pub struct SearchHit {
     /// [`HIGHLIGHT_START`] et [`HIGHLIGHT_END`].
     pub snippet: String,
     pub updated_at: i64,
+    /// La fiche a une étoile.
+    pub favorite: bool,
 }
 
 /// Les réglages de l'app, tels qu'affichés dans la fenêtre Réglages.
@@ -603,13 +605,7 @@ impl SyncSource {
     /// identifiant et son empreinte servent de noms de fichiers : rien d'autre que des
     /// lettres, des chiffres et des tirets.
     pub fn problem(&self) -> Option<&'static str> {
-        let id_ok = |id: &str| {
-            (1..=64).contains(&id.len())
-                && id
-                    .chars()
-                    .all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
-        };
-        if !id_ok(&self.id) || !id_ok(&self.entry_id) {
+        if !is_id(&self.id) || !is_id(&self.entry_id) {
             return Some("Source invalide : identifiant inattendu.");
         }
         if !is_content_hash(&self.hash) {
@@ -626,6 +622,14 @@ impl SyncSource {
         }
         None
     }
+}
+
+/// Un identifiant de fiche ou de source : des lettres, des chiffres et des tirets ?
+pub fn is_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
 }
 
 /// Une empreinte SHA-256 en hexadécimal minuscule ?
@@ -696,6 +700,40 @@ pub struct SyncResponse {
     pub has_more: bool,
 }
 
+/// L'étoile d'une fiche favorite. Elle voyage à part de la fiche : la mettre ne change ni le
+/// contenu de la fiche, ni sa date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncFavorite {
+    pub entry_id: String,
+    /// Faux si l'étoile a été retirée : les autres ordinateurs doivent l'apprendre.
+    pub favorite: bool,
+    /// Date du dernier changement : en cas de conflit, le plus récent gagne.
+    pub updated_at: i64,
+}
+
+impl SyncFavorite {
+    /// Une étoile reçue du réseau est-elle valable ?
+    pub fn is_valid(&self) -> bool {
+        is_id(&self.entry_id) && self.updated_at >= 0
+    }
+}
+
+/// Un échange de favoris : les étoiles changées sur cet ordinateur, et la dernière révision
+/// déjà reçue (`POST /api/v1/favorites`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct FavoritesRequest {
+    pub since: i64,
+    pub changes: Vec<SyncFavorite>,
+}
+
+/// La réponse du serveur : les étoiles changées depuis `since`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct FavoritesResponse {
+    pub favorites: Vec<SyncFavorite>,
+    pub cursor: i64,
+    pub has_more: bool,
+}
+
 /// Connexion d'un ordinateur à un compte.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoginRequest {
@@ -745,6 +783,9 @@ pub struct SyncStatus {
     /// Le serveur est trop ancien pour garder les sources des fiches.
     #[serde(default)]
     pub sources_unsupported: bool,
+    /// Le serveur est trop ancien pour garder les favoris.
+    #[serde(default)]
+    pub favorites_unsupported: bool,
 }
 
 /// Où en sont les mises à jour de l'app (publiées sur GitHub Releases).

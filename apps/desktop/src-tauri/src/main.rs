@@ -98,6 +98,7 @@ fn main() {
             commands::get_entry,
             commands::save_entry,
             commands::delete_entry,
+            commands::set_favorite,
             commands::open_editor,
             commands::open_settings,
             commands::hide_palette,

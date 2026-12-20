@@ -1755,6 +1755,17 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
     }
 }
 
+/// Ce qu'un serveur trop ancien ne sait pas garder. Les favoris sont venus après les sources.
+fn kept_here(sync: &SyncStatus) -> Option<&'static str> {
+    if sync.sources_unsupported {
+        Some("Les favoris et les sources (fichiers joints aux fiches) restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.")
+    } else if sync.favorites_unsupported {
+        Some("Les favoris restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.")
+    } else {
+        None
+    }
+}
+
 /// Connexion au serveur DBB et état de la synchronisation.
 fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
     let server = RwSignal::new(String::new());
@@ -1875,10 +1886,8 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                             {state_line}
                         </p>
                         {move || sync_error().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
-                        {move || sync.with(|sync| sync.as_ref().is_some_and(|sync| sync.sources_unsupported)).then(|| view! {
-                            <p class="help">
-                                "Les sources (fichiers joints aux fiches) restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Elles partiront dès qu'il sera à jour."
-                            </p>
+                        {move || sync.with(|sync| sync.as_ref().and_then(kept_here)).map(|message| view! {
+                            <p class="help">{message}</p>
                         })}
                         <div class="row">
                             <button type="button" class="button" disabled=syncing on:click=sync_now>"Synchroniser maintenant"</button>

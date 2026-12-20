@@ -3,6 +3,7 @@
 //! Chaque PC garde sa propre copie des fiches : la recherche est instantanée et marche
 //! hors ligne. Le module `sync` échange les modifications avec le serveur DBB.
 
+mod favorites;
 mod migrations;
 mod search;
 mod sources;
@@ -15,6 +16,7 @@ use dbb_types::{normalize_tags, Entry, EntryInput, EntryKind, SearchHit};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 pub use search::build_fts_query;
+use search::Scope;
 pub use sources::{new_id, LocalFile, LocalSource};
 
 /// Résultat des opérations du stockage.
@@ -129,7 +131,7 @@ impl Store {
     /// Cherche dans les titres, contenus et tags. Une recherche vide renvoie les fiches
     /// modifiées le plus récemment.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
-        search::search(&self.conn, query, limit)
+        search::search(&self.conn, query, limit, Scope::All)
     }
 
     /// Lit un réglage.

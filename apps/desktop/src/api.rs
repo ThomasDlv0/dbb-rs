@@ -256,16 +256,37 @@ pub async fn enlarge_palette(large: bool) {
     let _: Result<(), String> = call("enlarge_palette", &Args { large }).await;
 }
 
-pub async fn search(query: &str, limit: u32) -> Result<Vec<SearchHit>, String> {
+/// Cherche dans toutes les fiches, ou seulement dans les favoris.
+pub async fn search(query: &str, limit: u32, favorites: bool) -> Result<Vec<SearchHit>, String> {
     if !in_app() {
-        return Ok(demo::search(query));
+        return Ok(demo::search(query, favorites));
     }
     #[derive(Serialize)]
     struct Args<'a> {
         query: &'a str,
         limit: u32,
+        favorites: bool,
     }
-    call("search", &Args { query, limit }).await
+    let args = Args {
+        query,
+        limit,
+        favorites,
+    };
+    call("search", &args).await
+}
+
+/// Met ou retire l'étoile d'une fiche.
+pub async fn set_favorite(id: &str, favorite: bool) -> Result<(), String> {
+    if !in_app() {
+        demo::set_favorite(id, favorite);
+        return Ok(());
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        id: &'a str,
+        favorite: bool,
+    }
+    call("set_favorite", &Args { id, favorite }).await
 }
 
 pub async fn get_entry(id: &str) -> Result<Option<Entry>, String> {
@@ -752,6 +773,8 @@ mod demo {
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
         static SOURCES: RefCell<Vec<(String, Source)>> = const { RefCell::new(Vec::new()) };
+        /// Fiches favorites du mode démo, la dernière ajoutée à la fin.
+        static FAVORITES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
         /// Effet verre du mode démo : activé, verre, teinte.
         static GLASS: RefCell<(bool, GlassStyle, u8)> =
             const { RefCell::new((false, GlassStyle::Regular, DEFAULT_GLASS_TINT)) };
@@ -820,7 +843,19 @@ mod demo {
         ]
     }
 
-    pub fn search(query: &str) -> Vec<SearchHit> {
+    pub fn set_favorite(id: &str, favorite: bool) {
+        FAVORITES.with(|favorites| {
+            let mut favorites = favorites.borrow_mut();
+            favorites.retain(|known| known != id);
+            if favorite {
+                favorites.push(id.to_string());
+            }
+        });
+    }
+
+    pub fn search(query: &str, favorites_only: bool) -> Vec<SearchHit> {
+        let favorites = FAVORITES.with(|favorites| favorites.borrow().clone());
+        let rank = |id: &str| favorites.iter().position(|known| known == id);
         let words: Vec<String> = query
             .split_whitespace()
             .map(|word| word.trim_start_matches('#').to_lowercase())
@@ -850,9 +885,15 @@ mod demo {
                         .collect::<Vec<_>>()
                         .join(" · "),
                     updated_at: entry.updated_at,
+                    favorite: rank(&entry.id).is_some(),
                 })
                 .collect();
-            hits.sort_by_key(|hit| std::cmp::Reverse(hit.updated_at));
+            if favorites_only {
+                hits.retain(|hit| hit.favorite);
+                hits.sort_by_key(|hit| std::cmp::Reverse(rank(&hit.id)));
+            } else {
+                hits.sort_by_key(|hit| std::cmp::Reverse(hit.updated_at));
+            }
             hits
         })
     }

@@ -81,6 +81,17 @@ const MIGRATIONS: &[&str] = &[
 
     CREATE INDEX sources_by_entry ON sources (entry_id);
     "#,
+    // 3 : favoris. À part des fiches : mettre une étoile ne change pas leur date.
+    r#"
+    CREATE TABLE favorites (
+        entry_id    TEXT    PRIMARY KEY,
+        -- 0 si l'étoile a été retirée : la ligne reste pour que le retrait se synchronise.
+        favorite    INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL,
+        -- 1 si l'étoile a changé depuis le dernier envoi au serveur.
+        dirty       INTEGER NOT NULL DEFAULT 1
+    );
+    "#,
 ];
 
 /// Applique les migrations manquantes.

@@ -1,6 +1,8 @@
 //! La barre de recherche : on tape, les fiches s'affichent avec un aperçu, Entrée copie la
-//! commande de la fiche sélectionnée.
+//! commande de la fiche sélectionnée. L'étoile d'une carte met sa fiche en favori, celle de
+//! la barre n'affiche que les favoris.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use dbb_types::{Entry, Kinds, SearchHit, Source, TerminalOpened};
@@ -14,6 +16,8 @@ use crate::sources::{self, SourceStrip, SourceViewer};
 use crate::{api, util};
 
 const RESULT_LIMIT: u32 = 50;
+/// Les favoris s'affichent tous : c'est une liste choisie, pas une recherche.
+const FAVORITES_LIMIT: u32 = 1000;
 
 #[component]
 pub fn Palette() -> impl IntoView {
@@ -33,18 +37,32 @@ pub fn Palette() -> impl IntoView {
     let source_list = RwSignal::new(Vec::<Source>::new());
     let viewed = RwSignal::new(None::<String>);
     let viewing = Memo::new(move |_| viewed.with(Option::is_some));
+    // Fiches de la liste qui ont une étoile. À part des résultats : un clic sur une étoile ne
+    // redessine que les étoiles, et une fiche retirée des favoris reste là jusqu'à la
+    // prochaine recherche, le temps de se raviser.
+    let starred = RwSignal::new(HashSet::<String>::new());
+    let saving_stars = StoredValue::new(HashSet::<String>::new());
+    let favorites_only = RwSignal::new(false);
 
     let run_search = move || {
         let text = query.get_untracked();
+        let favorites = favorites_only.get_untracked();
+        let limit = if favorites {
+            FAVORITES_LIMIT
+        } else {
+            RESULT_LIMIT
+        };
         search_version.update_value(|version| *version += 1);
         let version = search_version.get_value();
         spawn_local(async move {
-            let result = api::search(&text, RESULT_LIMIT).await;
+            let result = api::search(&text, limit, favorites).await;
             if search_version.get_value() != version {
                 return;
             }
             match result {
                 Ok(list) => {
+                    let stars = list.iter().filter(|hit| hit.favorite);
+                    starred.set(stars.map(|hit| hit.id.clone()).collect());
                     hits.set(list);
                     selected.set(0);
                     error.set(None);
@@ -58,6 +76,7 @@ pub fn Palette() -> impl IntoView {
     // Nouvelle recherche à chaque frappe : la base locale répond en quelques millisecondes.
     Effect::new(move |_| {
         query.track();
+        favorites_only.track();
         run_search();
     });
 
@@ -140,6 +159,35 @@ pub fn Palette() -> impl IntoView {
         });
     };
 
+    // L'étoile change tout de suite, et revient si l'enregistrement échoue. Un deuxième clic
+    // attend que le premier soit enregistré : ils ne peuvent pas se croiser.
+    let toggle_star = move |id: String| {
+        let free = saving_stars.try_update_value(|saving| saving.insert(id.clone()));
+        if free != Some(true) {
+            return;
+        }
+        let show = move |id: &str, star: bool| {
+            starred.update(|starred| {
+                if star {
+                    starred.insert(id.to_string());
+                } else {
+                    starred.remove(id);
+                }
+            });
+        };
+        let star = !starred.with_untracked(|starred| starred.contains(&id));
+        show(&id, star);
+        spawn_local(async move {
+            if let Err(err) = api::set_favorite(&id, star).await {
+                show(&id, !star);
+                error.set(Some(err));
+            }
+            saving_stars.update_value(|saving| {
+                saving.remove(&id);
+            });
+        });
+    };
+
     let new_entry = move |title: Option<String>| {
         spawn_local(async move {
             let title = title
@@ -153,11 +201,16 @@ pub fn Palette() -> impl IntoView {
 
     // Entrée : copie le premier bloc de code de la fiche et ferme la barre.
     // Si la fiche n'a pas de code, ou avec Cmd/Ctrl, elle s'ouvre dans l'éditeur.
-    // Sans résultat, Entrée crée une fiche avec le texte tapé comme titre.
+    // Sans résultat, Entrée crée une fiche avec le texte tapé comme titre ; dans les favoris,
+    // elle cherche d'abord dans toutes les fiches.
     let activate = move |edit: bool| {
         let Some(hit) = hits.with_untracked(|list| list.get(selected.get_untracked()).cloned())
         else {
-            new_entry(Some(query.get_untracked()));
+            if favorites_only.get_untracked() {
+                favorites_only.set(false);
+            } else {
+                new_entry(Some(query.get_untracked()));
+            }
             return;
         };
         spawn_local(async move {
@@ -213,17 +266,34 @@ pub fn Palette() -> impl IntoView {
             }
             "Escape" => {
                 event.prevent_default();
-                if query.with_untracked(String::is_empty) {
+                if !query.with_untracked(String::is_empty) {
+                    query.set(String::new());
+                } else if favorites_only.get_untracked() {
+                    favorites_only.set(false);
+                } else {
                     spawn_local(async {
                         let _ = api::hide_palette().await;
                     });
-                } else {
-                    query.set(String::new());
                 }
             }
             "n" | "N" if primary => {
                 event.prevent_default();
                 new_entry(None);
+            }
+            "d" | "D" if primary => {
+                event.prevent_default();
+                let id = hits.with_untracked(|list| {
+                    list.get(selected.get_untracked()).map(|hit| hit.id.clone())
+                });
+                if let Some(id) = id.filter(|_| !event.repeat()) {
+                    toggle_star(id);
+                }
+            }
+            "f" | "F" if primary => {
+                event.prevent_default();
+                if !event.repeat() {
+                    favorites_only.update(|only| *only = !*only);
+                }
             }
             "," if primary => {
                 event.prevent_default();
@@ -237,10 +307,11 @@ pub fn Palette() -> impl IntoView {
 
     // Chaque fois que l'app affiche la barre : curseur dans le champ, texte sélectionné et
     // résultats à jour (une fiche a pu être ajoutée ou modifiée entre-temps).
-    // À chaque apparition, la barre arrive avec une petite animation.
+    // À chaque apparition, la barre arrive avec une petite animation, sur toutes les fiches.
     let appear = RwSignal::new(true);
     api::on_palette_shown(move || {
         viewed.set(None);
+        favorites_only.set(false);
         if let Some(input) = input_ref.get_untracked() {
             let _ = input.focus();
             input.select();
@@ -314,7 +385,11 @@ pub fn Palette() -> impl IntoView {
     // Ce que fait Entrée, affiché dans les aides en bas.
     let enter_label = move || {
         if hits.with(Vec::is_empty) {
-            " créer la fiche"
+            if favorites_only.get() {
+                " toutes les fiches"
+            } else {
+                " créer la fiche"
+            }
         } else if rendered.with(|rendered| !rendered.code_blocks.is_empty()) {
             " copier la commande"
         } else {
@@ -345,10 +420,34 @@ pub fn Palette() -> impl IntoView {
                     }
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="Rechercher une note, une solution, une commande…"
+                    placeholder=move || {
+                        if favorites_only.get() {
+                            "Rechercher dans tes favoris…"
+                        } else {
+                            "Rechercher une note, une solution, une commande…"
+                        }
+                    }
                     prop:value=move || query.get()
                     on:input=move |event| query.set(event_target_value(&event))
                 />
+                <button
+                    type="button"
+                    class="icon-button favorites-button"
+                    aria-pressed=move || favorites_only.get().to_string()
+                    title=move || {
+                        if favorites_only.get() {
+                            format!("Revenir à toutes les fiches ({mod_key} F)")
+                        } else {
+                            format!("Tes favoris ({mod_key} F)")
+                        }
+                    }
+                    aria-label="Favoris"
+                    // Le curseur reste dans le champ : on peut taper tout de suite.
+                    on:mousedown=|event| event.prevent_default()
+                    on:click=move |_| favorites_only.update(|only| *only = !*only)
+                >
+                    {star_icon()}
+                </button>
                 <button
                     type="button"
                     class="icon-button"
@@ -384,7 +483,9 @@ pub fn Palette() -> impl IntoView {
 
             {move || {
                 let empty = searched.get() && hits.with(Vec::is_empty);
-                if empty {
+                if empty && favorites_only.get() {
+                    no_favorite(query.get(), mod_key, favorites_only).into_any()
+                } else if empty {
                     empty_state(query.get(), mod_key, new_entry).into_any()
                 } else {
                     view! {
@@ -394,7 +495,9 @@ pub fn Palette() -> impl IntoView {
                                     hits.get()
                                         .into_iter()
                                         .enumerate()
-                                        .map(|(index, hit)| result_row(index, hit, selected, kinds, activate))
+                                        .map(|(index, hit)| {
+                                            result_row(index, hit, selected, kinds, starred, toggle_star, activate)
+                                        })
                                         .collect_view()
                                 }}
                             </ul>
@@ -443,10 +546,14 @@ fn result_row(
     hit: SearchHit,
     selected: RwSignal<usize>,
     kinds: RwSignal<Kinds>,
+    starred: RwSignal<HashSet<String>>,
+    toggle_star: impl Fn(String) + Copy + 'static,
     activate: impl Fn(bool) + Copy + 'static,
 ) -> impl IntoView {
     let snippet = util::highlight(&hit.snippet);
     let kind = hit.kind;
+    let id = StoredValue::new(hit.id);
+    let star = Memo::new(move |_| id.with_value(|id| starred.with(|starred| starred.contains(id))));
     view! {
         <li
             id=format!("result-{index}")
@@ -468,9 +575,38 @@ fn result_row(
                     {move || kinds.with(|kinds| kinds.short_label(kind).to_string())}
                 </span>
                 <span class="result-title">{hit.title}</span>
+                <Show when=move || star.get()>
+                    <span class="sr-only">", en favori"</span>
+                </Show>
+                // Au clavier, c'est ⌘/Ctrl + D : la touche Tab ne s'arrête pas sur chaque étoile.
+                <button
+                    type="button"
+                    class="star-button"
+                    class:on=move || star.get()
+                    tabindex="-1"
+                    aria-hidden="true"
+                    title=move || if star.get() { "Retirer des favoris" } else { "Ajouter aux favoris" }
+                    // Ni sélection de la carte, ni ouverture de la fiche au double-clic.
+                    on:mousedown=|event| {
+                        event.prevent_default();
+                        event.stop_propagation();
+                    }
+                    on:dblclick=|event| event.stop_propagation()
+                    on:click=move |_| toggle_star(id.get_value())
+                >
+                    {star_icon()}
+                </button>
             </div>
             <div class="result-snippet" inner_html=snippet></div>
         </li>
+    }
+}
+
+fn star_icon() -> impl IntoView {
+    view! {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z" />
+        </svg>
     }
 }
 
@@ -497,6 +633,37 @@ fn preview_view(
             </header>
             <div class="markdown" inner_html=move || rendered.with(|rendered| rendered.html.clone())></div>
         </article>
+    }
+}
+
+/// Aucun favori, ou aucun qui corresponde à la recherche.
+fn no_favorite(
+    query: String,
+    mod_key: &'static str,
+    favorites_only: RwSignal<bool>,
+) -> impl IntoView {
+    let query = query.trim().to_string();
+    let (title, help, leave) = if query.is_empty() {
+        (
+            "Aucun favori pour l'instant".to_string(),
+            format!("Clique sur l'étoile à droite d'une fiche, ou appuie sur {mod_key} D : tu la retrouveras ici."),
+            "Voir toutes les fiches",
+        )
+    } else {
+        (
+            format!("Aucun favori pour « {query} »"),
+            "Cette fiche existe peut-être, sans être dans tes favoris.".to_string(),
+            "Chercher dans toutes les fiches",
+        )
+    };
+    view! {
+        <div class="empty-state">
+            <h1>{title}</h1>
+            <p>{help}</p>
+            <button type="button" class="button primary" on:click=move |_| favorites_only.set(false)>
+                {leave} " " <kbd>"↵"</kbd>
+            </button>
+        </div>
     }
 }
 

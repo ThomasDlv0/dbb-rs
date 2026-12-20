@@ -1,12 +1,13 @@
-//! Base PostgreSQL du serveur : comptes, ordinateurs connectés et fiches.
+//! Base PostgreSQL du serveur : comptes, ordinateurs connectés, fiches, sources et favoris.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{
-    normalize_tags, EntryKind, SourcesRequest, SourcesResponse, SyncEntry, SyncRequest,
-    SyncResponse, SyncSource, SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
+    normalize_tags, EntryKind, FavoritesRequest, FavoritesResponse, SourcesRequest,
+    SourcesResponse, SyncEntry, SyncFavorite, SyncRequest, SyncResponse, SyncSource,
+    SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
 };
-use sqlx::postgres::{PgPool, PgPoolOptions, PgRow};
+use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions, PgRow};
 use sqlx::Row;
 
 /// Évolutions du schéma, appliquées une seule fois et dans l'ordre. Ne jamais modifier
@@ -79,6 +80,20 @@ const MIGRATIONS: &[&str] = &[
         created_at BIGINT NOT NULL,
         PRIMARY KEY (user_id, hash)
     );
+    "#,
+    // 3 : favoris. À part des fiches, que les DBB plus anciens échangent sans les connaître.
+    r#"
+    CREATE TABLE favorites (
+        user_id    BIGINT  NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        entry_id   TEXT    NOT NULL,
+        -- Faux si l'étoile a été retirée : les autres ordinateurs doivent l'apprendre.
+        favorite   BOOLEAN NOT NULL,
+        updated_at BIGINT  NOT NULL,
+        revision   BIGINT  NOT NULL,
+        PRIMARY KEY (user_id, entry_id)
+    );
+
+    CREATE INDEX favorites_by_revision ON favorites (user_id, revision);
     "#,
 ];
 
@@ -300,6 +315,51 @@ pub async fn remove_device(pool: &PgPool, device: Device) -> Result<(), sqlx::Er
 // Synchronisation
 // ---------------------------------------------------------------------------------------
 
+/// Verrouille le compte le temps d'un échange et renvoie sa dernière révision. Ses échanges
+/// passent l'un après l'autre, si bien que les révisions deviennent visibles dans l'ordre où
+/// elles sont attribuées, et qu'aucun ordinateur ne peut en manquer une.
+async fn lock_account(tx: &mut PgConnection, user_id: i64) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT revision FROM users WHERE id = $1 FOR UPDATE")
+        .bind(user_id)
+        .fetch_one(tx)
+        .await
+}
+
+async fn save_revision(
+    tx: &mut PgConnection,
+    user_id: i64,
+    revision: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET revision = $2 WHERE id = $1")
+        .bind(user_id)
+        .bind(revision)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+/// D'où reprendre. Un ordinateur « en avance » sur le serveur (base restaurée depuis une
+/// sauvegarde) reprend tout depuis le début.
+fn resume_from(since: i64, revision: i64) -> i64 {
+    if since > revision {
+        0
+    } else {
+        since.max(0)
+    }
+}
+
+/// Les lignes à renvoyer, où reprendre au prochain échange, et s'il en reste : la requête en
+/// demande une de plus que [`SYNC_BATCH`] pour le savoir.
+fn page(rows: &[PgRow], revision: i64) -> Result<(&[PgRow], i64, bool), sqlx::Error> {
+    let has_more = rows.len() > SYNC_BATCH;
+    let rows = &rows[..rows.len().min(SYNC_BATCH)];
+    let cursor = match rows.last() {
+        Some(last) if has_more => last.try_get("revision")?,
+        _ => revision,
+    };
+    Ok((rows, cursor, has_more))
+}
+
 /// Enregistre les fiches envoyées (la plus récente gagne), puis renvoie celles modifiées
 /// depuis la révision `since`.
 pub async fn sync(
@@ -308,13 +368,7 @@ pub async fn sync(
     request: &SyncRequest,
 ) -> Result<SyncResponse, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    // Verrou du compte : ses échanges passent l'un après l'autre, si bien que les
-    // révisions deviennent visibles dans l'ordre où elles sont attribuées, et qu'aucun
-    // ordinateur ne peut en manquer une.
-    let start: i64 = sqlx::query_scalar("SELECT revision FROM users WHERE id = $1 FOR UPDATE")
-        .bind(user_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let start = lock_account(&mut tx, user_id).await?;
     let mut revision = start;
 
     for change in &request.changes {
@@ -353,20 +407,10 @@ pub async fn sync(
         }
     }
     if revision != start {
-        sqlx::query("UPDATE users SET revision = $2 WHERE id = $1")
-            .bind(user_id)
-            .bind(revision)
-            .execute(&mut *tx)
-            .await?;
+        save_revision(&mut tx, user_id, revision).await?;
     }
 
-    // Un ordinateur « en avance » sur le serveur (base restaurée depuis une sauvegarde)
-    // reprend tout depuis le début.
-    let since = if request.since > revision {
-        0
-    } else {
-        request.since.max(0)
-    };
+    let since = resume_from(request.since, revision);
     let rows = sqlx::query(
         "SELECT id, kind, title, body, tags, created_at, updated_at, deleted_at, revision
          FROM entries
@@ -381,12 +425,7 @@ pub async fn sync(
     .await?;
     tx.commit().await?;
 
-    let has_more = rows.len() > SYNC_BATCH;
-    let rows = &rows[..rows.len().min(SYNC_BATCH)];
-    let cursor = match rows.last() {
-        Some(last) if has_more => last.try_get("revision")?,
-        _ => revision,
-    };
+    let (rows, cursor, has_more) = page(&rows, revision)?;
     let entries = rows.iter().map(entry_from_row).collect::<Result<_, _>>()?;
     Ok(SyncResponse {
         entries,
@@ -418,11 +457,8 @@ pub async fn sync_sources(
     request: &SourcesRequest,
 ) -> Result<(SourcesResponse, Vec<String>), sqlx::Error> {
     let mut tx = pool.begin().await?;
-    // Même verrou et même compteur de révisions que les fiches (voir [`sync`]).
-    let start: i64 = sqlx::query_scalar("SELECT revision FROM users WHERE id = $1 FOR UPDATE")
-        .bind(user_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    // Même compteur de révisions que les fiches.
+    let start = lock_account(&mut tx, user_id).await?;
     let mut revision = start;
     for change in &request.changes {
         let next = revision + 1;
@@ -460,11 +496,7 @@ pub async fn sync_sources(
     }
     let mut useless = Vec::new();
     if revision != start {
-        sqlx::query("UPDATE users SET revision = $2 WHERE id = $1")
-            .bind(user_id)
-            .bind(revision)
-            .execute(&mut *tx)
-            .await?;
+        save_revision(&mut tx, user_id, revision).await?;
         useless = sqlx::query_scalar(
             "DELETE FROM files f
              WHERE f.user_id = $1 AND NOT EXISTS (
@@ -477,11 +509,7 @@ pub async fn sync_sources(
         .await?;
     }
 
-    let since = if request.since > revision {
-        0
-    } else {
-        request.since.max(0)
-    };
+    let since = resume_from(request.since, revision);
     let rows = sqlx::query(
         "SELECT id, entry_id, name, size, hash, created_at, updated_at, deleted_at, revision
          FROM sources
@@ -508,12 +536,7 @@ pub async fn sync_sources(
     .await?;
     tx.commit().await?;
 
-    let has_more = rows.len() > SYNC_BATCH;
-    let rows = &rows[..rows.len().min(SYNC_BATCH)];
-    let cursor = match rows.last() {
-        Some(last) if has_more => last.try_get("revision")?,
-        _ => revision,
-    };
+    let (rows, cursor, has_more) = page(&rows, revision)?;
     let sources = rows.iter().map(source_from_row).collect::<Result<_, _>>()?;
     let response = SourcesResponse {
         sources,
@@ -534,6 +557,77 @@ fn source_from_row(row: &PgRow) -> Result<SyncSource, sqlx::Error> {
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
         deleted_at: row.try_get("deleted_at")?,
+    })
+}
+
+/// Enregistre les étoiles envoyées (la plus récente gagne), puis renvoie celles changées
+/// depuis la révision `since`.
+pub async fn sync_favorites(
+    pool: &PgPool,
+    user_id: i64,
+    request: &FavoritesRequest,
+) -> Result<FavoritesResponse, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    // Même compteur de révisions que les fiches.
+    let start = lock_account(&mut tx, user_id).await?;
+    let mut revision = start;
+    for change in &request.changes {
+        let next = revision + 1;
+        let stored = sqlx::query(
+            "INSERT INTO favorites (user_id, entry_id, favorite, updated_at, revision)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (user_id, entry_id) DO UPDATE SET
+                favorite = EXCLUDED.favorite,
+                updated_at = EXCLUDED.updated_at,
+                revision = EXCLUDED.revision
+             WHERE favorites.updated_at < EXCLUDED.updated_at",
+        )
+        .bind(user_id)
+        .bind(&change.entry_id)
+        .bind(change.favorite)
+        .bind(change.updated_at)
+        .bind(next)
+        .execute(&mut *tx)
+        .await?;
+        if stored.rows_affected() > 0 {
+            revision = next;
+        }
+    }
+    if revision != start {
+        save_revision(&mut tx, user_id, revision).await?;
+    }
+
+    let rows = sqlx::query(
+        "SELECT entry_id, favorite, updated_at, revision
+         FROM favorites
+         WHERE user_id = $1 AND revision > $2
+         ORDER BY revision
+         LIMIT $3",
+    )
+    .bind(user_id)
+    .bind(resume_from(request.since, revision))
+    .bind(SYNC_BATCH as i64 + 1)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    let (rows, cursor, has_more) = page(&rows, revision)?;
+    let favorites = rows
+        .iter()
+        .map(favorite_from_row)
+        .collect::<Result<_, _>>()?;
+    Ok(FavoritesResponse {
+        favorites,
+        cursor,
+        has_more,
+    })
+}
+
+fn favorite_from_row(row: &PgRow) -> Result<SyncFavorite, sqlx::Error> {
+    Ok(SyncFavorite {
+        entry_id: row.try_get("entry_id")?,
+        favorite: row.try_get("favorite")?,
+        updated_at: row.try_get("updated_at")?,
     })
 }
 

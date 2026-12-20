@@ -42,6 +42,7 @@
   --mark-text: #1c1917;
   --danger: #b42318;
   --success: #067647;
+  --star: #b87400;
   --code-bg: #f3f4f7;
   --kind-fix-bg: #e9e8fd;
   --kind-fix-text: #3730a3;
@@ -78,6 +79,7 @@
     --mark-text: #fff4d6;
     --danger: #f97066;
     --success: #47cd89;
+    --star: #fbbf24;
     --code-bg: #141518;
     --kind-fix-bg: #312f63;
     --kind-fix-text: #d6d4ff;
@@ -351,10 +353,71 @@ html.mac .palette {
 }
 
 .result-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Favoris : l'étoile de chaque carte, et celle de la barre qui n'affiche qu'eux. */
+.star-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  /* Facile à viser, sans agrandir la carte. */
+  margin: -4px -7px -4px 0;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color var(--fast), background-color var(--fast), transform var(--fast);
+}
+
+.star-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.star-button:hover {
+  color: var(--star);
+  background: color-mix(in srgb, var(--star) 16%, transparent);
+}
+
+.star-button:active {
+  transform: scale(0.9);
+}
+
+.star-button.on {
+  color: var(--star);
+}
+
+.star-button.on svg {
+  fill: currentColor;
+  animation: pop-in 240ms var(--ease-spring);
+}
+
+.favorites-button svg {
+  stroke-linejoin: round;
+}
+
+.favorites-button[aria-pressed="true"],
+html.glass-native .favorites-button[aria-pressed="true"] {
+  color: var(--star);
+  background: color-mix(in srgb, var(--star) 16%, transparent);
+}
+
+.favorites-button[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 
 .result-snippet {

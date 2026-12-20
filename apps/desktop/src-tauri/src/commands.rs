@@ -31,9 +31,14 @@ pub async fn search(
     state: State<'_, AppState>,
     query: String,
     limit: Option<u32>,
+    favorites: Option<bool>,
 ) -> CommandResult<Vec<SearchHit>> {
-    let limit = limit.unwrap_or(50).clamp(1, 200) as usize;
-    let hits = state.store()?.search(&query, limit).map_err(message)?;
+    let limit = limit.unwrap_or(50).clamp(1, 1000) as usize;
+    let hits = match favorites {
+        Some(true) => state.store()?.search_favorites(&query, limit),
+        _ => state.store()?.search(&query, limit),
+    }
+    .map_err(message)?;
     // En développement, trace les recherches : utile pour vérifier que l'interface répond.
     #[cfg(debug_assertions)]
     eprintln!("[dbb] recherche « {query} » : {} résultat(s)", hits.len());
@@ -66,6 +71,20 @@ pub async fn delete_entry(
 ) -> CommandResult<()> {
     state.store()?.delete(&id).map_err(message)?;
     tray::refresh(&app);
+    sync::request(&app);
+    Ok(())
+}
+
+/// Met ou retire l'étoile d'une fiche.
+#[tauri::command]
+pub async fn set_favorite(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    favorite: bool,
+) -> CommandResult<()> {
+    let saved = state.store()?.set_favorite(&id, favorite);
+    saved.map_err(message)?;
     sync::request(&app);
     Ok(())
 }

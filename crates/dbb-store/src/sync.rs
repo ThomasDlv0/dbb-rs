@@ -123,6 +123,8 @@ impl Store {
             .execute("UPDATE entries SET dirty = 1 WHERE deleted_at IS NULL", [])?;
         self.conn
             .execute("UPDATE sources SET dirty = 1 WHERE deleted_at IS NULL", [])?;
+        self.conn
+            .execute("UPDATE favorites SET dirty = 1 WHERE favorite = 1", [])?;
         Ok(())
     }
 }

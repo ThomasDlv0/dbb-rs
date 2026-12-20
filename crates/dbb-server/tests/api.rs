@@ -13,8 +13,8 @@ use axum::Router;
 use dbb_server::files::{content_hash, FileStore};
 use dbb_server::{api, auth, db};
 use dbb_types::{
-    EntryKind, SourcesRequest, SourcesResponse, SyncEntry, SyncRequest, SyncResponse, SyncSource,
-    SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
+    EntryKind, FavoritesRequest, FavoritesResponse, SourcesRequest, SourcesResponse, SyncEntry,
+    SyncFavorite, SyncRequest, SyncResponse, SyncSource, SOURCE_SYNC_MAX_BYTES, SYNC_BATCH,
 };
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
@@ -183,6 +183,28 @@ impl TestServer {
         serde_json::from_value(body).unwrap()
     }
 
+    async fn sync_favorites(
+        &self,
+        token: &str,
+        since: i64,
+        changes: Vec<SyncFavorite>,
+    ) -> FavoritesResponse {
+        let (status, body) = self.post_favorites(Some(token), since, changes).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        serde_json::from_value(body).unwrap()
+    }
+
+    async fn post_favorites(
+        &self,
+        token: Option<&str>,
+        since: i64,
+        changes: Vec<SyncFavorite>,
+    ) -> (StatusCode, Value) {
+        let request = serde_json::to_value(FavoritesRequest { since, changes }).unwrap();
+        self.call("POST", "/api/v1/favorites", token, Some(request))
+            .await
+    }
+
     /// Les fichiers vraiment présents sur le disque, tous comptes confondus.
     fn files_on_disk(&self) -> Vec<String> {
         let Ok(users) = std::fs::read_dir(&self.files) else {
@@ -213,6 +235,14 @@ fn removed(source: &SyncSource) -> SyncSource {
         updated_at: source.updated_at + 1,
         deleted_at: Some(source.updated_at + 1),
         ..source.clone()
+    }
+}
+
+fn star(entry_id: &str, favorite: bool, updated_at: i64) -> SyncFavorite {
+    SyncFavorite {
+        entry_id: entry_id.into(),
+        favorite,
+        updated_at,
     }
 }
 
@@ -703,4 +733,99 @@ async fn sources_do_not_disturb_older_apps() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn favorites_go_from_one_computer_to_another() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    server.add_user("lea").await;
+    let mac = server.login("thomas", "Mac").await;
+    let pc = server.login("thomas", "PC").await;
+    let lea = server.login("lea", "Portable").await;
+
+    let stars = vec![star("fiche-1", true, 10), star("fiche-2", true, 11)];
+    let sent = server.sync_favorites(&mac, 0, stars.clone()).await;
+    let received = server.sync_favorites(&pc, 0, vec![]).await;
+    assert_eq!(received.favorites, stars);
+    assert_eq!(received.cursor, sent.cursor);
+
+    // Retirée sur le PC : le Mac l'apprend, et son clic plus ancien ne la remet pas.
+    let removal = star("fiche-1", false, 20);
+    server
+        .sync_favorites(&pc, received.cursor, vec![removal.clone()])
+        .await;
+    let on_mac = server
+        .sync_favorites(&mac, sent.cursor, vec![star("fiche-1", true, 15)])
+        .await;
+    assert_eq!(on_mac.favorites, vec![removal]);
+    // Rien de neuf : rien à recevoir.
+    let quiet = server.sync_favorites(&mac, on_mac.cursor, vec![]).await;
+    assert_eq!((quiet.favorites.len(), quiet.has_more), (0, false));
+
+    // Ni un autre compte, ni un inconnu.
+    let other = server.sync_favorites(&lea, 0, vec![]).await;
+    assert!(other.favorites.is_empty());
+    let (status, _) = server.post_favorites(None, 0, vec![]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn favorites_do_not_disturb_older_apps() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+    let old_pc = server.login("thomas", "PC en 0.5.1").await;
+
+    let first = server
+        .sync(&old_pc, 0, vec![entry("fiche-1", "Nginx", 10)])
+        .await;
+    server
+        .sync_favorites(&mac, 0, vec![star("fiche-1", true, 20)])
+        .await;
+    // L'ancien DBB ne reçoit rien de plus, et continue d'échanger ses fiches.
+    let quiet = server.sync(&old_pc, first.cursor, vec![]).await;
+    assert_eq!((quiet.entries.len(), quiet.has_more), (0, false));
+    let edited = server
+        .sync(
+            &old_pc,
+            quiet.cursor,
+            vec![entry("fiche-1", "Nginx : port 80", 30)],
+        )
+        .await;
+    assert_eq!(titles(&edited), vec!["Nginx : port 80"]);
+    // Modifier la fiche n'a pas touché à son étoile.
+    let stars = server.sync_favorites(&mac, 0, vec![]).await;
+    assert_eq!(stars.favorites, vec![star("fiche-1", true, 20)]);
+}
+
+#[tokio::test]
+async fn favorites_come_in_batches_and_are_checked() {
+    let Some(server) = server().await else { return };
+    server.add_user("thomas").await;
+    let mac = server.login("thomas", "Mac").await;
+    let pc = server.login("thomas", "PC").await;
+
+    let all: Vec<SyncFavorite> = (0..SYNC_BATCH + 5)
+        .map(|index| star(&format!("fiche-{index}"), true, index as i64))
+        .collect();
+    let (status, _) = server.post_favorites(Some(&mac), 0, all.clone()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    for batch in all.chunks(SYNC_BATCH) {
+        server.sync_favorites(&mac, 0, batch.to_vec()).await;
+    }
+    let first = server.sync_favorites(&pc, 0, vec![]).await;
+    assert_eq!((first.favorites.len(), first.has_more), (SYNC_BATCH, true));
+    let last = server.sync_favorites(&pc, first.cursor, vec![]).await;
+    assert_eq!((last.favorites.len(), last.has_more), (5, false));
+    assert_eq!([first.favorites, last.favorites].concat(), all);
+
+    for bad in [
+        star("", true, 1),
+        star("../fiche", true, 1),
+        star("fiche-1", true, -1),
+    ] {
+        let (status, body) = server.post_favorites(Some(&mac), 0, vec![bad]).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    }
 }

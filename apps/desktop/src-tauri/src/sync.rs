@@ -5,6 +5,8 @@
 //! ordinateurs arrivent ici : au démarrage, à l'ouverture de la barre de recherche et
 //! toutes les cinq minutes. Sans connexion, DBB marche comme avant, hors ligne.
 //!
+//! Les étoiles des favoris s'échangent à part des fiches.
+//!
 //! Les sources des fiches suivent : d'abord leur nom, puis les fichiers (30 Mo au plus) que
 //! le serveur ou cet ordinateur n'a pas encore.
 //!
@@ -16,8 +18,9 @@ use std::time::Duration;
 
 use dbb_store::Store;
 use dbb_types::{
-    ApiError, LoginRequest, LoginResponse, ServerInfo, SourcesRequest, SourcesResponse,
-    SyncRequest, SyncResponse, SyncStatus, SOURCE_SYNC_MAX_BYTES, SYNC_API_VERSION, SYNC_BATCH,
+    ApiError, FavoritesRequest, FavoritesResponse, LoginRequest, LoginResponse, ServerInfo,
+    SourcesRequest, SourcesResponse, SyncRequest, SyncResponse, SyncStatus, SOURCE_SYNC_MAX_BYTES,
+    SYNC_API_VERSION, SYNC_BATCH,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -34,9 +37,10 @@ const USERNAME_SETTING: &str = "sync_username";
 /// Compte avec lequel cette base a été synchronisée : en changer renvoie tout.
 const ACCOUNT_SETTING: &str = "sync_account";
 const CURSOR_SETTING: &str = "sync_cursor";
-/// Les sources ont leur propre avancée : un DBB mis à jour les reçoit toutes, même s'il a
-/// déjà reçu les fiches.
+/// Les sources et les favoris ont leur propre avancée : un DBB mis à jour les reçoit tous,
+/// même s'il a déjà reçu les fiches.
 const SOURCES_CURSOR_SETTING: &str = "sync_sources_cursor";
+const FAVORITES_CURSOR_SETTING: &str = "sync_favorites_cursor";
 const LAST_SYNC_SETTING: &str = "sync_last";
 /// Synchronisation régulière, en plus de celles déclenchées par les modifications.
 const INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -55,11 +59,12 @@ pub struct SyncState {
 }
 
 /// Ce qui n'est pas lu dans les réglages : l'échange en cours et la dernière erreur.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct RunStatus {
     syncing: bool,
     error: Option<String>,
     sources_unsupported: bool,
+    favorites_unsupported: bool,
 }
 
 impl SyncState {
@@ -121,16 +126,9 @@ pub fn request_if_stale(app: &AppHandle) {
 
 /// L'état de la synchronisation, pour les Réglages.
 pub fn status(app: &AppHandle) -> SyncStatus {
-    let (syncing, error, sources_unsupported) = app
+    let run = app
         .try_state::<SyncState>()
-        .map(|state| {
-            let status = state.status();
-            (
-                status.syncing,
-                status.error.clone(),
-                status.sources_unsupported,
-            )
-        })
+        .map(|state| state.status().clone())
         .unwrap_or_default();
     let pending = app
         .state::<AppState>()
@@ -141,11 +139,12 @@ pub fn status(app: &AppHandle) -> SyncStatus {
     SyncStatus {
         server: setting(app, SERVER_SETTING),
         username: setting(app, USERNAME_SETTING),
-        syncing,
+        syncing: run.syncing,
         last_sync: setting(app, LAST_SYNC_SETTING).and_then(|value| value.parse().ok()),
         pending,
-        error,
-        sources_unsupported,
+        error: run.error,
+        sources_unsupported: run.sources_unsupported,
+        favorites_unsupported: run.favorites_unsupported,
     }
 }
 
@@ -181,7 +180,9 @@ fn run_once(app: &AppHandle) {
                 sources::clean(app);
             }
             if let Some(state) = app.try_state::<SyncState>() {
-                state.status().sources_unsupported = outcome.sources_unsupported;
+                let mut status = state.status();
+                status.sources_unsupported = outcome.sources_unsupported;
+                status.favorites_unsupported = outcome.favorites_unsupported;
             }
             set_run_status(app, false, outcome.problem);
         }
@@ -203,10 +204,12 @@ fn run_once(app: &AppHandle) {
 /// Ce qu'un échange a changé sur cet ordinateur.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Outcome {
+    /// Des fiches, ou leurs étoiles.
     entries_changed: bool,
     sources_changed: bool,
-    /// Le serveur est trop ancien pour les sources.
+    /// Le serveur est trop ancien pour les sources, pour les favoris.
     sources_unsupported: bool,
+    favorites_unsupported: bool,
     /// Un fichier n'est pas passé ; tout le reste est synchronisé.
     problem: Option<String>,
 }
@@ -217,6 +220,8 @@ async fn exchange(app: &AppHandle) -> Result<Outcome, SyncError> {
     let client = client()?;
     let state = app.state::<AppState>();
     let entries_changed = exchange_with(state.store_lock(), &client, &server, &token).await?;
+    // Avant les sources, dont les fichiers peuvent prendre plusieurs minutes.
+    let favorites = exchange_favorites(state.store_lock(), &client, &server, &token).await?;
     let mut outcome = exchange_sources(
         state.store_lock(),
         &SourceFiles::of(app),
@@ -225,8 +230,44 @@ async fn exchange(app: &AppHandle) -> Result<Outcome, SyncError> {
         &token,
     )
     .await?;
-    outcome.entries_changed = entries_changed;
+    outcome.entries_changed = entries_changed || favorites == Some(true);
+    outcome.favorites_unsupported = favorites.is_none();
     Ok(outcome)
+}
+
+/// Échange les étoiles des favoris. Renvoie vrai si certaines ont changé ici, ou `None` si le
+/// serveur est trop ancien : elles attendent alors sur cet ordinateur.
+async fn exchange_favorites(
+    store: &Mutex<Store>,
+    client: &reqwest::Client,
+    server: &str,
+    token: &str,
+) -> Result<Option<bool>, SyncError> {
+    let mut since = cursor(store, FAVORITES_CURSOR_SETTING)?;
+    let mut changed = false;
+    loop {
+        let changes = lock(store)?.pending_favorites(SYNC_BATCH)?;
+        let sent = changes.len();
+        let request = FavoritesRequest { since, changes };
+        let Some(response) =
+            post_if_known::<_, FavoritesResponse>(client, server, "favorites", token, &request)
+                .await?
+        else {
+            return Ok(None);
+        };
+        {
+            let store = lock(store)?;
+            store.mark_favorites_sent(&request.changes)?;
+            for favorite in &response.favorites {
+                changed |= store.apply_remote_favorite(favorite)?;
+            }
+            since = response.cursor;
+            store.set_setting(FAVORITES_CURSOR_SETTING, &since.to_string())?;
+        }
+        if !response.has_more && sent < SYNC_BATCH {
+            return Ok(Some(changed));
+        }
+    }
 }
 
 /// Échange les sources, puis leurs fichiers : envoie ceux que le serveur attend, et reçoit
@@ -244,26 +285,17 @@ async fn exchange_sources(
     outcome.sources_changed =
         sources::notice_edits(store, files, &live).map_err(SyncError::Failed)?;
 
-    let mut since = lock(store)?
-        .setting(SOURCES_CURSOR_SETTING)?
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(0);
+    let mut since = cursor(store, SOURCES_CURSOR_SETTING)?;
     let missing = loop {
         let changes = lock(store)?.pending_sources(SYNC_BATCH)?;
         let sent = changes.len();
         let request = SourcesRequest { since, changes };
-        let response = client
-            .post(format!("{server}/api/v1/sources"))
-            .bearer_auth(token)
-            .json(&request)
-            .send()
-            .await
-            .map_err(network_error)?;
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
+        let Some(response) =
+            post_if_known::<_, SourcesResponse>(client, server, "sources", token, &request).await?
+        else {
             outcome.sources_unsupported = true;
             return Ok(outcome);
-        }
-        let response: SourcesResponse = read(response).await?;
+        };
         {
             let store = lock(store)?;
             store.mark_sources_sent(&request.changes)?;
@@ -362,10 +394,7 @@ async fn exchange_with(
     server: &str,
     token: &str,
 ) -> Result<bool, SyncError> {
-    let mut since = lock(store)?
-        .setting(CURSOR_SETTING)?
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(0);
+    let mut since = cursor(store, CURSOR_SETTING)?;
     let mut changed = false;
     loop {
         let changes = lock(store)?.pending_changes(SYNC_BATCH)?;
@@ -392,6 +421,14 @@ fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, SyncError> {
     store
         .lock()
         .map_err(|_| SyncError::Failed("La base locale est bloquée : relance DBB.".into()))
+}
+
+/// La dernière révision reçue du serveur, pour les fiches, les sources ou les favoris.
+fn cursor(store: &Mutex<Store>, setting: &str) -> Result<i64, SyncError> {
+    Ok(lock(store)?
+        .setting(setting)?
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0))
 }
 
 /// Connecte cet ordinateur à un compte du serveur.
@@ -435,7 +472,11 @@ pub async fn login(
         let state = app.state::<AppState>();
         let store = state.store()?;
         store.mark_all_pending().map_err(|err| err.to_string())?;
-        for cursor in [CURSOR_SETTING, SOURCES_CURSOR_SETTING] {
+        for cursor in [
+            CURSOR_SETTING,
+            SOURCES_CURSOR_SETTING,
+            FAVORITES_CURSOR_SETTING,
+        ] {
             store
                 .set_setting(cursor, "0")
                 .map_err(|err| err.to_string())?;
@@ -532,6 +573,27 @@ async fn post<B: Serialize, R: DeserializeOwned>(
     }
     let response = request.send().await.map_err(network_error)?;
     read(response).await
+}
+
+/// Comme [`post`], mais `None` si le serveur, trop ancien, ne connaît pas cet échange.
+async fn post_if_known<B: Serialize, R: DeserializeOwned>(
+    client: &reqwest::Client,
+    server: &str,
+    name: &str,
+    token: &str,
+    body: &B,
+) -> Result<Option<R>, SyncError> {
+    let response = client
+        .post(format!("{server}/api/v1/{name}"))
+        .bearer_auth(token)
+        .json(body)
+        .send()
+        .await
+        .map_err(network_error)?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    read(response).await.map(Some)
 }
 
 async fn read<R: DeserializeOwned>(response: reqwest::Response) -> Result<R, SyncError> {
@@ -688,7 +750,7 @@ mod tests {
         let url = std::env::var("DBB_TEST_DATABASE_URL")
             .ok()
             .filter(|url| !url.is_empty())?;
-        let name = format!("dbb_e2e_{:016x}", rand_suffix());
+        let name = format!("dbb_e2e_{}", unique());
         let admin = sqlx::PgPool::connect(&url).await.unwrap();
         admin
             .execute(format!("CREATE DATABASE {name}").as_str())
@@ -716,11 +778,9 @@ mod tests {
         Some(format!("http://{address}"))
     }
 
-    fn rand_suffix() -> u64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos() as u64
+    /// Les tests tournent en même temps : l'heure ne suffit pas à distinguer leurs noms.
+    fn unique() -> String {
+        dbb_store::new_id().replace('-', "")
     }
 
     /// Un ordinateur : sa base locale et son jeton.
@@ -750,7 +810,7 @@ mod tests {
                     .await
                     .ok()
                     .unwrap();
-            let folder = std::env::temp_dir().join(format!("dbb-{name}-{:x}", rand_suffix()));
+            let folder = std::env::temp_dir().join(format!("dbb-{name}-{}", unique()));
             Self {
                 store: Mutex::new(Store::open_in_memory().unwrap()),
                 token: response.token,
@@ -792,6 +852,23 @@ mod tests {
                     (local.source.name, content)
                 })
                 .collect()
+        }
+
+        async fn sync_favorites(&self, server: &str) -> Option<bool> {
+            exchange_favorites(&self.store, &client().ok().unwrap(), server, &self.token)
+                .await
+                .ok()
+                .expect("échange des favoris")
+        }
+
+        fn star(&self, id: &str, favorite: bool) {
+            let store = self.store.lock().unwrap();
+            store.set_favorite(id, favorite).unwrap();
+        }
+
+        fn favorites(&self) -> Vec<String> {
+            let found = self.store.lock().unwrap().search_favorites("", 100);
+            found.unwrap().into_iter().map(|hit| hit.title).collect()
         }
 
         async fn sync(&self, server: &str) -> bool {
@@ -874,6 +951,76 @@ mod tests {
         let tower = Computer::connect(&server, "Tour").await;
         assert!(tower.sync(&server).await);
         assert_eq!(tower.titles(), vec!["Version du PC, plus récente"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn favorites_follow_from_one_computer_to_another() {
+        let Some(server) = start_server().await else {
+            eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
+            return;
+        };
+        let mac = Computer::connect(&server, "Mac").await;
+        let pc = Computer::connect(&server, "PC").await;
+        let regedit = mac.save(None, "regedit");
+        let taskmgr = mac.save(None, "taskmgr");
+        mac.star(&regedit, true);
+        mac.sync(&server).await;
+        // Ce qu'on vient d'envoyer ne change rien ici.
+        assert_eq!(mac.sync_favorites(&server).await, Some(false));
+
+        // Le PC reçoit l'étoile, même si elle arrive avant la fiche.
+        assert_eq!(pc.sync_favorites(&server).await, Some(true));
+        assert!(pc.favorites().is_empty());
+        pc.sync(&server).await;
+        assert_eq!(pc.favorites(), vec!["regedit"]);
+        assert_eq!(pc.sync_favorites(&server).await, Some(false));
+
+        // Le PC la retire et en met une autre : le Mac suit, sans que ses fiches bougent.
+        std::thread::sleep(Duration::from_millis(5));
+        pc.star(&regedit, false);
+        pc.star(&taskmgr, true);
+        pc.sync_favorites(&server).await;
+        let before = mac.store.lock().unwrap().search("", 10).unwrap();
+        assert_eq!(mac.sync_favorites(&server).await, Some(true));
+        assert_eq!(mac.favorites(), vec!["taskmgr"]);
+        let after = mac.store.lock().unwrap().search("", 10).unwrap();
+        let dates = |hits: &[dbb_types::SearchHit]| {
+            hits.iter()
+                .map(|hit| (hit.title.clone(), hit.updated_at))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(dates(&before), dates(&after));
+
+        // Un ordinateur ajouté plus tard reçoit les favoris du moment.
+        let tower = Computer::connect(&server, "Tour").await;
+        tower.sync(&server).await;
+        tower.sync_favorites(&server).await;
+        assert_eq!(tower.favorites(), vec!["taskmgr"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn favorites_wait_for_a_server_that_knows_them() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let old_server = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new()).await });
+
+        let store = Mutex::new(Store::open_in_memory().unwrap());
+        let entry = store
+            .lock()
+            .unwrap()
+            .save(EntryInput {
+                title: "regedit".into(),
+                ..EntryInput::default()
+            })
+            .unwrap();
+        store.lock().unwrap().set_favorite(&entry.id, true).unwrap();
+        let client = client().ok().unwrap();
+        let outcome = exchange_favorites(&store, &client, &old_server, "jeton").await;
+        assert_eq!(outcome.ok().expect("pas une erreur"), None);
+        // L'étoile reste ici, et partira quand le serveur sera à jour.
+        let store = store.lock().unwrap();
+        assert_eq!(store.search_favorites("", 10).unwrap().len(), 1);
+        assert_eq!(store.pending_favorites(10).unwrap().len(), 1);
     }
 
     #[tokio::test(flavor = "multi_thread")]

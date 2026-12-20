@@ -4,6 +4,7 @@
 //! - `POST /api/v1/login`  : connecte un ordinateur à un compte et lui donne un jeton.
 //! - `POST /api/v1/logout` : déconnecte l'ordinateur (le jeton ne marche plus).
 //! - `POST /api/v1/sync`   : échange les fiches modifiées.
+//! - `POST /api/v1/favorites`: échange les étoiles des favoris.
 //! - `POST /api/v1/sources`: échange les sources modifiées (nom, taille, empreinte).
 //! - `PUT  /api/v1/files/{empreinte}` : reçoit le fichier d'une source.
 //! - `GET  /api/v1/files/{empreinte}` : le renvoie à un autre ordinateur du compte.
@@ -20,9 +21,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use dbb_types::{
-    is_content_hash, readable_size, ApiError, LoginRequest, LoginResponse, ServerInfo,
-    SourcesRequest, SourcesResponse, SyncEntry, SyncRequest, SyncResponse, SOURCE_SYNC_MAX_BYTES,
-    SYNC_API_VERSION, SYNC_BATCH,
+    is_content_hash, is_id, readable_size, ApiError, FavoritesRequest, FavoritesResponse,
+    LoginRequest, LoginResponse, ServerInfo, SourcesRequest, SourcesResponse, SyncEntry,
+    SyncFavorite, SyncRequest, SyncResponse, SOURCE_SYNC_MAX_BYTES, SYNC_API_VERSION, SYNC_BATCH,
 };
 use sqlx::PgPool;
 
@@ -71,6 +72,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/login", post(login))
         .route("/api/v1/logout", post(logout))
         .route("/api/v1/sync", post(sync))
+        .route("/api/v1/favorites", post(sync_favorites))
         .route("/api/v1/sources", post(sync_sources))
         .route("/api/v1/files/{hash}", get(download_file).put(upload_file))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
@@ -241,6 +243,23 @@ async fn sync(
     Ok(Json(response))
 }
 
+async fn sync_favorites(
+    State(state): State<AppState>,
+    device: Device,
+    Json(request): Json<FavoritesRequest>,
+) -> Result<Json<FavoritesResponse>, Failure> {
+    if request.changes.len() > SYNC_BATCH {
+        return Err(Failure::BadRequest(format!(
+            "Trop de favoris d'un coup : {SYNC_BATCH} au plus."
+        )));
+    }
+    if !request.changes.iter().all(SyncFavorite::is_valid) {
+        return Err(Failure::BadRequest("Favori invalide.".into()));
+    }
+    let response = db::sync_favorites(&state.pool, device.user_id, &request).await?;
+    Ok(Json(response))
+}
+
 async fn sync_sources(
     State(state): State<AppState>,
     device: Device,
@@ -340,12 +359,7 @@ fn disk(err: std::io::Error) -> Failure {
 
 /// Une fiche envoyée doit être raisonnable : l'app ne produit jamais le contraire.
 fn invalid_entry(entry: &SyncEntry) -> Option<String> {
-    let id_ok = (1..=64).contains(&entry.id.len())
-        && entry
-            .id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-');
-    if !id_ok {
+    if !is_id(&entry.id) {
         return Some("Fiche invalide : identifiant inattendu.".into());
     }
     if entry.title.chars().count() > MAX_TITLE_CHARS {

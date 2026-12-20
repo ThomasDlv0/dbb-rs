@@ -40,6 +40,7 @@ Renomme les types de fiche (ici, « Note de cours » devient « Fiche de révisi
 - **Recherche instantanée** dans les titres, contenus et tags, sans tenir compte des accents ni des majuscules : `cert` trouve « certificat », `#docker` filtre par tag.
 - **Entrée copie le premier bloc de code** de la fiche sélectionnée ; chaque bloc a aussi son bouton « Copier ».
 - **Un bouton « Terminal » sur chaque commande** : il ouvre le terminal et y écrit la commande, sans la lancer. Tu la relis, puis Entrée. Sur Mac, il utilise Terminal, ou iTerm s'il est déjà ouvert (macOS demande ton accord la première fois) ; sous Windows, PowerShell ; sous Linux, le terminal s'ouvre avec la commande dans le presse-papiers.
+- **Des favoris** : un clic sur l'étoile, à droite d'une fiche, la met en favori. L'étoile de la barre de recherche, à côté du <kbd>+</kbd>, n'affiche que tes favoris, et tu peux y chercher en tapant. Connecté à ton serveur, tu retrouves les mêmes sur tous tes ordinateurs.
 - **Des sources sur chaque fiche** : joins un PDF, une image, un Word, un PowerPoint ou n'importe quel fichier, avec le bouton « Joindre », en le glissant sur la fiche ou en collant une capture d'écran. Les sources restent épinglées en bas de la fiche, dans l'éditeur comme dans la barre de recherche, et un clic en ouvre l'aperçu : images, PDF, texte, et le contenu des documents Word et PowerPoint. « Ouvrir » les ouvre avec leur app ; si tu modifies le fichier, DBB garde la nouvelle version. Un programme (`.exe`, `.dmg`, `.sh`…) n'est jamais lancé, seulement montré dans son dossier.
 - **Commandes et messages en couleurs** : la commande, ses options, les chemins et les variables se distinguent d'un coup d'œil, et les erreurs et avertissements d'un message ressortent.
 - **Trois types de fiches** : problème → solution, note de cours, commande. Tu peux les renommer, choisir leur couleur dans la recherche et changer leur modèle (le texte de départ d'une nouvelle fiche) dans Réglages → Fiches : l'éditeur, la recherche et l'assistant IA suivent. Ces réglages restent sur l'ordinateur ; les fiches déjà écrites ne changent pas. Le contenu s'écrit en Markdown, avec aperçu.
@@ -88,8 +89,10 @@ Chaque mise à jour est signée : l'app refuse un fichier qui n'a pas été publ
 | Recherche | <kbd>Entrée</kbd> | copier la commande de la fiche (ou l'ouvrir si elle n'a pas de code) |
 | Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | modifier la fiche |
 | Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nouvelle fiche |
+| Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | mettre la fiche sélectionnée en favori, ou l'en retirer |
+| Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | afficher les favoris, ou revenir à toutes les fiches |
 | Recherche | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | réglages |
-| Recherche | <kbd>Échap</kbd> | effacer la recherche, puis fermer |
+| Recherche | <kbd>Échap</kbd> | effacer la recherche, quitter les favoris, puis fermer |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | enregistrer (une nouvelle fiche se ferme et la barre de recherche revient) |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | enregistrer et fermer |
 | Éditeur | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | basculer entre écriture et aperçu |
@@ -103,7 +106,7 @@ La synchronisation est facultative : sans elle, DBB marche entièrement en local
 1. Installe un serveur DBB : le guide [deploy/README.md](deploy/README.md) explique tout (Docker Compose, PostgreSQL, nginx pour le HTTPS, sauvegardes). Personne ne peut s'inscrire seul : c'est l'administrateur du serveur qui crée les comptes.
 2. Dans DBB, ouvre Réglages → Synchro et connecte-toi avec l'adresse du serveur, ton identifiant et ton mot de passe.
 
-Ensuite, chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant. Les sources des fiches suivent aussi, jusqu'à 30 Mo par fichier ; un fichier plus gros reste sur l'ordinateur où tu l'as ajouté, et les autres ne voient que son nom. Il faut pour cela un serveur à jour (0.4.8 ou plus). Le jeton de connexion est rangé dans le trousseau du système, avec tes clés d'API.
+Ensuite, chaque modification part au serveur dans les secondes qui suivent, et les fiches modifiées sur tes autres ordinateurs arrivent au démarrage, à l'ouverture de la barre de recherche et toutes les 5 minutes. Si la même fiche est modifiée sur deux ordinateurs, la modification la plus récente gagne. Sans connexion, DBB marche comme avant. Les sources des fiches suivent aussi, jusqu'à 30 Mo par fichier ; un fichier plus gros reste sur l'ordinateur où tu l'as ajouté, et les autres ne voient que son nom. Il faut pour cela un serveur à jour (0.4.8 ou plus). Les favoris suivent de la même façon, avec un serveur 0.5.2 ou plus. Le jeton de connexion est rangé dans le trousseau du système, avec tes clés d'API.
 
 ## Développement
 
