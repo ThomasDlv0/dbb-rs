@@ -20,9 +20,10 @@ sudo mkdir -p /srv/dbb/releases /srv/dbb/backups /var/www/dbb-acme
 sudo chown debian:debian /srv/dbb
 cp compose.yaml deploy.sh /srv/dbb/
 cd /srv/dbb
-printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:v0.3.0\n' "$(openssl rand -hex 24)" > .env
+VERSION=v0.5.4   # la dernière version publiée
+printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" "$VERSION" > .env
 chmod 600 .env
-./deploy.sh v0.3.0
+./deploy.sh "$VERSION"
 ```
 
 Puis le site nginx : copier `nginx-dbb.conf` dans `/etc/nginx/sites-available/dbb` en
@@ -47,7 +48,7 @@ docker compose exec server dbb-server user passwd thomas   # déconnecte ses ord
 docker compose exec server dbb-server user delete thomas --yes
 ```
 
-Ensuite, dans DBB : Réglages → Fiches → Synchronisation, avec l'adresse du serveur,
+Ensuite, dans DBB : Réglages → Synchro, avec l'adresse du serveur,
 l'identifiant et le mot de passe.
 
 ## Mettre à jour
@@ -55,7 +56,7 @@ l'identifiant et le mot de passe.
 Une fois une version publiée sur GitHub (tag `vX.Y.Z`) :
 
 ```bash
-/srv/dbb/deploy.sh v0.3.1
+/srv/dbb/deploy.sh vX.Y.Z
 ```
 
 ## Sauvegardes
