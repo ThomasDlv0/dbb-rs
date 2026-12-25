@@ -6,8 +6,8 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, OllamaModel, SearchHit, Settings, Source, SourceKind, SourceText,
-    SyncStatus, TerminalOpened, UpdateStatus,
+    GlassStyle, Kinds, KnownEntry, OllamaModel, SearchHit, Settings, Source, SourceKind,
+    SourceText, SyncStatus, TerminalOpened, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -44,6 +44,11 @@ pub fn in_app() -> bool {
 /// Appelle `callback` chaque fois que l'app affiche la barre de recherche.
 pub fn on_palette_shown(callback: impl Fn() + 'static) {
     listen("palette-shown", move |_| callback());
+}
+
+/// Appelle `callback` chaque fois que la barre de recherche se cache.
+pub fn on_palette_hidden(callback: impl Fn() + 'static) {
+    listen("palette-hidden", move |_| callback());
 }
 
 /// Les Réglages déjà ouverts doivent afficher un autre onglet (`ai`, `updates`…).
@@ -289,6 +294,19 @@ pub async fn set_favorite(id: &str, favorite: bool) -> Result<(), String> {
     call("set_favorite", &Args { id, favorite }).await
 }
 
+/// La fiche vient d'être consultée : sans texte tapé, elle sera proposée en premier.
+pub async fn mark_consulted(id: &str) -> Result<(), String> {
+    if !in_app() {
+        // Le mode démo n'a pas de propositions : ses fiches restent triées par date.
+        return Ok(());
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        id: &'a str,
+    }
+    call("mark_consulted", &Args { id }).await
+}
+
 pub async fn get_entry(id: &str) -> Result<Option<Entry>, String> {
     if !in_app() {
         return Ok(demo::get(id));
@@ -340,6 +358,30 @@ pub async fn open_editor(id: Option<&str>, title: Option<&str>) -> Result<(), St
         title: Option<&'a str>,
     }
     call("open_editor", &Args { id, title }).await
+}
+
+/// Ouvre une fiche à la place de cette fenêtre, une nouvelle fiche restée vide.
+pub async fn replace_editor(id: &str) -> Result<(), String> {
+    if !in_app() {
+        return open_editor(Some(id), None).await;
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        id: &'a str,
+    }
+    call("replace_editor", &Args { id }).await
+}
+
+/// Les fiches les plus proches d'une demande faite à l'IA, cherchées sur cet ordinateur.
+pub async fn similar_entries(text: &str) -> Result<Vec<KnownEntry>, String> {
+    if !in_app() {
+        return Ok(demo::similar(text));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        text: &'a str,
+    }
+    call("similar_entries", &Args { text }).await
 }
 
 /// Ouvre les Réglages, sur un onglet précis si besoin (`ai`, `updates`…).
@@ -596,6 +638,18 @@ pub async fn get_kinds() -> Result<Kinds, String> {
     #[derive(Serialize)]
     struct NoArgs {}
     call("get_kinds", &NoArgs {}).await
+}
+
+/// Change l'ordre des types de fiche. Renvoie les types à jour.
+pub async fn set_kind_order(order: &[EntryKind]) -> Result<Kinds, String> {
+    if !in_app() {
+        return Ok(demo::update_kinds(|kinds| kinds.set_order(order)));
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        order: &'a [EntryKind],
+    }
+    call("set_kind_order", &Args { order }).await
 }
 
 /// Renomme un type de fiche, change son nom court, son modèle ou sa couleur. Renvoie les
@@ -1002,8 +1056,25 @@ mod demo {
             .to_vec()
     }
 
+    /// Les fiches d'exemple dont le titre a un mot de la demande.
+    pub fn similar(text: &str) -> Vec<dbb_types::KnownEntry> {
+        let text = text.to_lowercase();
+        let shares_a_word = |entry: &&Entry| {
+            let title = entry.title.to_lowercase();
+            title
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| word.chars().count() > 3 && text.contains(word))
+        };
+        ENTRIES.with(|entries| {
+            let entries = entries.borrow();
+            let close = entries.iter().filter(shares_a_word);
+            close.map(dbb_types::KnownEntry::of).collect()
+        })
+    }
+
     /// Réponse factice : en mode démo, rien n'est envoyé à l'IA. Une question reçoit une
-    /// réponse sans toucher à la fiche ; le reste est ajouté à la fiche.
+    /// réponse sans toucher à la fiche ; le reste est ajouté à la fiche. Une demande proche
+    /// d'une fiche d'exemple y renvoie.
     pub fn chat(request: &dbb_types::AiRequest) -> dbb_types::AiReply {
         let message = request
             .messages
@@ -1014,12 +1085,22 @@ mod demo {
         let reply = |reply: &str, entry| dbb_types::AiReply {
             reply: reply.to_string(),
             entry,
+            existing: None,
             provider,
             model: "démo".to_string(),
             input_tokens: 0,
             output_tokens: 0,
             cost_usd: 0.0,
         };
+        if let Some(known) = request.known.first() {
+            return dbb_types::AiReply {
+                existing: Some(known.clone()),
+                ..reply(
+                    &format!("Tu as déjà cette fiche : « {} ».", known.title),
+                    None,
+                )
+            };
+        }
         if message.ends_with('?') {
             return reply(
                 "Mode démo : dans l'app, l'IA répond ici à ta question, sans toucher à la fiche.",

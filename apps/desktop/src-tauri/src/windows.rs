@@ -14,10 +14,14 @@ use crate::{appearance, glass, shortcut};
 
 pub const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
+/// Début du nom des fenêtres qui montrent une fiche.
+const EDITOR_PREFIX: &str = "editor-";
 
 /// Événement envoyé à l'interface chaque fois que la barre de recherche s'affiche :
 /// elle remet alors le curseur dans le champ et actualise les résultats.
 const PALETTE_SHOWN_EVENT: &str = "palette-shown";
+/// Événement envoyé quand elle se cache : l'interface retient la fiche qu'on regardait.
+const PALETTE_HIDDEN_EVENT: &str = "palette-hidden";
 /// Événement envoyé aux Réglages déjà ouverts pour qu'ils changent d'onglet.
 const SETTINGS_TAB_EVENT: &str = "settings-tab";
 
@@ -129,6 +133,7 @@ pub fn enlarge_palette(app: &AppHandle, large: bool) {
 pub fn hide_palette(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(PALETTE) {
         let _ = window.hide();
+        let _ = app.emit(PALETTE_HIDDEN_EVENT, ());
     }
 }
 
@@ -139,7 +144,7 @@ pub fn toggle_palette(app: &AppHandle) {
     };
     let in_front = window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false);
     if in_front {
-        let _ = window.hide();
+        hide_palette(app);
     } else {
         show_palette(app);
     }
@@ -153,8 +158,8 @@ pub fn open_editor(
     title: Option<String>,
 ) -> tauri::Result<()> {
     let label = match &id {
-        Some(id) => format!("editor-{}", label_part(id)),
-        None => format!("editor-new-{}", now_ms()),
+        Some(id) => format!("{EDITOR_PREFIX}{}", label_part(id)),
+        None => format!("{EDITOR_PREFIX}new-{}", now_ms()),
     };
     if let Some(window) = app.get_webview_window(&label) {
         return bring_to_front(&window);
@@ -195,12 +200,27 @@ pub fn open_editor(
     let window = mac_window(app, builder, CAPSULE_CENTER).build()?;
     appearance::apply(&window, appearance::glass_enabled(app), None);
     follow_glass(&window);
+    if id.is_none() {
+        back_to_palette(&window, |_| true);
+    }
     window.set_focus()
+}
+
+/// Vrai pour une fenêtre qui montre une fiche.
+pub fn is_editor(window: &WebviewWindow) -> bool {
+    window.label().starts_with(EDITOR_PREFIX)
 }
 
 /// Ouvre les Réglages, sur un onglet précis si besoin (`general`, `appearance`, `entries`,
 /// `ai`, `sync`, `updates`). Déjà ouverts, ils passent devant et changent d'onglet.
-pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
+///
+/// La barre de recherche se ferme, et revient avec la fermeture des Réglages. Pas quand ils
+/// ont été ouverts depuis une fiche (`from_entry`) : on revient alors à cette fiche.
+pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> tauri::Result<()> {
+    hide_palette(app);
+    app.state::<AppState>()
+        .settings_from_entry
+        .store(from_entry, Ordering::Relaxed);
     if let Some(window) = app.get_webview_window(SETTINGS) {
         if let Some(tab) = tab {
             app.emit_to(SETTINGS, SETTINGS_TAB_EVENT, tab)?;
@@ -244,7 +264,23 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
             shortcut::resume(&handle);
         }
     });
+    back_to_palette(&window, |app| {
+        let state = app.state::<AppState>();
+        !state.settings_from_entry.load(Ordering::Relaxed)
+    });
     window.set_focus()
+}
+
+/// Quand on ferme cette fenêtre, la barre de recherche revient, si `wanted` le veut à ce
+/// moment-là. Elle s'affiche avant que la fenêtre ne disparaisse : elle garde ainsi le focus.
+/// Quitter DBB ne passe pas par là.
+fn back_to_palette(window: &WebviewWindow, wanted: impl Fn(&AppHandle) -> bool + Send + 'static) {
+    let app = window.app_handle().clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::CloseRequested { .. }) && wanted(&app) {
+            show_palette(&app);
+        }
+    });
 }
 
 /// Le verre d'une fenêtre suit le thème clair ou sombre, et s'oublie à sa fermeture.

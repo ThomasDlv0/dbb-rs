@@ -10,6 +10,7 @@ mod diff;
 mod editor;
 mod glass;
 mod highlight;
+mod kind_switch;
 mod kinds;
 mod logos;
 mod markdown;
@@ -17,6 +18,7 @@ mod palette;
 mod provider_menu;
 mod settings;
 mod sources;
+mod sparkle;
 mod util;
 
 fn main() {

@@ -1779,14 +1779,118 @@ kbd.shortcut {
   fill: currentColor;
 }
 
-/* Au clic, l'étincelle scintille ; pendant que l'IA écrit, elle tourne. */
-.ai-toggle.open .sparkle {
+/* Les deux étoiles de l'IA (sparkle.rs) : chacune a son centre et ses mouvements. */
+.sparkle {
+  overflow: visible;
+}
+
+.sparkle .big {
+  transform-origin: 12px 10.1px;
+}
+
+.sparkle .small {
+  transform-origin: 19px 18.25px;
+}
+
+/* À l'ouverture du panneau et quand la réponse arrive, elles scintillent l'une après l'autre. */
+.ai-toggle.open .sparkle:not(.dancing) .spin,
+.sparkle.landing .spin {
   animation: twinkle-once 420ms var(--ease-spring);
 }
 
-.ai-toggle.busy .sparkle,
-.ai-panel.busy .ai-title .sparkle {
-  animation: sparkle-spin 1.4s linear infinite;
+.ai-toggle.open .sparkle:not(.dancing) .small.spin,
+.sparkle.landing .small.spin {
+  animation-delay: 110ms;
+}
+
+/* Pendant que l'IA écrit, elles se tournent autour : celle qui passe devant grandit, l'autre
+   s'éloigne. L'orbite est une ellipse, faite de deux allers-retours décalés d'un quart de tour ;
+   chaque étoile pivote en plus à son rythme, d'un nombre entier de branches par tour. */
+.sparkle.dancing :is(.along, .across, .spin) {
+  animation: 2s linear infinite;
+}
+
+.sparkle.dancing .along {
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.sparkle.dancing .big.along {
+  animation-name: big-along;
+}
+
+.sparkle.dancing .big.across {
+  animation-name: big-across;
+}
+
+.sparkle.dancing .big.spin {
+  animation-name: big-spin;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+.sparkle.dancing .small.along {
+  animation-name: small-along;
+}
+
+.sparkle.dancing .small.across {
+  animation-name: small-across;
+}
+
+.sparkle.dancing .small.spin {
+  animation-name: small-spin;
+}
+
+@keyframes big-along {
+  50% {
+    transform: translate(5.88px, 6.85px);
+  }
+}
+
+@keyframes small-along {
+  50% {
+    transform: translate(-8.12px, -9.45px);
+  }
+}
+
+@keyframes big-across {
+  0% {
+    animation-timing-function: cubic-bezier(0.39, 0.575, 0.565, 1);
+  }
+  25% {
+    transform: translate(2.94px, -2.53px) scale(0.56);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  75% {
+    transform: translate(-2.94px, 2.53px) scale(0.96);
+    animation-timing-function: cubic-bezier(0.47, 0, 0.745, 0.715);
+  }
+}
+
+@keyframes small-across {
+  0% {
+    animation-timing-function: cubic-bezier(0.39, 0.575, 0.565, 1);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-4.07px, 3.49px) scale(1.4);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  75% {
+    opacity: 0.5;
+    transform: translate(4.07px, -3.49px) scale(0.6);
+    animation-timing-function: cubic-bezier(0.47, 0, 0.745, 0.715);
+  }
+}
+
+@keyframes big-spin {
+  to {
+    transform: rotate(-180deg);
+  }
+}
+
+@keyframes small-spin {
+  to {
+    transform: rotate(270deg);
+  }
 }
 
 .ai-toggle.busy:not(.open) {
@@ -1796,12 +1900,6 @@ kbd.shortcut {
 @keyframes twinkle-once {
   45% {
     transform: scale(1.4) rotate(30deg);
-  }
-}
-
-@keyframes sparkle-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -2152,18 +2250,33 @@ kbd.shortcut {
   height: 34px;
   margin-bottom: var(--s2);
   fill: var(--primary);
+}
+
+/* Elles respirent chacune à leur rythme. */
+.ai-empty-icon .big.spin {
   animation: twinkle 2.6s ease-in-out infinite;
 }
 
-/* Panneau fermé, donc seulement masqué : l'étoile s'arrête où elle en est (rien ne saute
-   pendant le fondu) et repart à la réouverture, sans réveiller la page pour rien. */
-.editor-main:not(.ai-open) .ai-empty-icon {
+.ai-empty-icon .small.spin {
+  animation: twinkle-small 1.9s ease-in-out infinite;
+}
+
+/* Panneau fermé, donc seulement masqué : les étoiles s'arrêtent où elles en sont (rien ne saute
+   pendant le fondu) et repartent à la réouverture, sans réveiller la page pour rien. */
+.editor-main:not(.ai-open) .sparkle * {
   animation-play-state: paused;
 }
 
 @keyframes twinkle {
   50% {
     transform: scale(1.1) rotate(10deg);
+  }
+}
+
+@keyframes twinkle-small {
+  50% {
+    opacity: 0.6;
+    transform: scale(0.65) rotate(-20deg);
   }
 }
 
@@ -2253,6 +2366,31 @@ kbd.shortcut {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Une fiche qui existe déjà, proposée au lieu d'en écrire une autre. */
+.ai-existing {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+}
+
+.ai-existing-title {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ai-existing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* La conversation a continué : il n'y a plus de demande à refaire. */
+.ai-msg:not(:last-child) .ai-create-anyway {
+  display: none;
 }
 
 .ai-msg-meta {
@@ -2395,6 +2533,10 @@ kbd.shortcut {
 
 .ai-composer > .ai-files {
   padding: 2px 2px 0;
+}
+
+.ai-existing-actions + .ai-msg-meta {
+  margin-top: var(--s2);
 }
 
 .ai-msg .ai-files + .ai-msg-text {
@@ -2696,6 +2838,40 @@ kbd.shortcut {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: grab;
+  touch-action: pan-y;
+  /* Pas `transform` : à la fin d'un glissement, les boutons prennent leur nouvelle place sans
+     qu'on le voie. */
+  transition: background-color var(--fast), color var(--fast), box-shadow var(--fast);
+}
+
+/* Mesurés à leur vraie taille au début d'un glissement. */
+.kind-switch .segment:active {
+  transform: none;
+}
+
+/* Un type qu'on fait glisser : les autres lui font de la place. */
+.kind-switch.sorting .segment {
+  cursor: grabbing;
+  transition: transform var(--medium) var(--ease-out), background-color var(--fast),
+    color var(--fast), box-shadow var(--fast);
+}
+
+.kind-switch.sorting .segment.held {
+  position: relative;
+  z-index: 1;
+  /* Opaque même sur le verre : il passe au-dessus du nom des autres. */
+  background: var(--bg);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+}
+
+/* Tenu, il suit le pointeur sans retard ; lâché, il rejoint sa place. */
+.kind-switch.sorting:not(.dropped) .segment.held {
+  transition: box-shadow var(--fast);
+}
+
+.kind-switch.sorting.dropped .segment.held {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
 }
 
 .kind-form {

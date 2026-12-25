@@ -3,6 +3,7 @@
 //! Chaque PC garde sa propre copie des fiches : la recherche est instantanée et marche
 //! hors ligne. Le module `sync` échange les modifications avec le serveur DBB.
 
+mod consulted;
 mod favorites;
 mod migrations;
 mod search;
@@ -128,10 +129,16 @@ impl Store {
         )?)
     }
 
-    /// Cherche dans les titres, contenus et tags. Une recherche vide renvoie les fiches
-    /// modifiées le plus récemment.
+    /// Cherche dans les titres, contenus et tags. Une recherche vide renvoie les dernières
+    /// fiches consultées, puis les autres en commençant par la dernière modifiée.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
         search::search(&self.conn, query, limit, Scope::All)
+    }
+
+    /// Les fiches les plus proches d'un texte libre, comme une demande faite à l'IA. Un mot en
+    /// commun suffit ; plus il est rare et proche du titre, plus il compte.
+    pub fn similar(&self, text: &str, limit: usize) -> Result<Vec<Entry>> {
+        search::similar(&self.conn, text, limit)
     }
 
     /// Lit un réglage.
@@ -201,6 +208,64 @@ mod tests {
 
     fn titles(hits: &[SearchHit]) -> Vec<&str> {
         hits.iter().map(|hit| hit.title.as_str()).collect()
+    }
+
+    #[test]
+    fn a_request_finds_the_closest_entries_whatever_its_words() {
+        let store = store();
+        for (title, body, tags) in [
+            (
+                "diskmgmt.msc : gérer les disques",
+                "```\ndiskmgmt.msc\n```\nWin + R",
+                ["windows"],
+            ),
+            (
+                "Vider le cache DNS",
+                "```\nipconfig /flushdns\n```",
+                ["réseau"],
+            ),
+            (
+                "Réparation des fichiers système",
+                "```\nsfc /scannow\n```",
+                ["windows"],
+            ),
+            (
+                "Annuler le dernier commit",
+                "```\ngit reset --soft HEAD~1\n```",
+                ["git"],
+            ),
+        ] {
+            store
+                .save(new_entry(EntryKind::Snippet, title, body, &tags))
+                .unwrap();
+        }
+        let closest = |text: &str| {
+            let found = store.similar(text, 5).unwrap();
+            found
+                .first()
+                .map(|entry| entry.title.clone())
+                .unwrap_or_default()
+        };
+        // Demandées autrement que par leur titre : une recherche classique ne trouve rien.
+        let request = "fais-moi une fiche pour ouvrir le gestionnaire de disque avec windows r";
+        assert!(store.search(request, 5).unwrap().is_empty());
+        assert_eq!(closest(request), "diskmgmt.msc : gérer les disques");
+        assert_eq!(
+            closest("comment réparer mon système ?"),
+            "Réparation des fichiers système"
+        );
+        assert_eq!(closest("purger le cache dns"), "Vider le cache DNS");
+        assert_eq!(
+            closest("revenir sur mon dernier commit git"),
+            "Annuler le dernier commit"
+        );
+
+        assert!(store.similar("crée une fiche", 5).unwrap().is_empty());
+        assert!(store.similar("recette de crêpes", 5).unwrap().is_empty());
+        assert_eq!(store.similar("windows disque système", 1).unwrap().len(), 1);
+        let deleted = store.similar("cache dns", 1).unwrap().remove(0);
+        store.delete(&deleted.id).unwrap();
+        assert!(store.similar("cache dns", 5).unwrap().is_empty());
     }
 
     #[test]

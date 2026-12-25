@@ -7,16 +7,18 @@ use std::time::Duration;
 
 use dbb_types::{
     parse_tags, readable_size, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole,
-    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, Source, TerminalOpened,
+    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, Source, TerminalOpened,
 };
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::kinds::color_style;
 use crate::markdown::{self, ClickAction};
 use crate::provider_menu::provider_menu;
 use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
+use crate::sparkle::sparkle;
 use crate::{api, attachments, diff, util};
 
 /// Largeur du panneau IA : par défaut, minimale et maximale, en pixels.
@@ -75,6 +77,8 @@ struct ChatMessage {
     meta: Option<String>,
     /// La réponse a modifié la fiche.
     changed: bool,
+    /// La fiche demandée existe déjà : la voici.
+    existing: Option<KnownEntry>,
     /// Erreur affichée dans la conversation, jamais renvoyée à l'IA.
     error: bool,
 }
@@ -88,6 +92,7 @@ impl ChatMessage {
             attachments,
             meta: None,
             changed: false,
+            existing: None,
             error: false,
         }
     }
@@ -100,6 +105,7 @@ impl ChatMessage {
             attachments: Vec::new(),
             meta: None,
             changed: false,
+            existing: None,
             error: true,
         }
     }
@@ -174,16 +180,21 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
 
     // Noms et modèles des types de fiche, tels que choisis dans les Réglages.
     let kinds = crate::kinds::watch();
-    // Fiche neuve : son contenu suit le modèle des réglages tant qu'on n'y a pas touché.
+    // Fiche neuve : son type est le premier des réglages tant qu'on n'a touché à rien, et son
+    // contenu suit le modèle de ce type tant qu'on ne l'a pas modifié.
     Effect::new(move |previous: Option<Kinds>| {
         let current = kinds.get();
-        if let Some(previous) = previous {
+        if let Some(previous) = previous.filter(|_| entry_id.with_untracked(Option::is_none)) {
             let shown = kind.get_untracked();
-            let untouched = entry_id.with_untracked(Option::is_none)
-                && body.with_untracked(|body| body == previous.template(shown));
-            if untouched {
-                body.set(current.template(shown).to_string());
+            let next = if dirty.get_untracked() {
+                shown
+            } else {
+                current.first()
+            };
+            if body.with_untracked(|body| body == previous.template(shown)) {
+                body.set(current.template(next).to_string());
             }
+            kind.set(next);
         }
         current
     });
@@ -383,11 +394,6 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     if let Some(err) = problem {
                         show_status(Status::error(err));
                     } else if close_after {
-                        // La barre s'affiche avant que la fenêtre ne se ferme : elle garde
-                        // ainsi le focus.
-                        if is_new {
-                            let _ = api::show_palette().await;
-                        }
                         let _ = api::close_window().await;
                     } else {
                         show_status(Status::ok("Fiche enregistrée"));
@@ -447,6 +453,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             })
     });
 
+    // Première demande d'une fiche à écrire de zéro : elle existe peut-être déjà.
+    let from_scratch = Memo::new(move |_| {
+        let blank = body.with(|body| {
+            body.trim().is_empty() || kinds.with(|kinds| body == kinds.template(kind.get()))
+        });
+        is_new && blank && entry_id.with(Option::is_none) && ai_messages.with(Vec::is_empty)
+    });
+
     let focus_prompt = move || {
         request_animation_frame(move || {
             if let Some(area) = prompt_ref.get_untracked() {
@@ -504,12 +518,16 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         });
     };
 
-    let send = move || {
+    // `check_existing` : si la fiche est à écrire de zéro, l'IA dit d'abord si elle existe déjà.
+    // Pas avec un fichier joint : son sujet est dans le fichier, pas dans la demande.
+    let ask = move |check_existing: bool| {
         let text = ai_prompt.get_untracked().trim().to_string();
         let files = ai_files.get_untracked();
         if ai_busy.get_untracked() || (text.is_empty() && files.is_empty()) {
             return;
         }
+        let subject = (check_existing && files.is_empty() && from_scratch.get_untracked())
+            .then(|| format!("{}\n{text}", title_text.get_untracked()));
         let snapshot = BeforeAi {
             title: title_text.get_untracked(),
             kind: kind.get_untracked(),
@@ -521,7 +539,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         ai_files.set(Vec::new());
         ai_files_error.set(None);
         focus_prompt();
-        let request = AiRequest {
+        let mut request = AiRequest {
             messages: ai_messages.with_untracked(|messages| {
                 messages
                     .iter()
@@ -540,9 +558,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 body: snapshot.body.clone(),
                 tags: parse_tags(&snapshot.tags),
             }),
+            known: Vec::new(),
         };
         ai_busy.set(true);
         spawn_local(async move {
+            if let Some(subject) = subject {
+                // La recherche a échoué : l'IA écrit la fiche, sans comparer.
+                request.known = api::similar_entries(&subject).await.unwrap_or_default();
+            }
             match api::ai_chat(&request).await {
                 Ok(reply) => {
                     let (model, by) = if reply.model == "démo" {
@@ -583,6 +606,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         attachments: Vec::new(),
                         meta: Some(format!("{model} · {cost}")),
                         changed,
+                        existing: reply.existing,
                         error: false,
                     });
                 }
@@ -595,8 +619,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         });
     };
 
-    // Renvoie le dernier message après une erreur.
-    let retry = move || {
+    let send = move || ask(true);
+
+    // Renvoie le dernier message, après une erreur ou pour créer la fiche quand même.
+    let resend = move |check_existing: bool| {
         if ai_busy.get_untracked() {
             return;
         }
@@ -611,7 +637,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             return;
         };
         ai_messages.update(|messages| {
-            while messages.last().is_some_and(|message| message.error) {
+            while messages
+                .last()
+                .is_some_and(|message| message.error || message.existing.is_some())
+            {
                 messages.pop();
             }
             if messages
@@ -623,7 +652,24 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         });
         ai_prompt.set(text);
         ai_files.set(files);
-        send();
+        ask(check_existing);
+    };
+    let retry = move || resend(true);
+    let create_anyway = move || resend(false);
+
+    // Une nouvelle fiche à laquelle on n'a pas touché laisse la place à celle qui existe.
+    let open_existing = move |id: String| {
+        let untouched = !dirty.get_untracked();
+        spawn_local(async move {
+            let opened = if untouched {
+                api::replace_editor(&id).await
+            } else {
+                api::open_editor(Some(&id), None).await
+            };
+            if let Err(err) = opened {
+                push_message(ChatMessage::error(err));
+            }
+        });
     };
 
     let new_conversation = move || {
@@ -950,6 +996,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         prompt_ref,
         chat_ref,
         content_present,
+        from_scratch,
+        kinds,
         panel_width,
         files: ai_files,
         files_error: ai_files_error,
@@ -957,6 +1005,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let actions = AiActions {
         send,
         retry,
+        create_anyway,
+        open_existing,
         new_conversation,
         switch_provider,
         close: close_ai,
@@ -1012,22 +1062,17 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 <div class="editor-meta">
                     <fieldset class="segmented">
                         <legend class="sr-only">"Type de fiche"</legend>
-                        {EntryKind::ALL
-                            .into_iter()
-                            .map(|option| {
-                                view! {
-                                    <button
-                                        type="button"
-                                        class="segment"
-                                        class:active=move || kind.get() == option
-                                        aria-pressed=move || (kind.get() == option).to_string()
-                                        on:click=move |_| change_kind(option)
-                                    >
-                                        {move || kinds.with(|kinds| kinds.label(option).to_string())}
-                                    </button>
-                                }
-                            })
-                            .collect_view()}
+                        <For each=move || kinds.with(Kinds::ordered) key=|option| *option let:option>
+                            <button
+                                type="button"
+                                class="segment"
+                                class:active=move || kind.get() == option
+                                aria-pressed=move || (kind.get() == option).to_string()
+                                on:click=move |_| change_kind(option)
+                            >
+                                {move || kinds.with(|kinds| kinds.label(option).to_string())}
+                            </button>
+                        </For>
                     </fieldset>
                     <div class="tags-field">
                         <label for="tags">"Tags"</label>
@@ -1080,10 +1125,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     title=format!("Assistant IA ({mod_key} J)")
                     on:click=move |_| toggle_ai()
                 >
-                    <svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2z" />
-                        <path d="M19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z" />
-                    </svg>
+                    {sparkle("", ai_busy)}
                     <span>"IA"</span>
                     <kbd>{mod_key}" J"</kbd>
                 </button>
@@ -1228,6 +1270,9 @@ struct AiChat {
     prompt_ref: NodeRef<leptos::html::Textarea>,
     chat_ref: NodeRef<leptos::html::Div>,
     content_present: Memo<bool>,
+    /// La prochaine demande sera comparée aux fiches existantes.
+    from_scratch: Memo<bool>,
+    kinds: RwSignal<Kinds>,
     panel_width: RwSignal<f64>,
     /// Fichiers joints au prochain message.
     files: RwSignal<Vec<AiAttachment>>,
@@ -1236,9 +1281,11 @@ struct AiChat {
 
 /// Ce que les boutons du panneau déclenchent.
 #[derive(Clone, Copy)]
-struct AiActions<Send, Retry, Reset, Switch, Close, Attach, Remove> {
+struct AiActions<Send, Retry, Create, Open, Reset, Switch, Close, Attach, Remove> {
     send: Send,
     retry: Retry,
+    create_anyway: Create,
+    open_existing: Open,
     new_conversation: Reset,
     switch_provider: Switch,
     close: Close,
@@ -1301,6 +1348,8 @@ fn ai_panel(
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn(String) + Copy + Send + Sync + 'static,
+        impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(AiProvider) + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(Vec<web_sys::File>) + Copy + Send + Sync + 'static,
@@ -1315,6 +1364,8 @@ fn ai_panel(
         prompt_ref,
         chat_ref,
         content_present,
+        from_scratch,
+        kinds,
         panel_width,
         files,
         files_error,
@@ -1322,6 +1373,8 @@ fn ai_panel(
     let AiActions {
         send,
         retry,
+        create_anyway,
+        open_existing,
         new_conversation,
         switch_provider,
         close,
@@ -1382,7 +1435,17 @@ fn ai_panel(
                 "Traité sur ton ordinateur : rien ne part sur internet.".to_string()
             }
             AiProvider::Ollama => format!("Envoyé à ton serveur Ollama ({}).", ai.ollama_url),
-            provider => format!("Envoyé à {} : n'y mets pas de secrets.", provider.company()),
+            provider => {
+                let with = if from_scratch.get() {
+                    ", avec un aperçu de tes fiches les plus proches"
+                } else {
+                    ""
+                };
+                format!(
+                    "Envoyé à {}{with} : n'y mets pas de secrets.",
+                    provider.company()
+                )
+            }
         }
     };
     let open_settings = move |_| {
@@ -1444,10 +1507,7 @@ fn ai_panel(
     view! {
         <header class="ai-head">
             <h2 class="ai-title">
-                <svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2z" />
-                    <path d="M19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z" />
-                </svg>
+                {sparkle("", busy)}
                 "Assistant"
             </h2>
             <div class="ai-head-actions">
@@ -1506,10 +1566,7 @@ fn ai_panel(
                     };
                     view! {
                         <div class="ai-empty">
-                            <svg class="ai-empty-icon sparkle" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2z" />
-                                <path d="M19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z" />
-                            </svg>
+                            {sparkle("ai-empty-icon", busy)}
                             <p class="ai-empty-title">
                                 {if filled { "Que faut-il changer ?" } else { "Que veux-tu noter ?" }}
                             </p>
@@ -1540,7 +1597,9 @@ fn ai_panel(
             <For
                 each=move || messages.get()
                 key=|message| message.id
-                children=move |message| chat_bubble(message, retry)
+                children=move |message| {
+                    chat_bubble(message, kinds, retry, create_anyway, open_existing)
+                }
             />
             {move || {
                 busy.get().then(|| view! {
@@ -1637,7 +1696,10 @@ fn ai_panel(
 /// Un message de la conversation.
 fn chat_bubble(
     message: ChatMessage,
+    kinds: RwSignal<Kinds>,
     retry: impl Fn() + Copy + Send + Sync + 'static,
+    create_anyway: impl Fn() + Copy + Send + Sync + 'static,
+    open_existing: impl Fn(String) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
     let ChatMessage {
         role,
@@ -1645,11 +1707,17 @@ fn chat_bubble(
         attachments: files,
         meta,
         changed,
+        existing,
         error,
         ..
     } = message;
     let from_user = role == AiRole::User;
-    let text = if from_user { shortened(&text) } else { text };
+    let text = match &existing {
+        // Son titre est montré juste dessous.
+        Some(_) => "Tu as déjà cette fiche :".to_string(),
+        None if from_user => shortened(&text),
+        None => text,
+    };
     view! {
         <div class="ai-msg" class:user=from_user class:assistant=!from_user class:error=error>
             <span class="sr-only">{if from_user { "Toi : " } else { "IA : " }}</span>
@@ -1659,6 +1727,7 @@ fn chat_bubble(
                 </ul>
             })}
             {(!text.is_empty()).then(|| view! { <p class="ai-msg-text">{text}</p> })}
+            {existing.map(|known| existing_entry(known, kinds, create_anyway, open_existing))}
             {meta.map(|meta| view! {
                 <p class="ai-msg-meta">
                     {changed.then(|| view! { <span class="ai-changed">"Fiche modifiée"</span> " · " })}
@@ -1668,6 +1737,37 @@ fn chat_bubble(
             {error.then(|| view! {
                 <button type="button" class="link-button" on:click=move |_| retry()>"Réessayer"</button>
             })}
+        </div>
+    }
+}
+
+/// La fiche demandée, qui existe déjà : l'ouvrir, ou en créer une autre quand même.
+fn existing_entry(
+    known: KnownEntry,
+    kinds: RwSignal<Kinds>,
+    create_anyway: impl Fn() + Copy + Send + Sync + 'static,
+    open_existing: impl Fn(String) + Copy + Send + Sync + 'static,
+) -> impl IntoView {
+    let KnownEntry {
+        id, kind, title, ..
+    } = known;
+    view! {
+        <p class="ai-existing">
+            <span
+                class=format!("kind kind-{}", kind.as_str())
+                style=move || kinds.with(|kinds| color_style(kinds, kind))
+            >
+                {move || kinds.with(|kinds| kinds.short_label(kind).to_string())}
+            </span>
+            <span class="ai-existing-title">{title}</span>
+        </p>
+        <div class="ai-existing-actions">
+            <button type="button" class="button small primary" on:click=move |_| open_existing(id.clone())>
+                "Ouvrir la fiche"
+            </button>
+            <button type="button" class="button small ai-create-anyway" on:click=move |_| create_anyway()>
+                "Créer quand même"
+            </button>
         </div>
     }
 }

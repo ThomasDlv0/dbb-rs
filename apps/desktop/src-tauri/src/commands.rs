@@ -5,7 +5,8 @@
 
 use dbb_types::{
     AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened, UpdateStatus,
+    KnownEntry, OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened,
+    UpdateStatus,
 };
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -21,6 +22,10 @@ use crate::{
 };
 
 type CommandResult<T> = Result<T, String>;
+
+/// Combien de fiches proches d'une demande sont montrées à l'IA : quelques dizaines de tokens
+/// chacune.
+const KNOWN_ENTRIES: usize = 5;
 
 fn message(err: impl std::fmt::Display) -> String {
     err.to_string()
@@ -43,6 +48,20 @@ pub async fn search(
     #[cfg(debug_assertions)]
     eprintln!("[dbb] recherche « {query} » : {} résultat(s)", hits.len());
     Ok(hits)
+}
+
+/// Les fiches les plus proches d'une demande faite à l'IA, cherchées sur cet ordinateur.
+#[tauri::command]
+pub async fn similar_entries(
+    state: State<'_, AppState>,
+    text: String,
+) -> CommandResult<Vec<KnownEntry>> {
+    let entries = state.store()?.similar(&text, KNOWN_ENTRIES);
+    Ok(entries
+        .map_err(message)?
+        .iter()
+        .map(KnownEntry::of)
+        .collect())
 }
 
 #[tauri::command]
@@ -89,6 +108,15 @@ pub async fn set_favorite(
     Ok(())
 }
 
+/// La fiche vient d'être consultée : elle passe en tête des propositions. Rien à synchroniser,
+/// chaque ordinateur a les siennes.
+#[tauri::command]
+pub async fn mark_consulted(state: State<'_, AppState>, id: String) -> CommandResult<()> {
+    #[cfg(debug_assertions)]
+    eprintln!("[dbb] fiche consultée : {id}");
+    state.store()?.mark_consulted(&id).map_err(message)
+}
+
 #[tauri::command]
 pub async fn open_editor(
     app: AppHandle,
@@ -99,10 +127,26 @@ pub async fn open_editor(
     windows::open_editor(&app, id, title).map_err(message)
 }
 
+/// Ouvre une fiche à la place de la nouvelle fiche qui appelle, restée vide.
 #[tauri::command]
-pub async fn open_settings(app: AppHandle, tab: Option<String>) -> CommandResult<()> {
-    windows::hide_palette(&app);
-    windows::open_settings(&app, tab.as_deref()).map_err(message)
+pub async fn replace_editor(
+    app: AppHandle,
+    window: WebviewWindow,
+    id: String,
+) -> CommandResult<()> {
+    windows::open_editor(&app, Some(id), None).map_err(message)?;
+    // Sans passer par `close`, qui ramènerait à la barre de recherche.
+    window.destroy().map_err(message)
+}
+
+#[tauri::command]
+pub async fn open_settings(
+    app: AppHandle,
+    window: WebviewWindow,
+    tab: Option<String>,
+) -> CommandResult<()> {
+    let from_entry = windows::is_editor(&window);
+    windows::open_settings(&app, tab.as_deref(), from_entry).map_err(message)
 }
 
 #[tauri::command]
@@ -401,6 +445,12 @@ pub async fn set_kind(
         &template,
         color.as_deref(),
     )
+}
+
+/// Change l'ordre des types de fiche : le premier est celui d'une nouvelle fiche.
+#[tauri::command]
+pub async fn set_kind_order(app: AppHandle, order: Vec<EntryKind>) -> CommandResult<Kinds> {
+    kinds::set_order(&app, &order)
 }
 
 /// Remet un type de fiche comme à l'origine.

@@ -14,6 +14,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
 use crate::logos::provider_logo;
 use crate::{api, util};
@@ -184,7 +185,7 @@ impl KindForm {
             }
             let loaded = settings.with(Option::is_some);
             if loaded {
-                form.fill(EntryKind::default());
+                form.fill(form.saved().first());
             }
             loaded
         });
@@ -287,6 +288,44 @@ impl KindForm {
             spawn_local(save);
         }
         self.fill(kind);
+    }
+
+    /// Change l'ordre des types. Il compte tout de suite dans cette fenêtre, et revient en
+    /// arrière si l'enregistrement échoue.
+    fn reorder(self, order: Vec<EntryKind>) {
+        let (settings, status) = (self.settings, self.status);
+        let show = move |kinds: Kinds| {
+            settings.update(|settings| {
+                if let Some(settings) = settings {
+                    settings.kinds = kinds;
+                }
+            });
+        };
+        let before = self.saved();
+        let mut after = before.clone();
+        after.set_order(&order);
+        show(after);
+        spawn_local(async move {
+            match api::set_kind_order(&order).await {
+                Ok(kinds) => {
+                    let first = kinds.first();
+                    let message = if first == before.first() {
+                        "Ordre des types enregistré.".to_string()
+                    } else {
+                        format!(
+                            "Une nouvelle fiche commencera par « {} ».",
+                            kinds.label(first)
+                        )
+                    };
+                    show(kinds);
+                    status.set(Some((false, message)));
+                }
+                Err(err) => {
+                    show(before);
+                    status.set(Some((true, err)));
+                }
+            }
+        });
     }
 
     /// Remet le type affiché comme à l'origine.
@@ -546,6 +585,9 @@ pub fn SettingsPage() -> impl IntoView {
         if event.key() != "Escape" {
             return;
         }
+        // Sinon macOS renvoie la touche à la fenêtre qui prend le relais : la barre de recherche,
+        // qui effacerait son texte.
+        event.prevent_default();
         if recording.get_untracked() {
             cancel_recording();
         } else {
@@ -997,36 +1039,31 @@ pub fn SettingsPage() -> impl IntoView {
     }
 }
 
-/// Noms, couleurs et modèles des trois types de fiche.
+/// Noms, couleurs, modèles et ordre des trois types de fiche.
 fn kinds_section(form: KindForm) -> impl IntoView {
     let shown = move || form.kind.get();
     let short_placeholder = move || form.preview().default_short_label(shown()).to_string();
     let customized = move || !form.preview().custom(shown()).is_empty();
+    let order = Memo::new(move |_| {
+        form.settings
+            .with(|settings| settings.as_ref().map(|settings| settings.kinds.ordered()))
+            .unwrap_or_else(|| Kinds::default().ordered())
+    });
+    let switch = kind_switch(
+        order.into(),
+        form.kind.into(),
+        move |kind| form.preview().label(kind).to_string(),
+        move |kind| form.show(kind),
+        move |order| form.reorder(order),
+    );
 
     view! {
         <section class="card" aria-labelledby="kinds-title">
             <h2 id="kinds-title">"Types de fiche"</h2>
             <p class="help">
-                "Donne à chaque type le nom, la couleur et le modèle qui te parlent. Tes fiches déjà écrites ne changent pas."
+                "Donne à chaque type le nom, la couleur et le modèle qui te parlent. Fais-les glisser pour changer leur ordre : le premier est choisi d'office pour une nouvelle fiche. Tes fiches déjà écrites ne changent pas."
             </p>
-            <div class="segmented kind-switch" role="group" aria-label="Type à modifier">
-                {EntryKind::ALL
-                    .into_iter()
-                    .map(|option| {
-                        view! {
-                            <button
-                                type="button"
-                                class="segment"
-                                class:active=move || shown() == option
-                                aria-pressed=move || (shown() == option).to_string()
-                                on:click=move |_| form.show(option)
-                            >
-                                {move || form.preview().label(option).to_string()}
-                            </button>
-                        }
-                    })
-                    .collect_view()}
-            </div>
+            {switch}
 
             <div class="kind-form">
                 <label for="kind-label">"Nom"</label>

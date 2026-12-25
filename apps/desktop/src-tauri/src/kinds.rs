@@ -1,4 +1,4 @@
-//! Les noms, les couleurs et les modèles des types de fiche, que chacun adapte dans
+//! Les noms, les couleurs, les modèles et l'ordre des types de fiche, que chacun adapte dans
 //! Réglages → Fiches.
 //! Ils restent sur cet ordinateur, avec les autres réglages : les fiches gardent
 //! l'identifiant de leur type, donc la synchronisation n'en dépend pas.
@@ -50,6 +50,11 @@ pub fn set(
     })
 }
 
+/// Change l'ordre des types.
+pub fn set_order(app: &AppHandle, order: &[EntryKind]) -> Result<Kinds, String> {
+    update(app, |kinds| kinds.set_order(order))
+}
+
 /// Remet un type comme à l'origine.
 pub fn reset(app: &AppHandle, kind: EntryKind) -> Result<Kinds, String> {
     update(app, |kinds| kinds.reset(kind))
@@ -92,6 +97,12 @@ mod tests {
         kinds.set_color(EntryKind::Snippet, Some("#1d4ed8"));
         let saved = serde_json::to_string(&kinds).unwrap();
         assert_eq!(saved, r##"{"snippet":{"color":"#1d4ed8"}}"##);
+        assert_eq!(read(&saved), kinds);
+
+        kinds.reset(EntryKind::Snippet);
+        kinds.set_order(&[EntryKind::Snippet, EntryKind::Fix, EntryKind::Note]);
+        let saved = serde_json::to_string(&kinds).unwrap();
+        assert_eq!(saved, r#"{"order":["snippet","fix","note"]}"#);
         assert_eq!(read(&saved), kinds);
     }
 

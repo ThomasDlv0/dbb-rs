@@ -187,10 +187,10 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
             let _ = windows::open_editor(app, None, None);
         }
         "settings" => {
-            let _ = windows::open_settings(app, None);
+            let _ = windows::open_settings(app, None, false);
         }
         "shortcut-custom" => {
-            let _ = windows::open_settings(app, Some("general"));
+            let _ = windows::open_settings(app, Some("general"), false);
         }
         "autostart" => {
             let autolaunch = app.autolaunch();

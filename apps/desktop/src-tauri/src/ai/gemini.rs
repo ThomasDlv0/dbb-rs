@@ -15,7 +15,7 @@ pub(super) fn body(model: &AiModel, system: &str, request: &AiRequest) -> Value 
         "response_format": {
             "type": "text",
             "mime_type": "application/json",
-            "schema": reply_schema()
+            "schema": reply_schema(request)
         },
         // Mettre en forme une fiche ne demande pas de longue réflexion.
         "generation_config": { "thinking_level": "low", "max_output_tokens": 16000 }
@@ -171,7 +171,12 @@ mod tests {
             }
         })
         .to_string();
-        let reply = to_reply(AiProvider::Gemini, parse(&text, &hydrogen()).unwrap(), None).unwrap();
+        let reply = to_reply(
+            AiProvider::Gemini,
+            parse(&text, &hydrogen()).unwrap(),
+            &AiRequest::default(),
+        )
+        .unwrap();
         assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
         assert_eq!(reply.output_tokens, 1000);
         assert!((reply.cost_usd - (2000.0 * 1.5 + 1000.0 * 7.5) / 1e6).abs() < 1e-9);

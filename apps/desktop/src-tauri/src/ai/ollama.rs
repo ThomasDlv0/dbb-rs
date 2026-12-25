@@ -57,12 +57,21 @@ fn client(timeout: Duration) -> Result<reqwest::Client, String> {
 
 /// Envoie une demande à Ollama et renvoie sa réponse, ou une erreur lisible.
 async fn ask(request: reqwest::RequestBuilder, url: &str) -> Result<String, String> {
+    send(request, url).await.map_err(|(_, message)| message)
+}
+
+/// Comme [`ask`], avec le code HTTP de l'erreur s'il y en a un.
+async fn send(
+    request: reqwest::RequestBuilder,
+    url: &str,
+) -> Result<String, (Option<u16>, String)> {
     let failed = |err: reqwest::Error| {
-        if err.is_timeout() && !err.is_connect() {
+        let message = if err.is_timeout() && !err.is_connect() {
             "Le modèle met trop de temps à répondre : essaie un modèle plus petit, ou raccourcis le texte.".to_string()
         } else {
             format!("Ollama ne répond pas sur {url} : vérifie qu'il est installé et lancé.")
-        }
+        };
+        (None, message)
     };
     let response = request.send().await.map_err(failed)?;
     let status = response.status();
@@ -71,12 +80,13 @@ async fn ask(request: reqwest::RequestBuilder, url: &str) -> Result<String, Stri
         return Ok(text);
     }
     let (message, _) = error_message(&text);
-    Err(match status.as_u16() {
+    let message = match status.as_u16() {
         404 => "Ce modèle n'est plus installé dans Ollama : choisis-en un autre dans les Réglages."
             .into(),
         _ if message.is_empty() => format!("Erreur d'Ollama (code {}).", status.as_u16()),
         _ => format!("Erreur d'Ollama : {message}"),
-    })
+    };
+    Err((Some(status.as_u16()), message))
 }
 
 #[derive(Deserialize)]
@@ -170,11 +180,17 @@ pub(super) async fn chat(
     let about = about(&client(INFO_TIMEOUT)?, url, model).await?;
     let name = AiProvider::Ollama.model_name(model);
     check_files(request, &name, about.images, false)?;
-    let body = body(model, system, request, about.max_context)?;
-    let request = client(CHAT_TIMEOUT)?
-        .post(format!("{url}/api/chat"))
-        .json(&body);
-    parse(&ask(request, url).await?, model)
+    let mut body = body(model, system, request, about.max_context)?;
+    let client = client(CHAT_TIMEOUT)?;
+    let post = |body: &Value| client.post(format!("{url}/api/chat")).json(body);
+    let mut answer = send(post(&body), url).await;
+    // Cet Ollama ne sait pas imposer un format : c'est le cas de celui de Homebrew avec un
+    // modèle MLX. Les consignes le décrivent aussi, le modèle les suit très bien.
+    if let (Err((Some(501), _)), Some(fields)) = (&answer, body.as_object_mut()) {
+        fields.remove("format");
+        answer = send(post(&body), url).await;
+    }
+    parse(&answer.map_err(|(_, message)| message)?, model)
 }
 
 fn body(
@@ -200,7 +216,7 @@ fn body(
         "stream": false,
         // Mettre en forme une fiche ne demande pas de longue réflexion.
         "think": false,
-        "format": reply_schema(),
+        "format": reply_schema(request),
         "options": { "num_ctx": context, "num_predict": reply, "temperature": 0 }
     }))
 }
@@ -448,6 +464,20 @@ mod tests {
                             "prompt_eval_count": 900, "eval_count": 300
                         }),
                     ),
+                    ("/api/show", "qwen3.8:27b") => {
+                        ("200 OK", json!({ "capabilities": ["completion"] }))
+                    }
+                    ("/api/chat", "qwen3.8:27b") if !sent["format"].is_null() => (
+                        "501 Not Implemented",
+                        json!({ "error": "structured output is unavailable" }),
+                    ),
+                    ("/api/chat", "qwen3.8:27b") => (
+                        "200 OK",
+                        json!({
+                            "message": { "content": format!("```json\n{}\n```", reply_json(true)) },
+                            "done_reason": "stop"
+                        }),
+                    ),
                     _ => ("404 Not Found", json!({ "error": "model not found" })),
                 };
                 let answer = answer.to_string();
@@ -477,7 +507,7 @@ mod tests {
         let answer = chat(&url, "gemma4:latest", "consignes", &request("bonjour"))
             .await
             .unwrap();
-        let reply = to_reply(AiProvider::Ollama, answer, None).unwrap();
+        let reply = to_reply(AiProvider::Ollama, answer, &AiRequest::default()).unwrap();
         assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
         assert_eq!(reply.cost_usd, 0.0);
 
@@ -485,6 +515,16 @@ mod tests {
         assert!(missing.err().unwrap().contains("plus installé"));
         let none = chat(&url, "", "", &request("x")).await;
         assert!(none.err().unwrap().contains("Choisis d'abord un modèle"));
+    }
+
+    #[tokio::test]
+    async fn an_ollama_that_cannot_impose_a_format_still_answers() {
+        let url = fake_ollama();
+        let answer = chat(&url, "qwen3.8:27b", "consignes", &request("bonjour"))
+            .await
+            .unwrap();
+        let reply = to_reply(AiProvider::Ollama, answer, &AiRequest::default()).unwrap();
+        assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
     }
 
     #[tokio::test]

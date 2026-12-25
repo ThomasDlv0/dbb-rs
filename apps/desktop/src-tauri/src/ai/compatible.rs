@@ -49,7 +49,7 @@ pub(super) fn body(model: &AiModel, system: &str, request: &AiRequest) -> Value 
         } else {
             json!({
                 "type": "json_schema",
-                "json_schema": { "name": "reponse", "strict": true, "schema": reply_schema() }
+                "json_schema": { "name": "reponse", "strict": true, "schema": reply_schema(request) }
             })
         }
     });
@@ -329,7 +329,12 @@ mod tests {
     fn answers_are_read_with_their_cost() {
         let luna = model(AiProvider::Openai, "gpt-6-luna");
         let text = response("gpt-6-luna-2026-05-18", json!(reply_json(true)), "stop");
-        let reply = to_reply(AiProvider::Openai, parse(&text, &luna).unwrap(), None).unwrap();
+        let reply = to_reply(
+            AiProvider::Openai,
+            parse(&text, &luna).unwrap(),
+            &AiRequest::default(),
+        )
+        .unwrap();
         assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
         assert_eq!(reply.provider, AiProvider::Openai);
         assert!((reply.cost_usd - 0.0007).abs() < 1e-9);
@@ -343,7 +348,7 @@ mod tests {
         let answer = parse(&response("mistral-large-latest", chunks, "stop"), &large).unwrap();
         assert_eq!(answer.model, "mistral-large-4-0");
         assert_eq!(answer.billed_input_tokens, 1100);
-        let reply = to_reply(AiProvider::Mistral, answer, None).unwrap();
+        let reply = to_reply(AiProvider::Mistral, answer, &AiRequest::default()).unwrap();
         assert_eq!(reply.entry.unwrap().title, "Port 80 occupé");
         assert!((reply.cost_usd - (1100.0 * 0.7 + 1000.0 * 2.1) / 1e6).abs() < 1e-9);
     }

@@ -92,6 +92,13 @@ const MIGRATIONS: &[&str] = &[
         dirty       INTEGER NOT NULL DEFAULT 1
     );
     "#,
+    // 4 : fiches consultées depuis la barre de recherche. Reste sur cet ordinateur.
+    r#"
+    CREATE TABLE consulted (
+        entry_id      TEXT    PRIMARY KEY,
+        consulted_at  INTEGER NOT NULL
+    );
+    "#,
 ];
 
 /// Applique les migrations manquantes.

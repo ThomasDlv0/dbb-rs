@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{
     normalize_tags, readable_size, AiAttachment, AiEntry, AiModel, AiProvider, AiReply, AiRequest,
-    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, OllamaModel,
+    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, OllamaModel,
     ProviderSettings, MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES, OLLAMA_URL,
 };
 use serde::Deserialize;
@@ -281,7 +281,7 @@ pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, Strin
         Some(model) => ask_online(&api_key(provider)?, &model, &system, &request).await?,
         None => ollama::chat(&settings.ollama_url, model, &system, &request).await?,
     };
-    let mut reply = to_reply(provider, answer, request.current.as_ref())?;
+    let mut reply = to_reply(provider, answer, &request)?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
@@ -429,9 +429,10 @@ fn attachment_text(label: &str, file: &AiAttachment) -> String {
     format!("{label}\n```\n{}\n```", file.data.trim_end())
 }
 
-/// Le format imposé à la réponse.
-fn reply_schema() -> Value {
-    json!({
+/// Le format imposé à la réponse. Avec des fiches à comparer, il a un champ de plus : le numéro
+/// de celle qui suffit.
+fn reply_schema(request: &AiRequest) -> Value {
+    let mut schema = json!({
         "type": "object",
         "properties": {
             "update": { "type": "boolean" },
@@ -443,7 +444,14 @@ fn reply_schema() -> Value {
         },
         "required": ["update", "reply", "kind", "title", "tags", "body"],
         "additionalProperties": false
-    })
+    });
+    if !request.known.is_empty() {
+        schema["properties"]["existing"] = json!({ "type": "integer" });
+        if let Some(required) = schema["required"].as_array_mut() {
+            required.push(json!("existing"));
+        }
+    }
+    schema
 }
 
 /// Tout tient dans un seul message : les échanges précédents (abrégés), la fiche telle
@@ -480,6 +488,10 @@ fn user_message(request: &AiRequest) -> String {
         None => message.push_str("La fiche est encore vide.\n\n"),
     }
 
+    if !request.known.is_empty() {
+        message.push_str(&describe_known(&request.known));
+    }
+
     message.push_str("Nouveau message :\n\"\"\"\n");
     if last.is_empty() {
         message.push_str("(Pas de texte : seulement les fichiers joints.)");
@@ -509,6 +521,30 @@ fn describe_current(current: &EntryInput) -> String {
     )
 }
 
+/// Les fiches proches de la demande, une ligne chacune, et ce que l'IA doit en faire. La
+/// consigne est ici plutôt qu'au début : les autres messages n'en paient pas les tokens.
+fn describe_known(known: &[KnownEntry]) -> String {
+    let mut text = "Fiches déjà enregistrées, les plus proches de la demande :\n".to_string();
+    for (index, entry) in known.iter().enumerate() {
+        text.push_str(&format!("{}. {}", index + 1, entry.title));
+        if !entry.tags.is_empty() {
+            text.push_str(&format!(" [{}]", entry.tags.join(", ")));
+        }
+        if !entry.command.is_empty() {
+            text.push_str(&format!(" {}", entry.command));
+        }
+        text.push('\n');
+    }
+    text.push_str(
+        r###"Compare d'abord la demande à ces fiches, et ajoute à ta réponse le champ "existing" :
+- si l'une d'elles y répond déjà, son numéro : la personne l'ouvrira. "update" vaut alors false, et "reply", "title", "tags" et "body" sont vides ;
+- sinon 0, même quand le sujet est voisin : écris alors la fiche demandée.
+
+"###,
+    );
+    text
+}
+
 /// Ce qu'une API a répondu, avant d'en faire une réponse pour l'éditeur.
 struct Answer {
     /// Le JSON demandé (voir [`reply_schema`]).
@@ -536,15 +572,14 @@ struct ReplyFields {
     tags: Vec<String>,
     #[serde(default)]
     body: String,
+    /// Un nombre, que certaines IA écrivent entre guillemets.
+    #[serde(default)]
+    existing: Value,
 }
 
 /// Transforme le JSON renvoyé par l'IA en réponse pour l'éditeur. Ce qu'elle a oublié garde
 /// sa valeur dans la fiche actuelle.
-fn to_reply(
-    provider: AiProvider,
-    answer: Answer,
-    current: Option<&EntryInput>,
-) -> Result<AiReply, String> {
+fn to_reply(provider: AiProvider, answer: Answer, request: &AiRequest) -> Result<AiReply, String> {
     // Certaines IA entourent leur JSON d'un bloc de code.
     let json = &answer.json;
     let object = json
@@ -557,8 +592,17 @@ fn to_reply(
     let cost_usd = AiModel::find(provider, &answer.model).map_or(0.0, |model| {
         model.cost(answer.billed_input_tokens, answer.output_tokens)
     });
-    let entry = (fields.update && !fields.body.trim().is_empty()).then(|| {
-        let current = current.cloned().unwrap_or_default();
+    // Un numéro hors de la liste ne désigne rien : la réponse compte comme d'habitude.
+    let number = fields.existing.as_u64().or_else(|| {
+        let text = fields.existing.as_str()?;
+        text.trim().parse().ok()
+    });
+    let existing = number
+        .and_then(|number| usize::try_from(number).ok()?.checked_sub(1))
+        .and_then(|index| request.known.get(index).cloned());
+    let written = existing.is_none() && fields.update && !fields.body.trim().is_empty();
+    let entry = written.then(|| {
+        let current = request.current.clone().unwrap_or_default();
         let title = fields.title.trim();
         let tags = normalize_tags(fields.tags);
         AiEntry {
@@ -572,14 +616,17 @@ fn to_reply(
             body: fields.body.trim().to_string() + "\n",
         }
     });
-    let reply = match fields.reply.trim() {
-        "" if entry.is_some() => "Fiche mise à jour.".to_string(),
-        "" => "Je n'ai rien changé.".to_string(),
-        reply => reply.to_string(),
+    let reply = match (&existing, fields.reply.trim()) {
+        // Relu par l'IA si la conversation continue.
+        (Some(known), _) => format!("Tu as déjà cette fiche : « {} ».", known.title),
+        (None, "") if entry.is_some() => "Fiche mise à jour.".to_string(),
+        (None, "") => "Je n'ai rien changé.".to_string(),
+        (None, reply) => reply.to_string(),
     };
     Ok(AiReply {
         reply,
         entry,
+        existing,
         provider,
         model: answer.model,
         input_tokens: answer.input_tokens,
@@ -684,7 +731,7 @@ mod anthropic {
                 // Mettre en forme une fiche ne demande pas de longue réflexion : plus rapide
                 // et moins cher, ce qui compte dans une conversation.
                 "effort": "low",
-                "format": { "type": "json_schema", "schema": reply_schema() }
+                "format": { "type": "json_schema", "schema": reply_schema(request) }
             }
         });
         if supports_fallbacks(model) {
@@ -863,7 +910,7 @@ mod tests {
             .push(file("notes.md", "text/plain", "# Réseau\nTCP"));
         AiRequest {
             messages: vec![first, assistant("C'est noté."), last],
-            current: None,
+            ..AiRequest::default()
         }
     }
 
@@ -928,7 +975,7 @@ mod tests {
     pub(super) fn request(text: &str) -> AiRequest {
         AiRequest {
             messages: vec![user(text)],
-            current: None,
+            ..AiRequest::default()
         }
     }
 
@@ -1017,6 +1064,7 @@ mod tests {
                 body: "docker ps".into(),
                 tags: vec!["docker".into()],
             }),
+            known: Vec::new(),
         };
         let message = user_message(&request);
         assert!(message.starts_with("Conversation jusqu'ici"));
@@ -1044,7 +1092,7 @@ mod tests {
         messages.push(user("dernière"));
         let message = user_message(&AiRequest {
             messages,
-            current: None,
+            ..AiRequest::default()
         });
         assert!(!message.contains("demande 18 "));
         assert!(!message.contains("réponse 19\n"));
@@ -1093,7 +1141,11 @@ mod tests {
     }
 
     fn read_claude(text: &str) -> Result<AiReply, String> {
-        to_reply(AiProvider::Claude, anthropic::parse(text)?, None)
+        to_reply(
+            AiProvider::Claude,
+            anthropic::parse(text)?,
+            &AiRequest::default(),
+        )
     }
 
     #[test]
@@ -1133,8 +1185,12 @@ mod tests {
             billed_input_tokens: 0,
             output_tokens: 5,
         };
+        let request = AiRequest {
+            current: Some(current),
+            ..AiRequest::default()
+        };
         let loose = answer("```json\n{\"update\": true, \"body\": \"docker ps -a\"}\n```");
-        let reply = to_reply(AiProvider::Ollama, loose, Some(&current)).unwrap();
+        let reply = to_reply(AiProvider::Ollama, loose, &request).unwrap();
         assert_eq!(reply.reply, "Fiche mise à jour.");
         let entry = reply.entry.unwrap();
         assert_eq!(entry.kind, EntryKind::Snippet);
@@ -1143,9 +1199,84 @@ mod tests {
         assert_eq!(entry.body, "docker ps -a\n");
 
         let unreadable = answer("Bien sûr, voici ta fiche.");
-        assert!(to_reply(AiProvider::Ollama, unreadable, Some(&current))
+        assert!(to_reply(AiProvider::Ollama, unreadable, &request)
             .unwrap_err()
             .contains("illisible"));
+    }
+
+    /// Une demande accompagnée de deux fiches existantes.
+    fn request_with_known() -> AiRequest {
+        let known = |id: &str, title: &str, tags: &[&str], command: &str| KnownEntry {
+            id: id.into(),
+            kind: EntryKind::Snippet,
+            title: title.into(),
+            tags: tags.iter().map(|tag| tag.to_string()).collect(),
+            command: command.into(),
+        };
+        AiRequest {
+            known: vec![
+                known(
+                    "a",
+                    "Vider le cache DNS",
+                    &["dns", "réseau"],
+                    "ipconfig /flushdns",
+                ),
+                known("b", "Cours sur le DNS", &[], ""),
+            ],
+            ..request("purger le dns")
+        }
+    }
+
+    #[test]
+    fn close_entries_are_compared_to_the_request_when_there_are_some() {
+        let alone = request("purger le dns");
+        assert!(!user_message(&alone).contains("existing"));
+        assert!(reply_schema(&alone)["properties"]["existing"].is_null());
+
+        let request = request_with_known();
+        let message = user_message(&request);
+        assert!(message.contains("1. Vider le cache DNS [dns, réseau] ipconfig /flushdns\n"));
+        assert!(message.contains("2. Cours sur le DNS\n"));
+        // La demande reste à la fin, à part.
+        assert!(message.ends_with("Nouveau message :\n\"\"\"\npurger le dns\n\"\"\""));
+        let schema = reply_schema(&request);
+        assert_eq!(schema["properties"]["existing"]["type"], "integer");
+        assert_eq!(
+            schema["required"].as_array().unwrap().last().unwrap(),
+            "existing"
+        );
+    }
+
+    #[test]
+    fn an_existing_entry_is_shown_instead_of_written_again() {
+        let request = request_with_known();
+        let read = |json: Value| {
+            let answer = Answer {
+                json: json.to_string(),
+                model: "qwen".into(),
+                input_tokens: 10,
+                billed_input_tokens: 0,
+                output_tokens: 5,
+            };
+            to_reply(AiProvider::Ollama, answer, &request).unwrap()
+        };
+        let found = read(json!({ "update": false, "existing": 1 }));
+        assert_eq!(
+            found.reply,
+            "Tu as déjà cette fiche : « Vider le cache DNS »."
+        );
+        assert_eq!(found.existing.unwrap().id, "a");
+        assert!(found.entry.is_none());
+        // Entre guillemets, ou avec une fiche écrite malgré tout : c'est le numéro qui compte.
+        let found = read(json!({ "update": true, "body": "```\nx\n```", "existing": "2" }));
+        assert_eq!(found.existing.unwrap().id, "b");
+        assert!(found.entry.is_none());
+        // Aucune ne suffit, un numéro qui n'existe pas, ou rien : la fiche est écrite.
+        for existing in [json!(0), json!(3), json!(-1), json!(null), json!("aucune")] {
+            let written = read(json!({ "update": true, "body": "x", "existing": existing }));
+            assert!(written.existing.is_none(), "{existing}");
+            assert_eq!(written.entry.unwrap().body, "x\n");
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! La barre de recherche : on tape, les fiches s'affichent avec un aperçu, Entrée copie la
 //! commande de la fiche sélectionnée. L'étoile d'une carte met sa fiche en favori, celle de
-//! la barre n'affiche que les favoris.
+//! la barre n'affiche que les favoris. Sans rien taper, les dernières fiches consultées sont
+//! proposées d'abord.
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -33,6 +34,8 @@ pub fn Palette() -> impl IntoView {
     // Numéros de requête : une réponse arrivée après une plus récente est ignorée.
     let search_version = StoredValue::new(0u64);
     let preview_version = StoredValue::new(0u64);
+    // Texte de la recherche affichée : tant qu'il ne change pas, la fiche sélectionnée le reste.
+    let shown_text = StoredValue::new(String::new());
     // Sources de la fiche affichée, et celle ouverte en aperçu.
     let source_list = RwSignal::new(Vec::<Source>::new());
     let viewed = RwSignal::new(None::<String>);
@@ -44,6 +47,27 @@ pub fn Palette() -> impl IntoView {
     let saving_stars = StoredValue::new(HashSet::<String>::new());
     let favorites_only = RwSignal::new(false);
 
+    let selected_id = move || {
+        hits.with_untracked(|list| list.get(selected.get_untracked()).map(|hit| hit.id.clone()))
+    };
+    // Fiche consultée, à enregistrer avant la prochaine recherche : sans texte tapé, la liste
+    // commence par les dernières consultées.
+    let consulted = StoredValue::new(None::<String>);
+    // La fiche qu'on regarde. Sans rien taper ni choisir, la première s'affiche d'office :
+    // elle ne compte pas.
+    let looked_at = move || {
+        let untouched = query.with_untracked(String::is_empty)
+            && !favorites_only.get_untracked()
+            && selected.get_untracked() == 0;
+        selected_id().filter(|_| !untouched)
+    };
+    // On se sert de cette fiche : elle est consultée, sans que la liste bouge sous la souris.
+    let mark_used = move |id: String| {
+        spawn_local(async move {
+            let _ = api::mark_consulted(&id).await;
+        });
+    };
+
     let run_search = move || {
         let text = query.get_untracked();
         let favorites = favorites_only.get_untracked();
@@ -54,7 +78,11 @@ pub fn Palette() -> impl IntoView {
         };
         search_version.update_value(|version| *version += 1);
         let version = search_version.get_value();
+        let consulted = consulted.try_update_value(Option::take).flatten();
         spawn_local(async move {
+            if let Some(id) = consulted {
+                let _ = api::mark_consulted(&id).await;
+            }
             let result = api::search(&text, limit, favorites).await;
             if search_version.get_value() != version {
                 return;
@@ -63,8 +91,15 @@ pub fn Palette() -> impl IntoView {
                 Ok(list) => {
                     let stars = list.iter().filter(|hit| hit.favorite);
                     starred.set(stars.map(|hit| hit.id.clone()).collect());
+                    // Même texte (barre rouverte, fiches synchronisées) : on retrouve la fiche
+                    // sélectionnée, même si elle a changé de place. Sinon, ou si elle n'est
+                    // plus là, c'est la première.
+                    let kept = selected_id()
+                        .filter(|_| shown_text.with_value(|shown| *shown == text))
+                        .and_then(|id| list.iter().position(|hit| hit.id == id));
+                    shown_text.set_value(text);
                     hits.set(list);
-                    selected.set(0);
+                    selected.set(kept.unwrap_or(0));
                     error.set(None);
                 }
                 Err(err) => error.set(Some(err)),
@@ -213,6 +248,7 @@ pub fn Palette() -> impl IntoView {
             }
             return;
         };
+        mark_used(hit.id.clone());
         spawn_local(async move {
             if !edit {
                 let entry = match preview.get_untracked().filter(|entry| entry.id == hit.id) {
@@ -264,8 +300,12 @@ pub fn Palette() -> impl IntoView {
                 event.prevent_default();
                 activate(primary);
             }
+            // Encore enfoncée après avoir fermé une autre fenêtre : la recherche ne bouge pas.
+            "Escape" if event.repeat() => event.prevent_default(),
             "Escape" => {
                 event.prevent_default();
+                // Effacer la recherche ou quitter les favoris, c'est quitter la fiche affichée.
+                consulted.set_value(looked_at());
                 if !query.with_untracked(String::is_empty) {
                     query.set(String::new());
                 } else if favorites_only.get_untracked() {
@@ -282,10 +322,7 @@ pub fn Palette() -> impl IntoView {
             }
             "d" | "D" if primary => {
                 event.prevent_default();
-                let id = hits.with_untracked(|list| {
-                    list.get(selected.get_untracked()).map(|hit| hit.id.clone())
-                });
-                if let Some(id) = id.filter(|_| !event.repeat()) {
+                if let Some(id) = selected_id().filter(|_| !event.repeat()) {
                     toggle_star(id);
                 }
             }
@@ -306,12 +343,12 @@ pub fn Palette() -> impl IntoView {
     });
 
     // Chaque fois que l'app affiche la barre : curseur dans le champ, texte sélectionné et
-    // résultats à jour (une fiche a pu être ajoutée ou modifiée entre-temps).
-    // À chaque apparition, la barre arrive avec une petite animation, sur toutes les fiches.
+    // résultats à jour (une fiche a pu être ajoutée ou modifiée entre-temps). La recherche,
+    // les favoris et la fiche sélectionnée restent comme on les a laissés.
+    // À chaque apparition, la barre arrive avec une petite animation.
     let appear = RwSignal::new(true);
     api::on_palette_shown(move || {
         viewed.set(None);
-        favorites_only.set(false);
         if let Some(input) = input_ref.get_untracked() {
             let _ = input.focus();
             input.select();
@@ -319,6 +356,12 @@ pub fn Palette() -> impl IntoView {
         run_search();
         appear.set(false);
         request_animation_frame(move || appear.set(true));
+    });
+    // La barre se cache : la fiche affichée est consultée. La recherche repart tout de suite,
+    // pour ne pas voir la liste changer d'ordre à la prochaine ouverture.
+    api::on_palette_hidden(move || {
+        consulted.set_value(looked_at());
+        run_search();
     });
     // Des fiches arrivent d'un autre ordinateur : les résultats se mettent à jour.
     api::on_entries_changed(run_search);
@@ -345,7 +388,11 @@ pub fn Palette() -> impl IntoView {
     });
 
     let on_preview_click = move |event: ev::MouseEvent| {
-        match markdown::click_action(&event) {
+        let action = markdown::click_action(&event);
+        if let Some(id) = selected_id().filter(|_| action.is_some()) {
+            mark_used(id);
+        }
+        match action {
             Some(ClickAction::Copy(index)) => {
                 if let Some(code) =
                     rendered.with_untracked(|rendered| rendered.code_blocks.get(index).cloned())

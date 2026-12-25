@@ -112,8 +112,8 @@ impl KindCustom {
     }
 }
 
-/// Les noms, les couleurs et les modèles des trois types de fiche, que chacun adapte dans
-/// les réglages.
+/// Les noms, les couleurs, les modèles et l'ordre des trois types de fiche, que chacun adapte
+/// dans les réglages.
 /// Seul ce qui a été changé est gardé : le reste suit les valeurs d'origine.
 ///
 /// Les fiches gardent l'identifiant de leur type (`fix`, `note`, `snippet`) : renommer un
@@ -126,6 +126,9 @@ pub struct Kinds {
     pub note: KindCustom,
     #[serde(default, skip_serializing_if = "KindCustom::is_empty")]
     pub snippet: KindCustom,
+    /// L'ordre choisi (voir [`Kinds::ordered`]). Vide : celui d'origine.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    order: Vec<EntryKind>,
 }
 
 impl Kinds {
@@ -183,11 +186,41 @@ impl Kinds {
         self.custom(kind).color.as_deref()
     }
 
+    /// Les types dans l'ordre choisi.
+    pub fn ordered(&self) -> Vec<EntryKind> {
+        if self.order.is_empty() {
+            EntryKind::ALL.to_vec()
+        } else {
+            self.order.clone()
+        }
+    }
+
+    /// Le premier type : celui d'une nouvelle fiche.
+    pub fn first(&self) -> EntryKind {
+        self.order.first().copied().unwrap_or_default()
+    }
+
+    /// Change l'ordre des types. Ceux qui manquent suivent, dans l'ordre d'origine.
+    pub fn set_order(&mut self, order: &[EntryKind]) {
+        let mut all = Vec::new();
+        for kind in order.iter().copied().chain(EntryKind::ALL) {
+            if !all.contains(&kind) {
+                all.push(kind);
+            }
+        }
+        self.order = if all == EntryKind::ALL {
+            Vec::new()
+        } else {
+            all
+        };
+    }
+
     /// Aucun type n'a été changé.
     pub fn is_default(&self) -> bool {
-        EntryKind::ALL
-            .into_iter()
-            .all(|kind| self.custom(kind).is_empty())
+        self.order.is_empty()
+            && EntryKind::ALL
+                .into_iter()
+                .all(|kind| self.custom(kind).is_empty())
     }
 
     /// Enregistre ce qui a été saisi pour un type, nettoyé. Un nom vide reprend celui
@@ -232,6 +265,7 @@ impl Kinds {
             );
             cleaned.set_color(kind, self.color(kind));
         }
+        cleaned.set_order(&self.order);
         cleaned
     }
 }
@@ -1371,6 +1405,46 @@ pub struct AiRequest {
     pub messages: Vec<AiMessage>,
     /// La fiche en cours d'édition, si elle a déjà du contenu.
     pub current: Option<EntryInput>,
+    /// Pour une fiche à écrire de zéro : celles qui existent déjà et s'en approchent le plus.
+    /// L'IA dit si l'une d'elles suffit.
+    #[serde(default)]
+    pub known: Vec<KnownEntry>,
+}
+
+/// Une fiche existante, résumée pour l'IA : quelques dizaines de tokens, pas tout son contenu.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KnownEntry {
+    pub id: String,
+    pub kind: EntryKind,
+    pub title: String,
+    pub tags: Vec<String>,
+    /// La première ligne de son premier bloc de code, abrégée. Vide s'il n'y en a pas.
+    pub command: String,
+}
+
+impl KnownEntry {
+    const COMMAND_CHARS: usize = 80;
+
+    pub fn of(entry: &Entry) -> Self {
+        let mut code = entry
+            .body
+            .lines()
+            .map(str::trim)
+            .skip_while(|line| !line.starts_with("```"))
+            .skip(1)
+            .skip_while(|line| line.is_empty());
+        let command = code
+            .next()
+            .filter(|line| !line.starts_with("```"))
+            .unwrap_or_default();
+        KnownEntry {
+            id: entry.id.clone(),
+            kind: entry.kind,
+            title: entry.title.clone(),
+            tags: entry.tags.clone(),
+            command: command.chars().take(Self::COMMAND_CHARS).collect(),
+        }
+    }
 }
 
 /// La fiche réécrite par l'IA, à relire avant d'enregistrer.
@@ -1389,6 +1463,9 @@ pub struct AiReply {
     pub reply: String,
     /// La fiche modifiée, ou rien si l'IA a seulement répondu.
     pub entry: Option<AiEntry>,
+    /// La fiche demandée existe déjà : l'IA n'en a pas écrit d'autre.
+    #[serde(default)]
+    pub existing: Option<KnownEntry>,
     pub provider: AiProvider,
     /// Modèle qui a répondu.
     pub model: String,
@@ -1733,6 +1810,56 @@ mod tests {
         assert_eq!(kinds.template(EntryKind::Fix), template);
 
         kinds.reset(EntryKind::Fix);
+        assert!(kinds.is_default());
+    }
+
+    #[test]
+    fn a_known_entry_shows_its_first_command_only() {
+        use super::{Entry, KnownEntry};
+        let command = |body: &str| {
+            let entry = Entry {
+                id: "1".into(),
+                kind: EntryKind::Snippet,
+                title: "Ports".into(),
+                body: body.into(),
+                tags: vec!["réseau".into()],
+                created_at: 0,
+                updated_at: 0,
+            };
+            KnownEntry::of(&entry).command
+        };
+        assert_eq!(
+            command("Texte\n\n```bash\n\n  lsof -i :80\nsudo kill 1\n```\n\n```\nautre\n```"),
+            "lsof -i :80"
+        );
+        assert_eq!(command("Une note sans commande"), "");
+        assert_eq!(command("```bash\n\n```\n\n## À quoi ça sert"), "");
+        let long = format!("```\n{}\n```", "é".repeat(200));
+        assert_eq!(command(&long).chars().count(), 80);
+    }
+
+    #[test]
+    fn kinds_follow_the_chosen_order() {
+        use super::Kinds;
+        use EntryKind::{Fix, Note, Snippet};
+        let mut kinds = Kinds::default();
+        assert_eq!(kinds.ordered(), EntryKind::ALL);
+        assert_eq!(kinds.first(), Fix);
+
+        kinds.set_order(&[Snippet, Fix, Note]);
+        assert_eq!(kinds.ordered(), [Snippet, Fix, Note]);
+        assert_eq!(kinds.first(), Snippet);
+        assert!(!kinds.is_default());
+        // Remettre un type à l'origine ne touche pas à l'ordre.
+        kinds.set(Snippet, "Extrait", "", "");
+        kinds.reset(Snippet);
+        assert_eq!(kinds.first(), Snippet);
+        assert_eq!(kinds.cleaned(), kinds);
+
+        // En double ou oublié : chaque type reste une fois et une seule.
+        kinds.set_order(&[Note, Note]);
+        assert_eq!(kinds.ordered(), [Note, Fix, Snippet]);
+        kinds.set_order(&EntryKind::ALL);
         assert!(kinds.is_default());
     }
 

@@ -1,9 +1,9 @@
 //! Recherche dans les fiches.
 
-use dbb_types::{EntryKind, SearchHit};
+use dbb_types::{Entry, EntryKind, SearchHit};
 use rusqlite::{params, Connection, Row};
 
-use crate::{split_tags, Result};
+use crate::{entry_from_row, split_tags, Result};
 
 /// Les fiches où chercher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,21 @@ pub(crate) enum Scope {
 
 /// Longueur maximale d'un extrait affiché sous un résultat.
 const EXCERPT_CHARS: usize = 160;
+/// Sans texte tapé, combien de fiches consultées passent devant les autres : assez pour s'y
+/// retrouver, sans repousser trop loin celles qu'on vient d'écrire.
+const CONSULTED_FIRST: usize = 20;
+/// Au-delà, les mots d'une demande n'aident plus à trouver une fiche proche.
+const SIMILAR_WORDS: usize = 40;
+/// Mots d'une demande qui ne disent rien de son sujet.
+#[rustfmt::skip]
+const EMPTY_WORDS: &[&str] = &[
+    "a", "à", "ai", "aimerais", "as", "au", "aux", "avec", "c", "ce", "ces", "cette", "comment",
+    "commande", "cree", "crée", "creer", "créer", "d", "dans", "de", "des", "du", "ecris", "écris",
+    "en", "est", "et", "faire", "fais", "fait", "faut", "fiche", "il", "j", "je", "l", "la", "le",
+    "les", "m", "ma", "me", "mes", "moi", "mon", "n", "ne", "note", "on", "ou", "où", "par", "pas",
+    "pour", "qu", "quand", "que", "qui", "quoi", "s", "sa", "se", "ses", "son", "sur", "t", "ta",
+    "te", "tes", "ton", "tu", "un", "une", "veux", "voici", "voir", "voudrais", "y",
+];
 
 /// Transforme la saisie de l'utilisateur en requête FTS5 sûre.
 ///
@@ -42,8 +57,8 @@ pub fn build_fts_query(input: &str) -> String {
     terms.join(" ")
 }
 
-/// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les plus récentes, ou
-/// les favoris en commençant par le dernier ajouté.
+/// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les dernières consultées
+/// puis les dernières modifiées, ou les favoris en commençant par le dernier ajouté.
 pub(crate) fn search(
     conn: &Connection,
     query: &str,
@@ -92,8 +107,68 @@ pub(crate) fn search(
     Ok(hits)
 }
 
+/// Transforme un texte libre en requête FTS5 où chaque mot compte, sans être obligatoire. Les
+/// mots longs sont cherchés sans leur fin : « réparer » trouve « réparation ».
+fn build_similar_query(text: &str) -> String {
+    let mut terms: Vec<String> = Vec::new();
+    for word in text.split(|c: char| !c.is_alphanumeric()) {
+        let word = word.to_lowercase();
+        if word.is_empty() || EMPTY_WORDS.contains(&word.as_str()) {
+            continue;
+        }
+        let length = word.chars().count();
+        let term = match length {
+            // « R » de « Win + R », « 80 » : tels quels.
+            1..=2 => format!("\"{word}\""),
+            3..=5 => format!("\"{word}\"*"),
+            _ => {
+                let start: String = word.chars().take(length - 2).collect();
+                format!("\"{start}\"*")
+            }
+        };
+        if !terms.contains(&term) {
+            terms.push(term);
+        }
+        if terms.len() == SIMILAR_WORDS {
+            break;
+        }
+    }
+    terms.join(" OR ")
+}
+
+pub(crate) fn similar(conn: &Connection, text: &str, limit: usize) -> Result<Vec<Entry>> {
+    let query = build_similar_query(text);
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare_cached(
+        "SELECT e.id, e.kind, e.title, e.body, e.tags, e.created_at, e.updated_at
+         FROM entries_fts
+         JOIN entries AS e ON e.pk = entries_fts.rowid
+         WHERE entries_fts MATCH ?1 AND e.deleted_at IS NULL
+         ORDER BY bm25(entries_fts, 8.0, 1.0, 4.0), e.updated_at DESC
+         LIMIT ?2",
+    )?;
+    let entries = stmt
+        .query_map(params![query, limit as i64], entry_from_row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(entries)
+}
+
+/// Les dernières fiches consultées, puis les autres en commençant par la dernière modifiée.
 fn recent(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
-    list(
+    let mut hits = list(
+        conn,
+        "SELECT e.id, e.kind, e.title, e.tags, e.updated_at, substr(e.body, 1, 600),
+                EXISTS (SELECT 1 FROM favorites WHERE entry_id = e.id AND favorite = 1)
+         FROM consulted AS c
+         JOIN entries AS e ON e.id = c.entry_id
+         WHERE e.deleted_at IS NULL
+         ORDER BY c.consulted_at DESC
+         LIMIT ?1",
+        limit.min(CONSULTED_FIRST),
+    )?;
+    let mut others = list(
         conn,
         "SELECT id, kind, title, tags, updated_at, substr(body, 1, 600),
                 EXISTS (SELECT 1 FROM favorites WHERE entry_id = entries.id AND favorite = 1)
@@ -102,7 +177,11 @@ fn recent(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
          ORDER BY updated_at DESC
          LIMIT ?1",
         limit,
-    )
+    )?;
+    others.retain(|other| hits.iter().all(|hit| hit.id != other.id));
+    hits.append(&mut others);
+    hits.truncate(limit);
+    Ok(hits)
 }
 
 fn favorites(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
@@ -196,6 +275,22 @@ mod tests {
         assert_eq!(build_fts_query(r#"a"b"#), r#""a""b"*"#);
         assert_eq!(build_fts_query("- * ( # \""), "");
         assert_eq!(build_fts_query("NOT"), r#""NOT"*"#);
+    }
+
+    #[test]
+    fn a_free_text_keeps_the_words_of_its_subject() {
+        assert_eq!(
+            build_similar_query("Fais-moi une fiche pour réparer l'image avec Win + R, port 80"),
+            r#""répar"* OR "image"* OR "win"* OR "r" OR "port"* OR "80""#
+        );
+        assert_eq!(build_similar_query("crée une note pour moi"), "");
+        // Syntaxe FTS5 et répétitions : sans effet.
+        assert_eq!(build_similar_query("\"* NEAR( near"), r#""near"*"#);
+        let long = (0..500).map(|n| format!("mot{n} ")).collect::<String>();
+        assert_eq!(
+            build_similar_query(&long).matches(" OR ").count(),
+            SIMILAR_WORDS - 1
+        );
     }
 
     #[test]
