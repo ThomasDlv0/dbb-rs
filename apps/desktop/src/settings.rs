@@ -31,24 +31,15 @@ enum Tab {
 }
 
 impl Tab {
-    /// Les onglets, dans l'ordre. Apparence n'existe que sur Mac : le verre est propre à
-    /// macOS.
-    fn all() -> &'static [Tab] {
-        const MAC: [Tab; 6] = [
-            Tab::General,
-            Tab::Appearance,
-            Tab::Entries,
-            Tab::Ai,
-            Tab::Sync,
-            Tab::Updates,
-        ];
-        const OTHERS: [Tab; 5] = [Tab::General, Tab::Entries, Tab::Ai, Tab::Sync, Tab::Updates];
-        if util::is_mac() {
-            &MAC
-        } else {
-            &OTHERS
-        }
-    }
+    /// Les onglets, dans l'ordre.
+    const ALL: [Tab; 6] = [
+        Tab::General,
+        Tab::Appearance,
+        Tab::Entries,
+        Tab::Ai,
+        Tab::Sync,
+        Tab::Updates,
+    ];
 
     /// Nom utilisé dans l'adresse de la fenêtre (`#/settings?tab=ai`).
     fn id(self) -> &'static str {
@@ -63,7 +54,7 @@ impl Tab {
     }
 
     fn parse(name: &str) -> Option<Tab> {
-        Tab::all().iter().copied().find(|tab| tab.id() == name)
+        Tab::ALL.into_iter().find(|tab| tab.id() == name)
     }
 
     /// Nom de l'onglet, court pour que tous tiennent sur une ligne. Sous Windows, la colonne
@@ -534,6 +525,22 @@ pub fn SettingsPage() -> impl IntoView {
         save_glass_look();
     };
     // Appliqué tout de suite pendant qu'on fait glisser, puis une dernière fois au lâcher.
+    // Sous Windows et Linux, le même réglage vu de l'autre côté : plus c'est transparent, moins
+    // la page peint son fond.
+    let transparency = move || 100 - glass_tint.get().min(100);
+    let on_transparency = move |event: ev::Event| {
+        if let Ok(value) = event_target_value(&event).parse::<u8>() {
+            glass_tint.set(100 - value.min(100));
+            save_glass_look();
+        }
+    };
+    let toggle_blur = move |event: ev::Event| {
+        choose_glass_style(if event_target_checked(&event) {
+            GlassStyle::Regular
+        } else {
+            GlassStyle::Clear
+        });
+    };
     let on_glass_tint = move |event: ev::Event| {
         let tint = event_target_value(&event)
             .parse::<u8>()
@@ -546,11 +553,12 @@ pub fn SettingsPage() -> impl IntoView {
             let _ = api::show_palette().await;
         });
     };
+    // Les macOS sans le vrai verre n'ont rien à régler.
     let glass_options = move || {
         settings.with(|settings| {
             settings
                 .as_ref()
-                .is_some_and(|settings| settings.glass && settings.glass_native)
+                .is_some_and(|settings| settings.glass && (settings.glass_native || !mac))
         })
     };
 
@@ -684,11 +692,12 @@ pub fn SettingsPage() -> impl IntoView {
         }
         status.set(None);
         tab.set(next);
-        // Le nouvel onglet s'affiche depuis son début, pas à la hauteur du précédent (la page
-        // défile, ou seulement la rubrique quand elle est posée sur le vrai verre).
-        util::window().scroll_to_with_x_and_y(0.0, 0.0);
-        if let Some(panel) = util::document().get_element_by_id("tab-panel") {
-            panel.set_scroll_top(0);
+        // Le nouvel onglet s'affiche depuis son début, pas à la hauteur du précédent. C'est la
+        // rubrique qui défile, ou toute la page sous Windows.
+        for scroller in ["#tab-panel", ".settings"] {
+            if let Ok(Some(element)) = util::document().query_selector(scroller) {
+                element.set_scroll_top(0);
+            }
         }
     };
     // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
@@ -699,7 +708,7 @@ pub fn SettingsPage() -> impl IntoView {
     });
     // Flèches gauche et droite, Début et Fin : d'un onglet à l'autre au clavier.
     let on_tab_key = move |event: ev::KeyboardEvent| {
-        let tabs = Tab::all();
+        let tabs = Tab::ALL;
         let count = tabs.len();
         let index = tabs
             .iter()
@@ -832,7 +841,83 @@ pub fn SettingsPage() -> impl IntoView {
         }
     };
 
-    let appearance_panel = move || {
+    // Windows et Linux : des fenêtres transparentes, et le flou là où le système en a un.
+    let windows = util::platform() == "windows";
+    let transparency_panel = move || {
+        view! {
+            <section class="card" aria-labelledby="look-title">
+                <h2 id="look-title">"Transparence"</h2>
+                <label class="switch-row">
+                    <span>"Fenêtres transparentes"</span>
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        class="switch"
+                        aria-describedby="look-help"
+                        prop:checked=move || settings.with(|s| s.as_ref().is_some_and(|s| s.glass))
+                        on:change=toggle_glass
+                    />
+                </label>
+                <p class="help small" id="look-help">
+                    "On voit ce qu'il y a derrière la barre de recherche, l'éditeur et les Réglages."
+                </p>
+                <Show when=glass_options>
+                    <div class="glass-options">
+                        <div class="option-row">
+                            <label class="option-label" for="transparency">"Transparence"</label>
+                            <input
+                                id="transparency"
+                                class="range"
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                aria-describedby="transparency-help"
+                                aria-valuetext=move || format!("{} %", transparency())
+                                prop:value=move || transparency().to_string()
+                                on:input=on_transparency
+                                on:change=move |_| save_glass_look()
+                            />
+                            <output class="range-value" for="transparency">{move || format!("{} %", transparency())}</output>
+                        </div>
+                        <p class="help small option-help" id="transparency-help">
+                            "À 0 %, le fond est plein. Baisse-la si le texte se lit mal."
+                        </p>
+                        {if windows {
+                            view! {
+                                <label class="switch-row">
+                                    <span>"Flou"</span>
+                                    <input
+                                        type="checkbox"
+                                        role="switch"
+                                        class="switch"
+                                        aria-describedby="blur-help"
+                                        prop:checked=move || glass_style.get() == GlassStyle::Regular
+                                        on:change=toggle_blur
+                                    />
+                                </label>
+                                <p class="help small option-help" id="blur-help">
+                                    "Floute ce qu'il y a derrière. Windows en fixe la force, et l'arrête quand la fenêtre n'est pas au premier plan, en économie d'énergie, ou si « Effets de transparence » est coupé dans Paramètres → Personnalisation → Couleurs."
+                                </p>
+                            }
+                            .into_any()
+                        } else {
+                            view! {
+                                <p class="help small option-help">
+                                    "Sous Linux, le flou appartient au bureau (GNOME, KDE…) : une app ne peut pas l'activer elle-même."
+                                </p>
+                            }
+                            .into_any()
+                        }}
+                        <button type="button" class="button small" on:click=preview_palette>
+                            "Voir la barre de recherche"
+                        </button>
+                    </div>
+                </Show>
+            </section>
+        }
+    };
+    let liquid_glass_panel = move || {
         view! {
             <section class="card" aria-labelledby="look-title">
                 <h2 id="look-title">"Liquid Glass"</h2>
@@ -962,6 +1047,10 @@ pub fn SettingsPage() -> impl IntoView {
         request_animation_frame(place_indicator);
     });
     let _ = window_event_listener(ev::resize, move |_| place_indicator());
+    // L'apparence peut changer la place des onglets.
+    api::on_glass_changed(move |_| {
+        request_animation_frame(place_indicator);
+    });
 
     view! {
         <main class="settings">
@@ -981,9 +1070,8 @@ pub fn SettingsPage() -> impl IntoView {
                 on:keydown=on_tab_key
             >
                 <span class="tab-indicator" aria-hidden="true"></span>
-                {Tab::all()
-                    .iter()
-                    .copied()
+                {Tab::ALL
+                    .into_iter()
                     .map(|item| {
                         view! {
                             <button
@@ -1024,7 +1112,8 @@ pub fn SettingsPage() -> impl IntoView {
                 <h2 class="page-title">{move || tab.get().title()}</h2>
                 {move || match tab.get() {
                     Tab::General => general_panel().into_any(),
-                    Tab::Appearance => appearance_panel().into_any(),
+                    Tab::Appearance if mac => liquid_glass_panel().into_any(),
+                    Tab::Appearance => transparency_panel().into_any(),
                     Tab::Entries => entries_panel().into_any(),
                     Tab::Ai => ai_section(settings, status).into_any(),
                     Tab::Sync => sync_section(sync).into_any(),

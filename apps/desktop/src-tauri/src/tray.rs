@@ -336,10 +336,18 @@ pub fn show_update(app: &AppHandle, badge: UpdateBadge) {
 }
 
 /// Sur Mac, l'icône reste une image « modèle » que le système recolore selon la barre des
-/// menus (claire ou sombre) : la pastille est posée par-dessus, dans le coin en haut à
-/// droite de la loupe.
+/// menus (claire ou sombre) : la pastille est posée par-dessus, en haut à droite, là où une
+/// variante de l'icône se creuse pour elle.
 #[cfg(target_os = "macos")]
 fn set_badge(_app: &AppHandle, tray: &TrayIcon, visible: bool) {
+    let icon = if visible {
+        tauri::include_image!("icons/tray-template-badge.png")
+    } else {
+        tauri::include_image!("icons/tray-template.png")
+    };
+    if let Err(err) = tray.set_icon_templated(Some(icon)) {
+        eprintln!("DBB : impossible de changer l'icône du menu : {err}");
+    }
     let _ = tray.with_inner_tray_icon(move |inner| {
         if let Some(item) = inner.ns_status_item() {
             mac_badge::set(&item, visible);
@@ -380,7 +388,7 @@ mod mac_badge {
     const DOT_PNG: &[u8] = include_bytes!("../icons/tray-badge.png");
     const DOT_SIZE: f64 = 6.0;
     /// Centre de la pastille par rapport au centre de l'icône (22 points de côté), vers la
-    /// droite et vers le haut : le coin libre au-dessus du manche de la loupe.
+    /// droite et vers le haut. Le creux de `tray-badge.svg` a le même centre.
     const OFFSET: f64 = 7.5;
 
     thread_local! {

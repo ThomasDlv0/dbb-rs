@@ -1035,13 +1035,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     </p>
                 </div>
             })}
-            // Sur le vrai verre de macOS : la capsule du haut (titre, boutons de la fenêtre),
-            // par laquelle on déplace la fenêtre, et le panneau dessous. Comme la barre de
-            // recherche, ce sont deux pièces de verre qui flottent.
+            // Sur Mac : la bande du haut (titre, boutons de la fenêtre), par laquelle on déplace
+            // la fenêtre, et le contenu dessous. Sur le vrai verre, ce sont une capsule et un
+            // panneau qui flottent, comme la barre de recherche.
             <div class="glass-capsule" data-glass="top-stretch" data-tauri-drag-region></div>
             <div class="glass-panel" data-glass="fill" aria-hidden="true"></div>
-            // Sur Mac, la barre de titre fait partie de la fenêtre : on la saisit ici.
-            <div class="titlebar" data-tauri-drag-region></div>
             {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
             <header class="editor-head">
                 <label for="title" class="sr-only">"Titre de la fiche"</label>

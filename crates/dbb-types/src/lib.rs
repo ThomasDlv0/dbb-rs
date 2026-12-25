@@ -382,17 +382,18 @@ pub struct Settings {
     pub shortcut_label: Option<String>,
     /// Réglages de l'assistant IA (Claude ou ChatGPT).
     pub ai: AiSettings,
-    /// Effet Liquid Glass des fenêtres (macOS seulement).
+    /// Fenêtres en verre sur Mac, transparentes sous Windows et Linux.
     #[serde(default)]
     pub glass: bool,
     /// Le système a le vrai Liquid Glass (macOS 26 et plus) : la barre de recherche est
     /// alors posée sur de vraies pièces de verre, réglables.
     #[serde(default)]
     pub glass_native: bool,
-    /// Verre de la barre de recherche.
+    /// Le verre des fenêtres : dépoli (avec du flou, sous Windows) ou transparent.
     #[serde(default)]
     pub glass_style: GlassStyle,
-    /// Teinte posée sur ce verre, de 0 (verre nu) à 100 (le plus couvrant).
+    /// Teinte posée sur ce verre, de 0 (verre nu) à 100 (le plus couvrant). Sous Windows et
+    /// Linux, l'opacité du fond des fenêtres.
     #[serde(default = "default_glass_tint")]
     pub glass_tint: u8,
     /// Noms et modèles des types de fiche, tels que la personne les a choisis.
@@ -402,6 +403,9 @@ pub struct Settings {
 
 /// Teinte du verre par défaut : assez pour que le texte reste lisible sur un fond clair.
 pub const DEFAULT_GLASS_TINT: u8 = 20;
+/// Opacité par défaut des fenêtres transparentes de Windows et de Linux, où rien d'autre que
+/// cette teinte ne rend le texte lisible.
+pub const DEFAULT_WINDOW_TINT: u8 = 70;
 
 fn default_glass_tint() -> u8 {
     DEFAULT_GLASS_TINT
@@ -460,6 +464,8 @@ pub struct GlassState {
     /// La barre de recherche est posée sur le vrai verre de macOS.
     pub native: bool,
     pub style: GlassStyle,
+    /// Sous Windows et Linux, l'opacité du fond, que la page peint elle-même (0 à 100).
+    pub tint: u8,
 }
 
 /// Une pièce de verre posée sous la page : rectangle aux coins arrondis, en points depuis

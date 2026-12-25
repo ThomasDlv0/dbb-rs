@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- La barre de recherche et son panneau, comme dans l'app.
+
+       Icônes : `cargo tauri icon assets/icon.svg`. Le .icns du Mac garde cette marge. Les autres
+       viennent du même dessin avec viewBox="68 68 888 888" : Windows et Linux montrent l'icône
+       telle quelle, elle y paraîtrait petite. -->
   <defs>
-    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366F1"/>
-      <stop offset="1" stop-color="#7C3AED"/>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7D7BFF"/>
+      <stop offset="1" stop-color="#4A40E2"/>
     </linearGradient>
   </defs>
-  <rect x="80" y="80" width="864" height="864" rx="196" fill="url(#fond)"/>
-  <circle cx="470" cy="468" r="200" fill="none" stroke="#FFFFFF" stroke-width="64"/>
-  <path d="M614 612 L774 772" stroke="#FFFFFF" stroke-width="84" stroke-linecap="round"/>
-  <path d="M496 322 L398 486 H462 L440 614 L548 440 H480 Z" fill="#FFFFFF"/>
+  <path d="M640.6 100.0C722.2 100.0 763.0 100.0 806.9 113.9C854.9 131.3 892.7 169.1 910.1 217.1C924.0 261.0 924.0 301.8 924.0 383.4L924.0 640.6C924.0 722.2 924.0 763.0 910.1 806.9C892.7 854.9 854.9 892.7 806.9 910.1C763.0 924.0 722.2 924.0 640.6 924.0L383.4 924.0C301.8 924.0 261.0 924.0 217.1 910.1C169.1 892.7 131.3 854.9 113.9 806.9C100.0 763.0 100.0 722.2 100.0 640.6L100.0 383.4C100.0 301.8 100.0 261.0 113.9 217.1C131.3 169.1 169.1 131.3 217.1 113.9C261.0 100.0 301.8 100.0 383.4 100.0Z" fill="url(#fond)"/>
+  <rect x="284" y="312" width="456" height="104" rx="52" fill="#FFFFFF"/>
+  <rect x="284" y="460" width="456" height="252" rx="80" fill="#FFFFFF"/>
 </svg>

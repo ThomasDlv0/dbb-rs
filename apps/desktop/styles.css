@@ -25,7 +25,6 @@
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
   /* Hauteur de la barre de titre intégrée (Mac), 0 ailleurs. */
-  --titlebar: 0px;
 
   --bg: #ffffff;
   --bg-subtle: #f5f6f8;
@@ -411,7 +410,7 @@ html.mac .palette {
 }
 
 .favorites-button[aria-pressed="true"],
-html.glass-native .favorites-button[aria-pressed="true"] {
+html.on-glass .favorites-button[aria-pressed="true"] {
   color: var(--star);
   background: color-mix(in srgb, var(--star) 16%, transparent);
 }
@@ -1341,8 +1340,8 @@ html.route-editor body {
    macOS. Le fond de l'onglet actif glisse d'un onglet à l'autre : sa place et sa taille sont
    mesurées par la page (--indicator-x, -y, -w, -h). */
 
-/* La bande qui les porte n'a de boîte que sur le vrai verre (plus bas) : ailleurs, les
-   onglets restent collés en haut de la page (et dans la colonne de gauche sous Windows). */
+/* La bande qui les porte est en haut de la fenêtre, sur Mac et sous Linux (plus bas). Sous
+   Windows, les onglets sont dans une colonne à gauche, et elle n'a pas de boîte. */
 .tabs-band {
   display: contents;
 }
@@ -1355,7 +1354,7 @@ html.route-editor body {
   justify-content: center;
   gap: 2px;
   margin: 0 calc(var(--s5) * -1) var(--s4);
-  padding: calc(var(--titlebar) + var(--s2)) var(--s4) var(--s2);
+  padding: var(--s2) var(--s4);
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -1469,7 +1468,7 @@ html.route-editor body {
   }
 }
 
-@media (max-width: 619px) {
+@media (max-width: 719px) {
   html.linux .tab {
     padding: 0 10px;
   }
@@ -3153,29 +3152,6 @@ input.switch:checked:active::before {
 }
 
 /* ---------------------------------------------------------------------------------
-   Mac : barre de titre intégrée à la fenêtre (les trois boutons sont par-dessus).
-   --------------------------------------------------------------------------------- */
-
-.titlebar {
-  display: none;
-}
-
-html.mac.route-editor,
-html.mac.route-settings {
-  --titlebar: 28px;
-}
-
-html.mac .titlebar {
-  display: block;
-  flex: none;
-  height: var(--titlebar);
-}
-
-html.mac .editor-head {
-  padding-top: var(--s2);
-}
-
-/* ---------------------------------------------------------------------------------
    Mac : effet Liquid Glass (Réglages → Apparence). Le verre est posé derrière
    la fenêtre ; les fonds deviennent translucides pour le laisser voir. Le texte de la
    fiche garde un fond presque opaque, pour rester bien lisible.
@@ -3220,12 +3196,6 @@ html.glass .chip {
   background: var(--glass-strong);
 }
 
-html.glass .tabs {
-  background: var(--glass-soft);
-  -webkit-backdrop-filter: blur(24px) saturate(1.5);
-  backdrop-filter: blur(24px) saturate(1.5);
-}
-
 html.glass .card {
   background: var(--glass);
 }
@@ -3238,23 +3208,8 @@ html.glass .tab-dot {
    Mac (macOS 26 et plus) : la barre de recherche sur le vrai Liquid Glass, comme l'app
    Rutile. L'app native pose deux pièces de verre sous la page, à la forme de la capsule du
    champ et du panneau des résultats ; la page devient transparente pour les laisser voir.
+   Ses couleurs sont plus bas, avec celles de tout ce qu'on voit au travers (`on-glass`).
    --------------------------------------------------------------------------------- */
-
-html.glass-native {
-  --glass-line: rgba(0, 0, 0, 0.1);
-  --glass-hover: rgba(0, 0, 0, 0.06);
-  --glass-fill: rgba(255, 255, 255, 0.45);
-  --glass-code: rgba(0, 0, 0, 0.05);
-}
-
-@media (prefers-color-scheme: dark) {
-  html.glass-native {
-    --glass-line: rgba(255, 255, 255, 0.1);
-    --glass-hover: rgba(255, 255, 255, 0.08);
-    --glass-fill: rgba(255, 255, 255, 0.08);
-    --glass-code: rgba(0, 0, 0, 0.28);
-  }
-}
 
 html.glass-native .palette {
   gap: 10px;
@@ -3281,79 +3236,31 @@ html.glass-native .search-bar:focus-within {
   box-shadow: none;
 }
 
-html.glass-native .palette-panel {
-  overflow: hidden;
-  border-radius: 22px;
-}
-
 html.glass-native .icon-button {
-  background: transparent;
-  border-color: transparent;
   border-radius: 50%;
 }
 
-html.glass-native .icon-button:hover {
-  background: var(--glass-hover);
+html.glass-native .palette-panel {
+  --panel-radius: 22px;
+  overflow: hidden;
+  border-radius: var(--panel-radius);
 }
 
-html.glass-native .results {
-  border-right-color: var(--glass-line);
-}
-
-html.glass-native .result:hover {
-  background: var(--glass-hover);
-}
-
-html.glass-native .result.selected {
-  background: color-mix(in srgb, var(--primary) 28%, transparent);
-}
-
-html.glass-native .hints {
-  background: transparent;
-  border-top-color: var(--glass-line);
-}
-
-html.glass-native kbd,
-html.glass-native .copy-button {
-  background: var(--glass-fill);
-  border-color: var(--glass-line);
-}
-
-html.glass-native .code-block {
-  background: var(--glass-code);
-  border-color: var(--glass-line);
-}
-
-html.glass-native .code-head {
-  border-bottom-color: var(--glass-line);
-}
-
-html.glass-native .markdown code {
-  background: var(--glass-code);
-}
-
-html.glass-native .error-banner {
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
-  border-bottom-color: var(--glass-line);
-}
-
-/* Verre transparent : une ombre légère détache le texte de ce qu'il y a derrière. */
-html.glass-clear .palette {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
-}
-
-@media (prefers-color-scheme: dark) {
-  html.glass-clear .palette {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
-  }
+/* L'arrondi des cartes a le même centre que celui du panneau : dans le coin, l'écart entre les
+   deux reste celui des côtés. */
+html.glass-native .result {
+  border-radius: calc(var(--panel-radius) - var(--s2));
 }
 
 /* ---------------------------------------------------------------------------------
-   Mac (macOS 26 et plus) : l'éditeur et les Réglages faits comme la barre de recherche.
-   Deux pièces de vrai verre flottent dans une fenêtre transparente : une capsule en haut
-   (avec les boutons de la fenêtre) et un panneau dessous, séparés par un petit espace. Les
-   éléments `.glass-capsule` et `.glass-panel` ne servent qu'à mesurer ces pièces : l'app
-   native pose le verre dessous. Le texte est posé directement sur le verre.
+   Mac : l'éditeur et les Réglages, en deux parties. Une bande en haut, centrée sur les boutons
+   de la fenêtre, porte le titre de la fiche ou les rubriques ; le contenu est dessous.
+
+   La mise en page est la même avec et sans verre : quand on change d'apparence dans les
+   Réglages, seules les couleurs changent, rien ne bouge. Sur le vrai verre (macOS 26 et plus),
+   la bande devient une capsule et le contenu un panneau, qui flottent dans une fenêtre
+   transparente : `.glass-capsule` et `.glass-panel` servent à mesurer ces pièces, que l'app
+   native pose dessous.
    --------------------------------------------------------------------------------- */
 
 .glass-capsule,
@@ -3361,175 +3268,113 @@ html.glass-clear .palette {
   display: none;
 }
 
+html.mac.route-editor body,
+html:not(.windows).route-settings body {
+  overflow: hidden;
+}
+
 html.glass-native.route-editor body,
 html.glass-native.route-settings body {
-  overflow: hidden;
   background: transparent;
 }
 
-html.glass-native .glass-capsule,
-html.glass-native .glass-panel {
+/* Le verre arrive : la page le cache le temps qu'il soit posé (glass.rs). */
+html.glass-native.settling body {
+  background: var(--bg);
+}
+
+html.mac .glass-capsule,
+html.mac .glass-panel,
+html:not(.windows) .settings > .glass-panel {
   display: block;
   grid-column: 1;
 }
 
-html.glass-native .glass-capsule {
+html.mac .glass-capsule {
   border-radius: 26px;
 }
 
-html.glass-native .glass-panel {
+.glass-panel {
+  position: relative;
   border-radius: 22px;
   pointer-events: none;
 }
 
-/* Champs et commandes sur le verre. */
-html.glass-native .segmented,
-html.glass-native .ai-provider,
-html.glass-native .tags-field input,
-html.glass-native .shortcut-input,
-html.glass-native .text-input,
-html.glass-native .button:not(.primary) {
-  background: var(--glass-fill);
-  border-color: var(--glass-line);
+/* Sans le vrai verre, un trait sépare la bande du contenu, d'un bord à l'autre. */
+html:not(.glass-native) .glass-panel::before {
+  position: absolute;
+  inset: 0 calc(var(--s2) * -1) auto;
+  content: "";
+  border-top: 1px solid var(--border);
 }
 
-html.glass-native .ai-provider:hover:not(:disabled),
-html.glass-native .ai-provider[aria-expanded="true"] {
-  background: var(--glass-hover);
-}
-
-html.glass-native .segment.active {
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-}
-
-html.glass-native .ai-toggle kbd {
-  background: transparent;
-}
-
-html.glass-native .ai-toggle:not(.open) {
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
-  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-}
-
-/* Éditeur : la capsule porte le titre ; le panneau, tout le reste. */
-html.glass-native .editor {
+/* Éditeur : la bande porte le titre. */
+html.mac .editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 52px 10px auto auto minmax(0, 1fr) auto;
   height: 100vh;
+  padding: var(--s2) 0 0;
+}
+
+html.glass-native .editor {
   padding: var(--s2);
 }
 
-html.glass-native .editor > .titlebar,
-html.glass-native .editor > .demo-banner {
-  display: none;
-}
-
-html.glass-native .editor-head {
+html.mac .editor-head {
   display: contents;
 }
 
-html.glass-native .editor > .glass-capsule {
+html.mac .editor > .glass-capsule {
   grid-row: 1;
 }
 
-html.glass-native .editor > .glass-panel {
+html.mac .editor > .glass-panel {
   grid-row: 3 / 7;
 }
 
-html.glass-native .editor .title-input {
+/* À droite des boutons de la fenêtre, à la même place dans les deux cas. */
+html.mac .editor .title-input {
   grid-row: 1;
   grid-column: 1;
   align-self: center;
   width: auto;
   min-width: 0;
-  margin: 0 var(--s5) 0 84px;
+  margin: 0 var(--s5) 0 92px;
   padding: 0;
   font-size: 20px;
   border-bottom: 0;
 }
 
-html.glass-native .editor-meta {
+html.glass-native .editor .title-input {
+  margin-left: 84px;
+}
+
+html.mac .editor-meta {
   grid-row: 3;
   grid-column: 1;
   padding: var(--s3) var(--s4) var(--s2);
 }
 
-html.glass-native .editor-toolbar {
+html.mac .editor-toolbar {
   grid-row: 4;
   grid-column: 1;
   padding: var(--s2) var(--s4);
-  background: transparent;
-  border-color: var(--glass-line);
 }
 
-html.glass-native .editor-main {
+html.mac .editor-main {
   grid-row: 5;
   grid-column: 1;
 }
 
-html.glass-native .editor-foot {
+html.mac .editor-foot {
   grid-row: 6;
   grid-column: 1;
-  border-top-color: var(--glass-line);
 }
 
-html.glass-native .source-strip {
-  background: transparent;
-  border-top-color: var(--glass-line);
-}
-
-html.glass-native .source-chip:not(.current) {
-  background: var(--glass-fill);
-  border-color: var(--glass-line);
-}
-
-html.glass-native .source-chip:not(.current):hover {
-  background: var(--glass-hover);
-}
-
-html.glass-native .source-viewer-head {
-  border-bottom-color: var(--glass-line);
-}
-
-html.glass-native .editor-body,
-html.glass-native .body-wrap,
-html.glass-native .body-input,
-html.glass-native .editor-preview,
-html.glass-native .ai-panel {
-  background: transparent;
-}
-
-html.glass-native .ai-splitter::before {
-  background: var(--glass-line);
-}
-
-html.glass-native .ai-subhead {
-  border-bottom-color: var(--glass-line);
-}
-
-html.glass-native .ai-msg.assistant,
-html.glass-native .chip,
-html.glass-native .ai-file {
-  background: var(--glass-fill);
-  border-color: var(--glass-line);
-}
-
-html.glass-native .ai-msg.user {
-  background: color-mix(in srgb, var(--primary) 26%, transparent);
-}
-
-html.glass-native .ai-composer {
-  background: var(--glass-fill);
-  border-color: var(--glass-line);
-}
-
-html.glass-native .icon-button.small:hover:not(:disabled) {
-  background: var(--glass-hover);
-}
-
-/* Réglages : la capsule porte les rubriques ; le panneau, leur contenu, qui défile. */
-html.glass-native .settings {
+/* Réglages : la bande porte les rubriques ; leur contenu défile dessous. Pareil sous Linux,
+   sans les boutons de la fenêtre. */
+html:not(.windows) .settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 10px minmax(0, 1fr) auto;
@@ -3539,22 +3384,22 @@ html.glass-native .settings {
   padding: var(--s2);
 }
 
-html.glass-native .settings > .demo-banner {
-  display: none;
-}
-
-/* La capsule des onglets a la hauteur de celle de l'éditeur : 52 px. */
-html.glass-native .tabs-band {
+/* La bande des onglets a la hauteur de celle de l'éditeur : 52 px. */
+html:not(.windows) .tabs-band {
   display: flex;
   grid-row: 1;
   grid-column: 1;
   justify-content: center;
   min-width: 0;
-  padding: 8px var(--s3) 8px 84px;
+  padding: 8px var(--s3);
   border-radius: 26px;
 }
 
-html.glass-native .tabs {
+html.mac .tabs-band {
+  padding-left: 84px;
+}
+
+html:not(.windows) .tabs {
   position: relative;
   top: auto;
   z-index: auto;
@@ -3566,24 +3411,20 @@ html.glass-native .tabs {
   box-shadow: none;
 }
 
-html.glass-native .tab-indicator {
+html:not(.windows) .tab-indicator {
   border-radius: 18px;
 }
 
-html.glass-native .tab {
+html:not(.windows) .tab {
   height: 36px;
   border-radius: 18px;
 }
 
-html.glass-native .tab:hover:not(.active) {
-  background: var(--glass-hover);
-}
-
-html.glass-native .settings > .glass-panel {
+html:not(.windows) .settings > .glass-panel {
   grid-row: 3 / 5;
 }
 
-html.glass-native .tab-panel {
+html:not(.windows) .tab-panel {
   grid-row: 3;
   grid-column: 1;
   min-height: 0;
@@ -3592,30 +3433,23 @@ html.glass-native .tab-panel {
   scrollbar-width: thin;
 }
 
-html.glass-native .card {
-  background: transparent;
-  border-color: var(--glass-line);
-}
-
-html.glass-native .settings > .status {
+html:not(.windows) .settings > .status {
   grid-row: 4;
   grid-column: 1;
   margin: 0;
   padding: 0 var(--s5) var(--s3);
 }
 
-/* Verre transparent : une ombre légère détache le texte de ce qu'il y a derrière, comme
-   dans la barre de recherche. */
-html.glass-clear .editor,
-html.glass-clear .settings {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+/* Le mode démo n'a pas sa place dans ces grilles : son bandeau passe par-dessus, en bas. */
+html.mac.route-editor .demo-banner,
+html:not(.windows).route-settings .demo-banner {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
 }
 
-@media (prefers-color-scheme: dark) {
-  html.glass-clear .editor,
-  html.glass-clear .settings {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
-  }
+html.glass-native:not(.route-palette) .demo-banner {
+  display: none;
 }
 
 /* Réglages → Apparence : le verre des fenêtres. */
@@ -3715,15 +3549,22 @@ html.windows * {
   scrollbar-width: thin;
 }
 
+/* C'est la rubrique qui défile, pas la fenêtre : sa barre de défilement est posée sur le fond de
+   la page, et en garde la teinte quand la fenêtre est transparente. */
+html.windows.route-settings body {
+  overflow: hidden;
+}
+
 html.windows .settings {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
   align-items: start;
   max-width: none;
-  min-height: 100vh;
+  height: 100vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
 }
 
 html.windows .settings > .demo-banner {
@@ -3874,6 +3715,214 @@ html.windows input.switch:active::before {
 
 html.windows input.switch:checked:active::before {
   transform: translateX(18px);
+}
+
+/* ---------------------------------------------------------------------------------
+   Windows et Linux : fenêtres transparentes (Réglages → Apparence). La page peint son fond
+   avec l'opacité choisie (--tint) ; ce qu'il y a derrière est flouté par Windows si on le
+   demande.
+   --------------------------------------------------------------------------------- */
+
+html.see-through,
+html.see-through body {
+  background: transparent;
+}
+
+html.see-through .palette,
+html.see-through.route-editor body,
+html.see-through.route-settings body {
+  background: color-mix(in srgb, var(--bg) var(--tint), transparent);
+}
+
+/* ---------------------------------------------------------------------------------
+   Tout ce qu'on voit au travers : le vrai verre de macOS, les fenêtres transparentes de
+   Windows et de Linux. Le texte est posé directement sur le fond ; les champs, les boutons et
+   les cartes n'ont que des voiles.
+   --------------------------------------------------------------------------------- */
+
+html.on-glass {
+  --glass-line: rgba(0, 0, 0, 0.1);
+  --glass-hover: rgba(0, 0, 0, 0.06);
+  --glass-fill: rgba(255, 255, 255, 0.45);
+  --glass-code: rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.on-glass {
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --glass-hover: rgba(255, 255, 255, 0.08);
+    --glass-fill: rgba(255, 255, 255, 0.08);
+    --glass-code: rgba(0, 0, 0, 0.28);
+  }
+}
+
+html.on-glass .icon-button {
+  background: transparent;
+  border-color: transparent;
+}
+
+html.on-glass .icon-button:hover,
+html.on-glass .icon-button.small:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+html.on-glass .search-bar {
+  border-bottom-color: var(--glass-line);
+}
+
+html.on-glass .results {
+  border-right-color: var(--glass-line);
+}
+
+html.on-glass .result:hover {
+  background: var(--glass-hover);
+}
+
+html.on-glass .result.selected {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+html.on-glass .hints {
+  background: transparent;
+  border-top-color: var(--glass-line);
+}
+
+html.on-glass kbd,
+html.on-glass .copy-button {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.on-glass .code-block {
+  background: var(--glass-code);
+  border-color: var(--glass-line);
+}
+
+html.on-glass .code-head {
+  border-bottom-color: var(--glass-line);
+}
+
+/* Dans le texte seulement : un bloc de code a déjà son fond. */
+html.on-glass .markdown :not(pre) > code {
+  background: var(--glass-code);
+}
+
+html.on-glass .error-banner {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-bottom-color: var(--glass-line);
+}
+
+html.on-glass .segmented,
+html.on-glass .ai-provider,
+html.on-glass .tags-field input,
+html.on-glass .shortcut-input,
+html.on-glass .text-input,
+html.on-glass .button:not(.primary) {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.on-glass .ai-provider:hover:not(:disabled),
+html.on-glass .ai-provider[aria-expanded="true"] {
+  background: var(--glass-hover);
+}
+
+html.on-glass .segment.active {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+html.on-glass .ai-toggle kbd {
+  background: transparent;
+}
+
+html.on-glass .ai-toggle:not(.open) {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+html.on-glass .editor-toolbar {
+  background: transparent;
+  border-color: var(--glass-line);
+}
+
+html.on-glass .editor-foot,
+html.on-glass .glass-panel::before {
+  border-top-color: var(--glass-line);
+}
+
+html.on-glass .source-strip {
+  background: transparent;
+  border-top-color: var(--glass-line);
+}
+
+html.on-glass .source-chip:not(.current) {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.on-glass .source-chip:not(.current):hover {
+  background: var(--glass-hover);
+}
+
+html.on-glass .source-viewer-head {
+  border-bottom-color: var(--glass-line);
+}
+
+html.on-glass .editor-body,
+html.on-glass .body-wrap,
+html.on-glass .body-input,
+html.on-glass .editor-preview,
+html.on-glass .ai-panel {
+  background: transparent;
+}
+
+html.on-glass .ai-splitter::before {
+  background: var(--glass-line);
+}
+
+html.on-glass .ai-subhead {
+  border-bottom-color: var(--glass-line);
+}
+
+html.on-glass .ai-msg.assistant,
+html.on-glass .chip,
+html.on-glass .ai-file,
+html.on-glass .ai-composer {
+  background: var(--glass-fill);
+  border-color: var(--glass-line);
+}
+
+html.on-glass .ai-msg.user {
+  background: color-mix(in srgb, var(--primary) 26%, transparent);
+}
+
+html.on-glass .tab:hover:not(.active) {
+  background: var(--glass-hover);
+}
+
+html.on-glass .card {
+  background: transparent;
+  border-color: var(--glass-line);
+}
+
+/* Windows : les cartes et la rubrique choisie gardent leur relief, en voiles. */
+html.windows.on-glass .card {
+  background: var(--glass-fill);
+}
+
+html.windows.on-glass .tab-indicator {
+  background: var(--glass-hover);
+}
+
+/* Rien ne floute ce qu'il y a derrière : une ombre légère en détache le texte. */
+html.glass-clear :is(.palette, .editor, .settings) {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.glass-clear :is(.palette, .editor, .settings) {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  }
 }
 
 /* Moins d'animations demandées par le système : tout s'affiche directement. */

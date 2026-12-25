@@ -55,16 +55,12 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .visible_on_all_workspaces(true)
         .shadow(true)
+        // C'est la page qui peint le fond : coins arrondis et verre sur Mac, transparence
+        // réglable ailleurs.
+        .transparent(true)
         .visible(false);
-    // Sur Mac, fond transparent pour avoir des coins arrondis (et l'effet verre).
-    #[cfg(target_os = "macos")]
-    let builder = builder.transparent(true);
     let window = builder.build()?;
-    appearance::apply(
-        &window,
-        appearance::glass_enabled(app),
-        Some(appearance::PALETTE_RADIUS),
-    );
+    appearance::apply(&window);
     // Le vrai verre, s'il existe : posé dès que la page aura mesuré ses pièces.
     glass::refresh(&window);
 
@@ -75,6 +71,7 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
         if let WindowEvent::ThemeChanged(_) = event {
             if let Some(window) = app.get_webview_window(PALETTE) {
                 glass::refresh(&window);
+                appearance::paint_backdrop(&window);
             }
         }
         if let WindowEvent::Focused(false) = event {
@@ -197,8 +194,8 @@ pub fn open_editor(
         // avec l'IA.
         .disable_drag_drop_handler()
         .center();
-    let window = mac_window(app, builder, CAPSULE_CENTER).build()?;
-    appearance::apply(&window, appearance::glass_enabled(app), None);
+    let window = framed_window(app, builder).build()?;
+    appearance::apply(&window);
     follow_glass(&window);
     if id.is_none() {
         back_to_palette(&window, |_| true);
@@ -239,23 +236,21 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> ta
     } else {
         format!("index.html#/settings?{}", params.join("&"))
     };
-    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres. Sur
-    // Mac, la ligne des six rubriques et les boutons de la fenêtre tiennent dans 780 points ;
-    // plus étroite, la fenêtre ne garde que leurs icônes.
+    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres.
+    // Ailleurs, la ligne des six rubriques (et, sur Mac, les boutons de la fenêtre) tient dans
+    // 780 points ; plus étroite, la fenêtre ne garde que leurs icônes.
     let (width, min_width) = if cfg!(target_os = "windows") {
         (820.0, 640.0)
-    } else if cfg!(target_os = "macos") {
-        (780.0, 560.0)
     } else {
-        (640.0, 560.0)
+        (780.0, 560.0)
     };
     let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
         .title("Réglages — DBB")
         .inner_size(width, 640.0)
         .min_inner_size(min_width, 440.0)
         .center();
-    let window = mac_window(app, builder, CAPSULE_CENTER).build()?;
-    appearance::apply(&window, appearance::glass_enabled(app), None);
+    let window = framed_window(app, builder).build()?;
+    appearance::apply(&window);
     follow_glass(&window);
     // Si la fenêtre se ferme pendant l'enregistrement d'un raccourci, on réactive l'ancien.
     let handle = app.clone();
@@ -288,42 +283,45 @@ fn follow_glass(window: &WebviewWindow) {
     glass::refresh(window);
     let handle = window.clone();
     window.on_window_event(move |event| match event {
-        WindowEvent::ThemeChanged(_) => glass::refresh(&handle),
+        WindowEvent::ThemeChanged(_) => {
+            glass::refresh(&handle);
+            appearance::paint_backdrop(&handle);
+        }
         WindowEvent::Destroyed => glass::forget(handle.app_handle(), handle.label()),
         _ => {}
     });
 }
 
-/// Sur Mac : fond transparent (le verre passe dessous) et barre de titre intégrée au
-/// contenu, avec les boutons de la fenêtre par-dessus. Sur le vrai verre, ces boutons sont
-/// centrés dans la capsule du haut (`capsule_center` : son milieu, en points depuis le haut).
-fn mac_window<'a, R: tauri::Runtime, M: Manager<R>>(
+/// La fenêtre d'une fiche ou des Réglages. La page peint son fond, opaque ou non : l'apparence
+/// peut changer pendant qu'elle est ouverte.
+///
+/// Sur Mac, la barre de titre est intégrée au contenu, avec les boutons de la fenêtre par-dessus.
+/// Ils sont centrés sur la bande du haut, avec et sans verre : une fenêtre ouverte ne permet
+/// plus de les déplacer, donc rien ne doit bouger quand on change d'apparence.
+fn framed_window<'a>(
     app: &AppHandle,
-    builder: WebviewWindowBuilder<'a, R, M>,
-    capsule_center: f64,
-) -> WebviewWindowBuilder<'a, R, M> {
+    builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let mut builder = builder.transparent(true);
+    if cfg!(target_os = "windows") {
+        let theme = app
+            .get_webview_window(PALETTE)
+            .and_then(|window| window.theme().ok());
+        builder = builder.background_color(appearance::backdrop(app, theme));
+    }
     #[cfg(target_os = "macos")]
-    let builder = {
-        let builder = builder
-            .transparent(true)
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true);
-        if glass::active(app) {
-            // Réglé à l'œil : avec cette valeur, le centre des boutons tombe sur celui de la
-            // capsule.
-            builder.traffic_light_position(tauri::LogicalPosition::new(24.0, capsule_center + 2.0))
-        } else {
-            builder
-        }
-    };
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, capsule_center);
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        // Réglé à l'œil : avec cette valeur, le centre des boutons tombe sur celui de la bande.
+        .traffic_light_position(tauri::LogicalPosition::new(24.0, BAND_CENTER + 2.0));
     builder
 }
 
-/// Milieu de la capsule du haut de l'éditeur et des Réglages (8 points de marge, 52 de
-/// haut), le même qu'en CSS.
-const CAPSULE_CENTER: f64 = 34.0;
+/// Milieu de la bande du haut de l'éditeur et des Réglages (8 points de marge, 52 de haut), le
+/// même qu'en CSS.
+#[cfg(target_os = "macos")]
+const BAND_CENTER: f64 = 34.0;
 
 fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
     window.unminimize()?;
@@ -339,13 +337,16 @@ fn place_on_active_screen(app: &AppHandle, window: &WebviewWindow) {
         .and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y).ok().flatten())
         .or_else(|| window.current_monitor().ok().flatten())
         .or_else(|| window.primary_monitor().ok().flatten());
-    let (Some(monitor), Ok(size)) = (monitor, window.outer_size()) else {
+    let Some(monitor) = monitor else {
         let _ = window.center();
         return;
     };
     let origin = monitor.position();
     let screen = monitor.size();
-    let x = origin.x + (screen.width as i32 - size.width as i32) / 2;
+    // Sa largeur est connue. La demander à la fenêtre ne suffit pas : sous Linux, elle n'est
+    // pas encore la bonne au premier affichage.
+    let width = PALETTE_SIZE.0 * monitor.scale_factor();
+    let x = origin.x + (screen.width as i32 - width as i32) / 2;
     let y = origin.y + (screen.height as f64 * 0.2) as i32;
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }

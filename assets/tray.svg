@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
-  <circle cx="19" cy="19" r="11.5" fill="none" stroke="#000000" stroke-width="3.5"/>
-  <path d="M27.5 27.5 L36 36" stroke="#000000" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M20.5 11.5 L15 20.5 H18.6 L17.4 27.5 L23.4 17.8 H19.6 Z" fill="#000000"/>
+  <!-- Le logo dans la barre des menus du Mac, en noir : macOS le teinte. L'app en prend une
+       image de 44 pixels, faite par `cargo tauri icon`. -->
+  <g fill="#000000">
+    <rect x="5" y="6" width="34" height="8" rx="4"/>
+    <rect x="5" y="18" width="34" height="18" rx="6"/>
+  </g>
 </svg>

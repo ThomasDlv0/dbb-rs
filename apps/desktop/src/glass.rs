@@ -19,9 +19,14 @@ use wasm_bindgen::JsCast;
 
 use crate::{api, util};
 
+/// Le temps que l'app native pose ou retire le verre, et que la page s'affiche.
+const SETTLE: Duration = Duration::from_millis(80);
+
 thread_local! {
     /// Un envoi est déjà prévu pour la prochaine image.
     static SCHEDULED: Cell<bool> = const { Cell::new(false) };
+    /// La page était posée sur le verre au dernier changement.
+    static ON_GLASS: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Suit les pièces de verre de la page. À appeler une fois par fenêtre.
@@ -29,6 +34,7 @@ pub fn watch() {
     if !api::in_app() || !util::is_mac() {
         return;
     }
+    ON_GLASS.set(util::has_root_class("glass-native"));
     // Juste après l'affichage de la page, même si la fenêtre est encore cachée (la barre de
     // recherche est créée invisible) : son verre est prêt avant sa première apparition.
     set_timeout(
@@ -39,7 +45,24 @@ pub fn watch() {
         Duration::ZERO,
     );
     let _ = window_event_listener(ev::resize, |_| report());
-    api::on_glass_changed(|_| report());
+    api::on_glass_changed(|_| settle());
+}
+
+/// Le verre est activé, coupé ou réglé. Quand il arrive ou s'en va, la page garde un fond opaque
+/// pendant que l'app native fait son travail dessous : on ne voit jamais une fenêtre vide. Sans
+/// attendre la prochaine image, qui ne vient pas dans une fenêtre cachée.
+fn settle() {
+    let native = util::has_root_class("glass-native");
+    let was_native = ON_GLASS.replace(native);
+    match (was_native, native) {
+        (false, true) => {
+            util::set_root_class("settling", true);
+            report_now();
+            set_timeout(|| util::set_root_class("settling", false), SETTLE);
+        }
+        (true, false) => set_timeout(report_now, SETTLE),
+        _ => report(),
+    }
 }
 
 /// Envoie la forme des pièces à la prochaine image (une seule fois par image, même si

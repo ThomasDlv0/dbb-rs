@@ -1,8 +1,8 @@
 //! Petites fonctions utilitaires de l'interface.
 
-use dbb_types::{GlassState, GlassStyle, HIGHLIGHT_END, HIGHLIGHT_START};
+use dbb_types::{GlassState, GlassStyle, DEFAULT_WINDOW_TINT, HIGHLIGHT_END, HIGHLIGHT_START};
 use leptos::prelude::request_animation_frame;
-use wasm_bindgen::JsValue;
+use wasm_bindgen::{JsCast, JsValue};
 
 pub fn window() -> web_sys::Window {
     web_sys::window().expect("aucune fenêtre")
@@ -103,9 +103,9 @@ fn window_param(name: &str) -> Option<String> {
         })
 }
 
-/// Effet verre (macOS) : la fenêtre le reçoit dans son adresse (`glass=1`, ou
-/// `glass=native` et `glass_style` pour la barre de recherche posée sur le vrai verre), puis
-/// à chaque changement dans les Réglages.
+/// L'apparence des fenêtres : la page la reçoit dans son adresse (`glass=native` pour le vrai
+/// verre de macOS, `glass=1` ailleurs, avec `glass_style` et `glass_tint`), puis à chaque
+/// changement dans les Réglages.
 pub fn apply_appearance() {
     let glass = window_param("glass");
     show_glass(GlassState {
@@ -114,20 +114,37 @@ pub fn apply_appearance() {
         style: window_param("glass_style")
             .and_then(|value| GlassStyle::parse(&value))
             .unwrap_or_default(),
+        tint: window_param("glass_tint")
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(DEFAULT_WINDOW_TINT),
     });
     crate::api::on_glass_changed(show_glass);
 }
 
-/// Classes de `<html>` selon l'effet : `glass-native` (la page est posée sur le vrai verre
-/// de macOS 26, transparente sous ses pièces de verre), `glass-clear` (ce verre est
-/// transparent : les textes ont une ombre pour rester lisibles) ou, sur les versions plus
-/// anciennes, `glass` (fonds translucides sur l'effet de fenêtre).
+/// Classes de `<html>` selon l'apparence :
+/// - `glass-native` : la page est posée sur le vrai verre de macOS 26, transparente sous ses
+///   pièces de verre ;
+/// - `glass` : les macOS plus anciens, fonds translucides sur l'effet de fenêtre ;
+/// - `see-through` : Windows et Linux, un fond que la page peint avec l'opacité `--tint` ;
+/// - `on-glass` : le premier ou le troisième cas, les couleurs d'une page qu'on voit au
+///   travers ;
+/// - `glass-clear` : rien ne floute ce qu'il y a derrière, les textes ont une ombre.
 pub fn show_glass(state: GlassState) {
-    let enabled = state.enabled && is_mac();
-    let native = enabled && state.native;
-    set_root_class("glass", enabled && !native);
+    let native = state.enabled && is_mac() && state.native;
+    let see_through = state.enabled && !is_mac();
+    let on_glass = native || see_through;
+    set_root_class("glass", state.enabled && is_mac() && !native);
     set_root_class("glass-native", native);
-    set_root_class("glass-clear", native && state.style == GlassStyle::Clear);
+    set_root_class("see-through", see_through);
+    set_root_class("on-glass", on_glass);
+    set_root_class("glass-clear", on_glass && state.style == GlassStyle::Clear);
+    if let Some(root) = document()
+        .document_element()
+        .and_then(|root| root.dyn_into::<web_sys::HtmlElement>().ok())
+    {
+        let tint = format!("{}%", state.tint.min(100));
+        let _ = root.style().set_property("--tint", &tint);
+    }
 }
 
 /// Préférence de l'interface gardée sur cet ordinateur (stockage local de la fenêtre).

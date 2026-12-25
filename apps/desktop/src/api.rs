@@ -616,11 +616,7 @@ pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
 pub async fn set_glass(enabled: bool) -> Result<Settings, String> {
     if !in_app() {
         let settings = demo::update_glass(|glass| glass.0 = enabled);
-        util::show_glass(GlassState {
-            enabled,
-            native: settings.glass_native,
-            style: settings.glass_style,
-        });
+        demo::show_glass(&settings);
         return Ok(settings);
     }
     #[derive(Serialize)]
@@ -704,10 +700,12 @@ pub async fn reset_kind(kind: EntryKind) -> Result<Kinds, String> {
 /// Règle le verre de la barre de recherche : dépoli ou transparent, et sa teinte (0 à 100).
 pub async fn set_glass_look(style: GlassStyle, tint: u8) -> Result<Settings, String> {
     if !in_app() {
-        return Ok(demo::update_glass(|glass| {
+        let settings = demo::update_glass(|glass| {
             glass.1 = style;
             glass.2 = tint;
-        }));
+        });
+        demo::show_glass(&settings);
+        return Ok(settings);
     }
     #[derive(Serialize)]
     struct Args {
@@ -819,7 +817,7 @@ mod demo {
 
     use dbb_types::{
         normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, Kinds, SearchHit, Settings,
-        Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT,
+        Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
     };
 
     use crate::util;
@@ -831,7 +829,11 @@ mod demo {
         static FAVORITES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
         /// Effet verre du mode démo : activé, verre, teinte.
         static GLASS: RefCell<(bool, GlassStyle, u8)> =
-            const { RefCell::new((false, GlassStyle::Regular, DEFAULT_GLASS_TINT)) };
+            RefCell::new((false, GlassStyle::Regular, if util::is_mac() {
+                DEFAULT_GLASS_TINT
+            } else {
+                DEFAULT_WINDOW_TINT
+            }));
         /// Types de fiche du mode démo, tels que renommés dans les Réglages.
         static KINDS: RefCell<Kinds> = RefCell::new(Kinds::default());
         static AI: RefCell<dbb_types::AiSettings> = RefCell::new(dbb_types::AiSettings {
@@ -1021,6 +1023,16 @@ mod demo {
     pub fn update_kinds(change: impl FnOnce(&mut Kinds)) -> Kinds {
         KINDS.with(|kinds| change(&mut kinds.borrow_mut()));
         kinds()
+    }
+
+    /// Applique l'apparence à la page, comme l'app le ferait à toutes ses fenêtres.
+    pub fn show_glass(settings: &Settings) {
+        util::show_glass(dbb_types::GlassState {
+            enabled: settings.glass,
+            native: settings.glass_native,
+            style: settings.glass_style,
+            tint: settings.glass_tint,
+        });
     }
 
     /// Modifie l'effet verre du mode démo et renvoie les réglages à jour.
