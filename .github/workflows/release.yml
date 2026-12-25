@@ -92,7 +92,10 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev patchelf xdg-utils
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Version fixée, comme celle de Trunk : une nouvelle version de Rust ne doit pas pouvoir
+      # casser une publication. Avec Rust 1.101, `wasm-opt` refuse l'interface compilée
+      # (« memory.copy operations require bulk memory »).
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           targets: ${{ matrix.rust-targets }}
 
