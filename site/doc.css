@@ -1,0 +1,455 @@
+/* Les pages de documentation : un bandeau, un sommaire à gauche, le texte à droite. */
+
+.doc-head {
+  margin: 12px;
+  padding: 124px 0 48px;
+}
+
+.doc-head .container {
+  width: min(1120px, 100% - 40px);
+}
+
+.doc-head h1 {
+  font-size: clamp(2.25rem, 5.6vw, 4rem);
+}
+
+.doc-head p {
+  max-width: 44rem;
+  margin-top: 16px;
+  font-size: 1.1875rem;
+  text-wrap: pretty;
+}
+
+.doc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.doc-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.doc-tabs a:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.doc-tabs a[aria-current] {
+  color: var(--on-field-button);
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.doc {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 46rem);
+  gap: 72px;
+  align-items: start;
+  padding-top: 56px;
+}
+
+/* Sommaire */
+
+.toc {
+  position: sticky;
+  top: 108px;
+  max-height: calc(100vh - 132px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.toc summary {
+  display: none;
+}
+
+.toc p {
+  margin: 20px 0 4px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.toc p:first-child {
+  margin-top: 0;
+}
+
+.toc a {
+  display: block;
+  padding: 6px 12px;
+  line-height: 1.35;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-code);
+}
+
+.toc a:hover {
+  background: var(--bg-hover);
+}
+
+.toc a[aria-current] {
+  font-weight: 700;
+  color: var(--kind-fix-text);
+  background: var(--field-pale);
+}
+
+/* Texte */
+
+.doc section + section {
+  margin-top: 88px;
+}
+
+.doc section {
+  scroll-margin-top: 8px;
+}
+
+.doc h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.25rem;
+  letter-spacing: 0;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 50%;
+}
+
+.doc h3 {
+  margin-top: 40px;
+}
+
+.doc main p,
+.doc main ul,
+.doc main ol,
+.doc main .terms,
+.doc main table,
+.doc main .code-block {
+  margin-top: 16px;
+}
+
+.doc main p,
+.doc main li,
+.doc main dd {
+  text-wrap: pretty;
+}
+
+.doc main ul:not(.toc *) {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.doc main ul ::marker {
+  color: var(--primary);
+}
+
+.doc b {
+  font-weight: 700;
+}
+
+/* Une marche à suivre, numérotée comme l'installation de la page d'accueil. */
+.walk {
+  display: grid;
+  gap: 14px;
+  counter-reset: step;
+}
+
+.walk > li {
+  position: relative;
+  padding: 2px 0 0 46px;
+  counter-increment: step;
+}
+
+.walk > li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-weight: 700;
+  color: var(--kind-fix-text);
+  content: counter(step);
+  background: var(--field-pale);
+  border-radius: 50%;
+}
+
+.doc kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 5px 8px;
+  font-family: var(--font-app);
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+.doc code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.doc main :not(pre) > code {
+  padding: 2px 5px;
+  overflow-wrap: anywhere;
+  background: var(--bg-subtle);
+  border-radius: 5px;
+}
+
+.doc .code-block {
+  margin-bottom: 0;
+}
+
+.doc .code-head {
+  min-height: 52px;
+  padding: 4px 4px 4px 16px;
+  font-size: 0.9375rem;
+}
+
+.doc .copy-button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.doc pre {
+  padding: 16px;
+}
+
+.doc pre code {
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* L'adresse et les noms du visiteur, écrits dans les commandes. */
+.doc [data-fill] {
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.callout {
+  padding: 16px 20px;
+  background: var(--field-pale);
+  border-radius: var(--radius-card);
+}
+
+.doc main .expect {
+  margin-top: 10px;
+  padding-left: 16px;
+  color: var(--text-muted);
+  border-left: 3px solid var(--primary);
+}
+
+.expect code {
+  color: var(--text);
+}
+
+.terms dt {
+  margin-top: 16px;
+  font-weight: 700;
+}
+
+.terms dd {
+  margin-top: 2px;
+}
+
+.doc th,
+.doc td {
+  padding-block: 12px;
+}
+
+.doc tbody th,
+.doc td,
+.doc td:last-child {
+  width: auto;
+}
+
+.doc td:first-child {
+  white-space: nowrap;
+}
+
+.doc .stacked td:first-child {
+  white-space: normal;
+}
+
+.doc h3 + .questions {
+  margin-top: 16px;
+}
+
+.next {
+  margin-top: 72px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.figure {
+  display: grid;
+  place-items: center;
+  margin-top: 24px;
+  padding: 40px 16px;
+  border-radius: var(--radius-panel);
+}
+
+/* Les trois cases qui adaptent les commandes */
+
+.adapt {
+  margin-top: 32px;
+  padding: 28px;
+  border-radius: var(--radius-panel);
+}
+
+.doc .adapt h3 {
+  margin-top: 0;
+}
+
+.doc main .adapt p {
+  margin-top: 4px;
+}
+
+.adapt-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.adapt label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.adapt input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 14px;
+  font-family: var(--mono);
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--text) 45%, var(--bg));
+  border-radius: var(--radius-code);
+}
+
+.adapt input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.adapt input[aria-invalid="true"] {
+  border: 2px solid var(--tok-err);
+}
+
+.doc main .adapt .adapt-note {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.doc + .site-footer {
+  padding: 32px 0;
+}
+
+.doc + .site-footer ul {
+  margin-top: 0;
+}
+
+@media (max-width: 960px) {
+  .doc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding-top: 24px;
+  }
+
+  /* Le sommaire se replie en haut de la page. */
+  .toc {
+    position: static;
+    max-height: none;
+    padding: 0 20px;
+    background: var(--field-pale);
+    border-radius: var(--radius-card);
+  }
+
+  .toc summary {
+    display: list-item;
+    min-height: 52px;
+    padding-block: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .toc nav {
+    margin-inline: -12px;
+    padding-bottom: 16px;
+  }
+
+  .toc a {
+    padding-block: 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .doc-head {
+    margin: 8px;
+    padding: 108px 0 32px;
+  }
+
+  .doc-head h1 {
+    font-size: clamp(1.9rem, 9.4vw, 3rem);
+  }
+
+  .doc-tabs {
+    margin-top: 24px;
+  }
+
+  .doc-tabs a {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .doc section + section {
+    margin-top: 64px;
+  }
+
+  .adapt {
+    padding: 20px;
+  }
+
+  .adapt-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .keyboard td:first-child {
+    white-space: normal;
+  }
+}

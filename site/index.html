@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DBB : tes commandes et tes solutions, à un raccourci clavier</title>
+    <meta
+      name="description"
+      content="DBB garde tes commandes, tes solutions et tes cours. Un raccourci, quelques lettres, Entrée : c’est copié. Une app gratuite pour Mac, Windows et Linux."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+
+    <link rel="icon" href="images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="images/icon-180.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="DBB : ne cherche plus tes commandes" />
+    <meta
+      property="og:description"
+      content="Tes commandes, tes solutions et tes cours, à un raccourci clavier. Gratuit, pour Mac, Windows et Linux."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- À COMPLÉTER : l'adresse du site. Sans elle, l'image ne s'affiche pas quand on partage le
+         lien. Remplace ADRESSE-DU-SITE, puis sors ces trois lignes du commentaire.
+    <link rel="canonical" href="https://ADRESSE-DU-SITE/" />
+    <meta property="og:url" content="https://ADRESSE-DU-SITE/" />
+    <meta property="og:image" content="https://ADRESSE-DU-SITE/images/share.png" />
+    -->
+
+    <link
+      rel="preload"
+      href="fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // Sans JavaScript, la page montre tout d'emblée : la démo déjà remplie, les trois systèmes.
+      document.documentElement.classList.add("js");
+    </script>
+    <script src="common.js" defer></script>
+    <script src="demo.js" defer></script>
+    <script src="download.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+
+    <header class="topbar">
+      <a class="brand" href="#haut">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <path
+            class="brand-tile"
+            d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+          />
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Rubriques">
+        <a href="#fiches">Les fiches</a>
+        <a href="#ia">L’IA</a>
+        <a href="#donnees">Tes données</a>
+        <a href="#questions">Questions</a>
+        <a href="installer.html">Doc</a>
+      </nav>
+      <a class="button small" href="#installer">Télécharger</a>
+    </header>
+
+    <main id="contenu">
+      <!-- Premier écran : le logo en grand, et il marche. -->
+      <section class="field hero" id="haut" aria-labelledby="titre">
+        <div class="container hero-head">
+          <h1 id="titre">Ne cherche plus <mark>tes commandes.</mark></h1>
+          <p class="hero-text">
+            DBB garde tes commandes, tes solutions et tes cours. Un raccourci, quelques lettres,
+            Entrée&nbsp;: c’est copié.
+          </p>
+          <div class="hero-side">
+            <!-- download.js met ici le fichier du système du visiteur. -->
+            <a class="button" id="download" href="#installer">Télécharger DBB</a>
+            <p class="hero-note" id="download-note">Gratuit, pour Mac, Windows et Linux.</p>
+          </div>
+        </div>
+
+        <div class="container demo" id="demo">
+          <div class="demo-bar">
+            <p id="demo-try">À toi d’essayer&nbsp;:</p>
+            <div class="chips" role="group" aria-labelledby="demo-try">
+              <button type="button" data-query="cert">cert</button>
+              <button type="button" data-query="docker">docker</button>
+              <button type="button" data-query="ssh">ssh</button>
+              <button type="button" data-query="cours">cours</button>
+              <button type="button" data-query="#nginx">#nginx</button>
+            </div>
+            <button type="button" class="playback" id="demo-playback" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+              <span>Pause</span>
+            </button>
+          </div>
+
+          <!-- La barre de recherche de DBB, avec les styles de l'app. demo.js la fait marcher. -->
+          <div class="app palette">
+            <div class="capsule search-bar">
+              <div class="inner">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-4.2-4.2" />
+                </svg>
+                <label for="search" class="sr-only">Chercher dans les fiches d’exemple</label>
+                <input
+                  id="search"
+                  type="text"
+                  value="cert"
+                  placeholder="Rechercher une note, une solution, une commande…"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls="results"
+                  aria-autocomplete="list"
+                  aria-activedescendant="result-0"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                />
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="favorites"
+                  aria-pressed="false"
+                  aria-label="Favoris"
+                  title="Tes favoris"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="Dans l’app, ce bouton ouvre une nouvelle fiche."
+                  aria-label="Nouvelle fiche"
+                  title="Nouvelle fiche"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="Dans l’app, ce bouton ouvre les réglages."
+                  aria-label="Réglages"
+                  title="Réglages"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                    <circle cx="15" cy="7" r="2" />
+                    <circle cx="9" cy="17" r="2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sheet palette-panel">
+              <div class="inner">
+                <div class="palette-body" id="palette-body">
+                  <ul class="results" id="results" role="listbox" aria-label="Résultats">
+                    <li class="result" id="result-0" role="option" aria-selected="true">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Cmd</span>
+                        <span class="result-title">Renouveler un certificat Let's Encrypt</span>
+                      </div>
+                      <div class="result-snippet">
+                        sudo <mark>certbot</mark> renew · À quoi ça sert · Renouvelle les
+                        <mark>certificats</mark> qui expirent dans moins de 30 jours.
+                      </div>
+                    </li>
+                    <li class="result" id="result-1" role="option" aria-selected="false">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Cmd</span>
+                        <span class="result-title">Nginx : rediriger HTTP vers HTTPS</span>
+                      </div>
+                      <div class="result-snippet">
+                        … en HTTPS. Le <mark>certificat</mark> se déclare dans le bloc listen 443
+                        ssl…
+                      </div>
+                    </li>
+                  </ul>
+                  <div class="preview" id="preview" role="region" aria-label="Aperçu de la fiche">
+                    <p class="preview-title">Renouveler un certificat Let's Encrypt</p>
+                    <p class="preview-meta">
+                      <span class="kind kind-snippet">Commande</span>
+                      <span>#ssl</span> <span>#certbot</span> <span>#nginx</span>
+                    </p>
+                    <div class="markdown">
+                      <div class="code-block">
+                        <div class="code-head">bash</div>
+                        <pre><code><i class="cmd">sudo</i> <i class="cmd">certbot</i> <i class="sub">renew</i></code></pre>
+                      </div>
+                      <p class="heading">À quoi ça sert</p>
+                      <p>
+                        Renouvelle les certificats qui expirent dans moins de 30 jours. Certbot
+                        recharge nginx tout seul s'il l'a configuré.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="empty-state" id="empty" hidden>
+                  <p class="empty-title"></p>
+                  <p class="empty-help"></p>
+                </div>
+                <p class="hints" aria-hidden="true">
+                  <span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span>
+                  <span><kbd>↵</kbd> <span id="enter-label">copier la commande</span></span>
+                  <span><kbd>Échap</kbd> effacer</span>
+                </p>
+              </div>
+              <p class="toast" id="toast" role="status"></p>
+            </div>
+          </div>
+        </div>
+
+        <ol class="container steps" id="steps">
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd data-key="alt">⌥</kbd><kbd>Espace</kbd></span
+            >
+            <h2>Ouvre la barre</h2>
+            <p>
+              <span data-shortcut>⌥&nbsp;Espace</span> l’affiche par-dessus l’app où tu es.
+            </p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd>c</kbd><kbd>e</kbd><kbd>r</kbd><kbd>t</kbd></span
+            >
+            <h2>Tape quelques lettres</h2>
+            <p>«&nbsp;cert&nbsp;» trouve «&nbsp;certificat&nbsp;» et «&nbsp;certbot&nbsp;».</p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"><kbd>↵ Entrée</kbd></span>
+            <h2>Appuie sur Entrée</h2>
+            <p>La commande est copiée. Il reste à la coller.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section container" id="fiches" aria-labelledby="fiches-titre">
+        <header class="section-head">
+          <h2 id="fiches-titre">Note-le une fois, <span class="whole">retrouve-le</span> <mark>en trois lettres.</mark></h2>
+          <p>
+            Tout ce que tu notes est une fiche. Il y en a trois types, chacun avec un modèle déjà
+            prêt à remplir.
+          </p>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Vider le cache DNS</p>
+                <p class="preview-meta">
+                  <span class="kind kind-snippet">Commande</span> <span>#dns</span>
+                  <span>#windows</span>
+                </p>
+                <div class="code-block">
+                  <div class="code-head">
+                    cmd
+                    <span class="code-actions">
+                      <span class="run-button"
+                        ><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 18h6" /></svg
+                        >Terminal</span
+                      >
+                      <span class="copy-button">Copier</span>
+                    </span>
+                  </div>
+                  <pre><code><i class="cmd">ipconfig</i> <i class="flag">/flushdns</i></code></pre>
+                </div>
+                <p class="heading">À quoi ça sert</p>
+                <p>Oublie les adresses de sites gardées en mémoire.</p>
+              </div>
+            </div>
+            <h3>Une commande</h3>
+            <p>La bonne syntaxe, avec ses options. Entrée la copie, prête à coller.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Nginx ne démarre pas : port 80 déjà utilisé</p>
+                <p class="preview-meta">
+                  <span class="kind kind-fix">Problème → solution</span>
+                </p>
+                <p class="heading">Cause</p>
+                <p>Apache tournait encore sur le serveur.</p>
+                <p class="heading">Solution</p>
+                <div class="code-block">
+                  <pre><code><i class="cmd">sudo</i> <i class="cmd">systemctl</i> <i class="sub">disable</i> <i class="flag">--now</i> apache2</code></pre>
+                </div>
+              </div>
+            </div>
+            <h3>Un problème et sa solution</h3>
+            <p>Le message d’erreur, la cause et ce qui a marché, pour la prochaine fois.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Cours réseau : le modèle OSI</p>
+                <p class="preview-meta">
+                  <span class="kind kind-note">Note de cours</span> <span>#réseau</span>
+                </p>
+                <p class="heading">Points clés</p>
+                <ul>
+                  <li>Couche 3, réseau : IP, routage</li>
+                  <li>Couche 4, transport : TCP et UDP</li>
+                  <li>Couche 7, application : HTTP, DNS</li>
+                </ul>
+                <p class="source-chip"><b class="pdf">PDF</b> cours-réseau.pdf</p>
+              </div>
+            </div>
+            <h3>Un cours</h3>
+            <p>Le résumé et les points clés, avec le PDF ou le schéma joint à la fiche.</p>
+          </li>
+        </ul>
+
+        <p class="aside">
+          Pour en créer une, tape son titre dans la barre&nbsp;: si rien ne correspond, Entrée crée
+          la fiche. Dans les réglages, tu changes le nom, la couleur et le modèle de chaque type.
+        </p>
+      </section>
+
+      <section class="section container" id="ia" aria-labelledby="ia-titre">
+        <header class="section-head">
+          <h2 id="ia-titre">L’IA écrit, <mark>tu décides.</mark></h2>
+          <p>
+            Donne-lui une erreur, des notes en vrac ou une consigne. Elle complète la fiche, et ses
+            ajouts restent surlignés jusqu’à ce que tu les gardes ou les annules.
+          </p>
+        </header>
+
+        <div class="field pale scene" id="ai-scene">
+          <p class="sr-only">
+            Exemple&nbsp;: la fiche «&nbsp;SSH&nbsp;: Permission denied&nbsp;» n’a pas de cause. On
+            la donne à l’IA, qui ajoute une section «&nbsp;Cause&nbsp;» surlignée. Les boutons
+            Garder et Annuler terminent la relecture.
+          </p>
+          <div class="app editor">
+            <div class="capsule title-bar" aria-hidden="true">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="title-text"
+                >SSH : Permission denied (publickey)
+                <span class="ai-added">à cause des droits de ~/.ssh</span></span
+              >
+            </div>
+            <div class="sheet">
+              <div class="editor-body" aria-hidden="true">
+                <div class="source-text">
+                  <p>## Problème</p>
+                  <p>
+                    `ssh moi@serveur` répond `Permission denied (publickey)`, alors que ma clé est
+                    bien dans `~/.ssh/authorized_keys` sur le serveur.
+                  </p>
+                  <div class="ai-lines">
+                    <p>## Cause</p>
+                    <p>
+                      `~/.ssh` était en 775 : sshd refuse une clé dans un dossier modifiable par
+                      d'autres.
+                    </p>
+                  </div>
+                  <p>## Solution</p>
+                  <p>
+                    ```bash<br />chmod 700 ~/.ssh<br />chmod 600 ~/.ssh/authorized_keys<br />```
+                  </p>
+                </div>
+                <div class="assistant">
+                  <p class="assistant-title">
+                    <svg viewBox="0 0 24 24">
+                      <path
+                        d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2zM19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z"
+                      />
+                    </svg>
+                    Assistant
+                  </p>
+                  <div class="messages">
+                    <p class="message user">
+                      Cause : ~/.ssh était en 775, et sshd refuse une clé dans un dossier modifiable
+                      par d'autres.
+                    </p>
+                    <p class="message typing"><i></i><i></i><i></i></p>
+                    <div class="message reply">
+                      J'ai ajouté la section Cause.
+                      <span><b>Fiche modifiée</b> · Claude Opus 5.5 · 1 centime</span>
+                    </div>
+                  </div>
+                  <p class="composer">
+                    <span class="composer-text">Réponds, ou demande une autre modification…</span>
+                    <span class="composer-send"
+                      ><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg
+                    ></span>
+                  </p>
+                </div>
+              </div>
+              <div class="review">
+                <p id="ai-status" role="status">Fiche modifiée · ajouts surlignés</p>
+                <button type="button" id="ai-undo">Annuler</button>
+                <button type="button" id="ai-keep">Garder</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="playback" id="ai-playback" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+            <span>Pause</span>
+          </button>
+        </div>
+
+        <ul class="facts">
+          <li>
+            <h3>Facultative</h3>
+            <p>Sans IA, DBB cherche, copie et range tes fiches de la même façon.</p>
+          </li>
+          <li>
+            <h3>Avec ta clé d’API</h3>
+            <p>
+              Claude, ChatGPT, Gemini, Mistral, DeepSeek ou Kimi. Le prix estimé s’affiche avant
+              l’envoi, le prix réel sous chaque réponse.
+            </p>
+          </li>
+          <li>
+            <h3>Ou sur ton ordinateur</h3>
+            <p>
+              Avec <a href="https://ollama.com">Ollama</a> et un modèle installé chez toi, c’est
+              gratuit et rien ne part sur internet.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container split" id="donnees" aria-labelledby="donnees-titre">
+        <header class="section-head">
+          <h2 id="donnees-titre">Tes fiches <mark>restent chez toi.</mark></h2>
+          <p>
+            Elles tiennent dans un fichier, sur ton ordinateur. DBB marche sans compte et sans
+            internet, et n’envoie aucune statistique d’usage.
+          </p>
+          <p class="aside">
+            Ce fichier n’est pas chiffré&nbsp;: n’y mets ni mot de passe, ni clé d’API.
+          </p>
+        </header>
+
+        <table class="stacked">
+          <caption>
+            Tout ce que DBB envoie sur internet
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Quand</th>
+              <th scope="col">Quoi</th>
+              <th scope="col">À qui</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">DBB cherche une mise à jour</th>
+              <td data-label="Quoi">Rien de tes fiches</td>
+              <td data-label="À qui">GitHub</td>
+            </tr>
+            <tr>
+              <th scope="row">Tu écris à une IA en ligne</th>
+              <td data-label="Quoi">
+                La fiche ouverte, tes types de fiche, la conversation et les fichiers que tu y
+                joins. Pour une nouvelle fiche, aussi un aperçu des cinq plus proches
+              </td>
+              <td data-label="À qui">L’IA que tu as choisie</td>
+            </tr>
+            <tr>
+              <th scope="row">Tu synchronises tes ordinateurs</th>
+              <td data-label="Quoi">Tes fiches, tes favoris et tes fichiers joints</td>
+              <td data-label="À qui">Ton propre serveur</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section container" id="aussi" aria-labelledby="aussi-titre">
+        <header class="section-head">
+          <h2 id="aussi-titre">DBB sait <mark>aussi…</mark></h2>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet terminal">
+                <p class="lights"><i></i><i></i><i></i></p>
+                <p class="prompt">~ % <i class="cmd">sudo</i> <i class="cmd">certbot</i> <i class="sub">renew</i><b></b></p>
+              </div>
+            </div>
+            <h3>Écrire dans ton terminal</h3>
+            <p>
+              Sur Mac et Windows, le bouton Terminal y place la commande sans la lancer. Sous Linux,
+              elle est prête à coller.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app stack">
+                <p class="source-chip"><b class="pdf">PDF</b> cours-réseau.pdf</p>
+                <p class="source-chip"><b class="image">PNG</b> schéma-osi.png</p>
+                <p class="source-chip"><b class="document">DOCX</b> tp-routage.docx</p>
+              </div>
+            </div>
+            <h3>Joindre tes fichiers</h3>
+            <p>
+              PDF, images, Word ou PowerPoint&nbsp;: <span class="whole">glisse-les</span> sur la
+              fiche, un clic les affiche.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <div class="result">
+                  <div class="result-top">
+                    <span class="kind kind-snippet">Cmd</span>
+                    <span class="result-title">Git : annuler le dernier commit</span>
+                    <svg class="star on" viewBox="0 0 24 24">
+                      <path
+                        d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                      />
+                    </svg>
+                  </div>
+                  <div class="result-snippet">git reset --soft HEAD~1 · À quoi ça sert</div>
+                </div>
+              </div>
+            </div>
+            <h3>Garder tes favoris</h3>
+            <p>L’étoile met une fiche de côté. Celle de la barre n’affiche plus que tes favoris.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app network">
+                <span>Mac</span><span>Windows</span><span>Linux</span>
+                <strong>Ton serveur</strong>
+              </div>
+            </div>
+            <h3>Suivre tes ordinateurs</h3>
+            <p>
+              Avec un petit serveur à toi, ils partagent les mêmes fiches.
+              <a href="serveur.html">Le guide, étape par étape</a>
+            </p>
+          </li>
+          <li>
+            <div class="field tile-view glass" aria-hidden="true">
+              <div class="app-shape"><i></i><i></i></div>
+            </div>
+            <h3>S’accorder à ton système</h3>
+            <p>
+              Liquid Glass sur macOS&nbsp;26, fenêtres transparentes sous Windows et Linux, thème
+              clair ou sombre.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet menu">
+                <p class="menu-update">Installer la mise à jour…</p>
+                <p>Nouvelle fiche</p>
+                <p>Réglages…</p>
+              </div>
+            </div>
+            <h3>Se mettre à jour</h3>
+            <p>
+              Une pastille orange annonce chaque nouvelle version. DBB l’installe quand tu le lui
+              demandes.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container" id="installer" aria-labelledby="installer-titre">
+        <header class="section-head">
+          <h2 id="installer-titre">Mac, Windows ou Linux&nbsp;: <mark>choisis le tien.</mark></h2>
+          <p>
+            DBB n’a pas les certificats d’éditeur d’Apple et de Windows, qui sont payants. macOS et
+            Windows vont donc te mettre en garde au premier lancement, une seule fois. Le
+            <a href="https://github.com/ThomasDlv0/dbb-rs">code est public</a>, tu peux le lire.
+          </p>
+          <p class="aside" id="phone-note" hidden>
+            DBB s’installe sur un ordinateur. Ouvre cette page sur le tien pour le télécharger.
+          </p>
+        </header>
+
+        <div class="field pale install">
+          <!-- download.js transforme ces trois blocs en onglets. -->
+          <div class="tabs" id="systems" hidden></div>
+
+          <div class="app sheet system" id="mac" data-name="Mac">
+            <div class="get">
+              <h3>Mac</h3>
+              <p>macOS 11 et plus, Apple Silicon ou Intel</p>
+              <a
+                class="button"
+                data-asset=".dmg"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.5.4/DBB_0.5.4_universal.dmg"
+                >Télécharger pour Mac</a
+              >
+              <p class="file"><span data-file=".dmg">DBB_0.5.4_universal.dmg · 11&nbsp;Mo</span></p>
+            </div>
+            <ol>
+              <li>Ouvre le fichier et glisse DBB dans Applications.</li>
+              <li>
+                Lance DBB. Quand macOS le bloque, ferme le message, puis ouvre
+                <b>Réglages Système</b> → <b>Confidentialité et sécurité</b>. Tout en bas, clique sur
+                <b>Ouvrir quand même</b>.
+                <details>
+                  <summary>Ou avec une commande, dans le Terminal</summary>
+                  <div class="code-block">
+                    <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+                    <button type="button" class="copy-button" data-copy>Copier</button>
+                  </div>
+                </details>
+              </li>
+              <li>Appuie sur <kbd>⌥</kbd> <kbd>Espace</kbd>&nbsp;: la barre s’ouvre.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="windows" data-name="Windows">
+            <div class="get">
+              <h3>Windows</h3>
+              <p>PC 64 bits</p>
+              <a
+                class="button"
+                data-asset="-setup.exe"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.5.4/DBB_0.5.4_x64-setup.exe"
+                >Télécharger pour Windows</a
+              >
+              <p class="file">
+                <span data-file="-setup.exe">DBB_0.5.4_x64-setup.exe · 4,6&nbsp;Mo</span>
+              </p>
+            </div>
+            <ol>
+              <li>Lance le fichier téléchargé.</li>
+              <li>
+                Quand Windows te met en garde, clique sur <b>Informations complémentaires</b>, puis
+                sur <b>Exécuter quand même</b>.
+              </li>
+              <li>Appuie sur <kbd>Alt</kbd> <kbd>Espace</kbd>&nbsp;: la barre s’ouvre.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="linux" data-name="Linux">
+            <div class="get">
+              <h3>Linux</h3>
+              <p>PC 64 bits. L’AppImage se met à jour plus simplement que le .deb.</p>
+              <a
+                class="button"
+                data-asset=".AppImage"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.5.4/DBB_0.5.4_amd64.AppImage"
+                >Télécharger pour Linux</a
+              >
+              <p class="file">
+                <span data-file=".AppImage">DBB_0.5.4_amd64.AppImage · 85&nbsp;Mo</span>
+              </p>
+              <p class="file">
+                <a
+                  data-asset=".deb"
+                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.5.4/DBB_0.5.4_amd64.deb"
+                  >Le .deb</a
+                >
+                pour Debian et Ubuntu
+              </p>
+            </div>
+            <ol>
+              <li>
+                Rends le fichier exécutable&nbsp;:
+                <div class="code-block">
+                  <pre tabindex="0"><code><i class="cmd">chmod</i> +x DBB_*.AppImage</code></pre>
+                  <button type="button" class="copy-button" data-copy>Copier</button>
+                </div>
+              </li>
+              <li>Lance-le.</li>
+              <li>
+                Appuie sur <kbd>Alt</kbd> <kbd>Espace</kbd>&nbsp;: la barre s’ouvre. Avec Wayland,
+                certains bureaux bloquent ce raccourci&nbsp;: crée-en un qui lance <code>dbb</code>.
+              </li>
+            </ol>
+          </div>
+        </div>
+        <p class="aside after">
+          Sauvegardes, IA, désinstallation, soucis&nbsp;: tout est dans
+          <a href="installer.html">la doc d’installation</a>.
+        </p>
+      </section>
+
+      <section class="section container split" id="questions" aria-labelledby="questions-titre">
+        <header class="section-head">
+          <h2 id="questions-titre">Tu te demandes <mark>peut-être…</mark></h2>
+        </header>
+
+        <div class="questions">
+          <details>
+            <summary>Combien coûte DBB&nbsp;?</summary>
+            <p>
+              Rien, DBB est gratuit. Seule une IA en ligne se paie, à l’usage, avec ta propre clé
+              d’API&nbsp;: elle est facultative.
+            </p>
+          </details>
+          <details>
+            <summary>Mon abonnement à ChatGPT ou à Claude suffit-il pour l’IA&nbsp;?</summary>
+            <p>
+              Non. Il faut une clé d’API, qui se paie à l’usage, à part des abonnements. Ou un modèle
+              sur ton ordinateur avec Ollama, sans clé et gratuitement.
+            </p>
+          </details>
+          <details>
+            <summary>Où sont mes fiches, exactement&nbsp;?</summary>
+            <p>
+              Dans un seul fichier, <code>dbb.sqlite3</code>, avec tes fichiers joints à côté, sous
+              leur vrai nom.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd><code>~/Library/Application Support/io.github.thomasdlv0.dbb/</code></dd>
+              <dt>Windows</dt>
+              <dd><code>%APPDATA%\io.github.thomasdlv0.dbb\</code></dd>
+              <dt>Linux</dt>
+              <dd><code>~/.local/share/io.github.thomasdlv0.dbb/</code></dd>
+            </dl>
+          </details>
+          <details>
+            <summary>Puis-je avoir les mêmes fiches sur plusieurs ordinateurs&nbsp;?</summary>
+            <p>
+              Oui, avec un petit serveur à toi.
+              <a href="serveur.html">Son guide</a> donne toutes les commandes pour l’installer. Ensuite, tout se synchronise seul. Sans connexion, DBB
+              marche comme d’habitude et rattrape son retard plus tard.
+            </p>
+          </details>
+          <details>
+            <summary>Et si le raccourci est déjà pris&nbsp;?</summary>
+            <p>Choisis la combinaison que tu veux dans Réglages → Général.</p>
+          </details>
+          <details>
+            <summary>Existe-t-il une version pour téléphone&nbsp;?</summary>
+            <p>Non. DBB est une app de bureau, en français, pour Mac, Windows et Linux.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="app-shape" aria-hidden="true"><i></i><i></i></div>
+        <p class="closing">Appuie, tape, <mark>c’est copié.</mark></p>
+        <a class="button" href="#installer">Télécharger DBB</a>
+        <ul>
+          <li><a href="installer.html">Installer l’app</a></li>
+          <li><a href="serveur.html">Installer le serveur</a></li>
+          <li><a href="https://github.com/ThomasDlv0/dbb-rs">Le code sur GitHub</a></li>
+          <li>
+            <a href="https://github.com/ThomasDlv0/dbb-rs/releases">Toutes les versions</a>
+          </li>
+          <li>
+            <a href="https://github.com/ThomasDlv0/dbb-rs/issues">Signaler un problème</a>
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

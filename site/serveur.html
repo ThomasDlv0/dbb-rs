@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Installer un serveur DBB et synchroniser ses ordinateurs</title>
+    <meta
+      name="description"
+      content="Le guide complet du serveur DBB : adresse, Docker, HTTPS, comptes, connexion de tes ordinateurs, mises à jour, sauvegardes et dépannage. Toutes les commandes à copier."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+    <link rel="icon" href="images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="images/icon-180.png" />
+    <link
+      rel="preload"
+      href="fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="doc.css" />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <script src="common.js" defer></script>
+    <script src="doc.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+
+    <header class="topbar">
+      <a class="brand" href="index.html">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Rubriques">
+        <a href="index.html#fiches">Les fiches</a>
+        <a href="index.html#ia">L’IA</a>
+        <a href="index.html#donnees">Tes données</a>
+        <a href="index.html#questions">Questions</a>
+        <a href="installer.html" aria-current="true">Doc</a>
+      </nav>
+      <a class="button small" href="index.html#installer">Télécharger</a>
+    </header>
+
+    <div class="field doc-head">
+      <div class="container">
+        <h1>Synchroniser <mark>tes ordinateurs</mark></h1>
+        <p>
+          Installe un petit serveur à toi, et tes fiches sont les mêmes partout. Le guide part d’un
+          serveur vide et donne chaque commande.
+        </p>
+        <nav class="doc-tabs" aria-label="Documentation">
+          <a href="installer.html">Installer l’app</a>
+          <a href="serveur.html" aria-current="page">Synchroniser avec ton serveur</a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="container doc">
+      <details class="toc" open>
+        <summary>Sur cette page</summary>
+        <nav aria-label="Sur cette page">
+          <p>Avant de commencer</p>
+          <a href="#principe">Comment ça marche</a>
+          <a href="#besoins">Ce qu’il te faut</a>
+          <p>Installer</p>
+          <a href="#adresse">1. L’adresse</a>
+          <a href="#connexion">2. La connexion au serveur</a>
+          <a href="#outils">3. Docker, nginx, certbot</a>
+          <a href="#dossier">4. Le dossier de DBB</a>
+          <a href="#lancer">5. Le lancement</a>
+          <a href="#https">6. Le HTTPS</a>
+          <a href="#compte">7. Ton compte</a>
+          <a href="#ordinateurs">8. Tes ordinateurs</a>
+          <p>Au quotidien</p>
+          <a href="#comptes">Gérer les comptes</a>
+          <a href="#mise-a-jour">Mettre à jour</a>
+          <a href="#sauvegardes">Sauvegardes</a>
+          <a href="#restaurer">Restaurer</a>
+          <a href="#place">Place et réglages</a>
+          <a href="#soucis">En cas de souci</a>
+          <a href="#securite">Sécurité</a>
+          <a href="#desinstaller">Tout désinstaller</a>
+        </nav>
+      </details>
+
+      <main id="contenu">
+        <section id="principe">
+          <h2>Comment ça marche</h2>
+          <div class="field pale figure" aria-hidden="true">
+            <div class="app network">
+              <span>Mac</span><span>Windows</span><span>Linux</span>
+              <strong>Ton serveur</strong>
+            </div>
+          </div>
+          <ul>
+            <li>
+              Le serveur garde une copie de tes fiches, de tes favoris et de tes fichiers joints. Chaque
+              ordinateur garde aussi la sienne&nbsp;: sans connexion, DBB marche comme d’habitude, et
+              rattrape son retard ensuite.
+            </li>
+            <li>
+              Ce que tu modifies part en quelques secondes. Ce qui vient de tes autres ordinateurs
+              arrive au démarrage, à l’ouverture de la barre de recherche, et toutes les cinq minutes.
+            </li>
+            <li>
+              Si une fiche change à deux endroits à la fois, la modification la plus récente gagne.
+            </li>
+            <li>
+              Tes réglages, tes dernières fiches consultées et les fichiers de plus de 30&nbsp;Mo
+              restent propres à chaque ordinateur.
+            </li>
+          </ul>
+        </section>
+
+        <section id="besoins">
+          <h2>Ce qu’il te faut</h2>
+          <ul>
+            <li>
+              <b>Un serveur Linux</b> joignable depuis internet, par exemple un VPS, avec Debian 12 ou
+              13, ou Ubuntu 24.04. Il lui faut 2&nbsp;Go de mémoire et 5&nbsp;Go de disque
+              libres&nbsp;: il compile DBB lui-même.
+            </li>
+            <li><b>Un accès SSH</b> à ce serveur, avec un utilisateur qui peut faire <code>sudo</code>.</li>
+            <li>
+              <b>Un nom de domaine</b> à toi. Un sous-domaine suffit, comme
+              <code>dbb.exemple.fr</code>. Il est obligatoire&nbsp;: DBB refuse une adresse sans HTTPS.
+            </li>
+            <li>
+              <b>Les ports 80 et 443</b> ouverts. Certains hébergeurs les ferment par défaut&nbsp;: ça
+              se change dans leur console. Si le serveur est chez toi, redirige ces deux ports vers lui
+              dans les réglages de ta box.
+            </li>
+          </ul>
+
+          <form class="field pale adapt" id="adapt" hidden>
+            <h3>Adapte les commandes à ton serveur</h3>
+            <p>Remplis ces trois cases&nbsp;: toutes les commandes de la page suivent.</p>
+            <div class="adapt-fields">
+              <label>
+                Adresse du serveur
+                <input
+                  name="domain"
+                  type="text"
+                  placeholder="dbb.exemple.fr"
+                  pattern="[a-z0-9]([a-z0-9.\-]*[a-z0-9])?\.[a-z]{2,}"
+                  inputmode="url"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </label>
+              <label>
+                Utilisateur SSH
+                <input
+                  name="ssh"
+                  type="text"
+                  placeholder="debian"
+                  pattern="[a-z_][a-z0-9_\-]*"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </label>
+              <label>
+                Ton identifiant DBB
+                <input
+                  name="user"
+                  type="text"
+                  placeholder="camille"
+                  pattern="[a-z0-9][a-z0-9._\-]{1,31}"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </label>
+            </div>
+            <p class="adapt-note">Rien n’est envoyé&nbsp;: ça reste dans ton navigateur.</p>
+          </form>
+        </section>
+
+        <section id="adresse">
+          <h2><span class="step">1</span> Donner une adresse à ton serveur</h2>
+          <p>
+            Chez le vendeur de ton nom de domaine, ouvre la «&nbsp;zone DNS&nbsp;» et ajoute un
+            enregistrement&nbsp;:
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col">Nom</th>
+                <th scope="col">Valeur</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>A</code></td>
+                <td><code data-fill="subdomain">dbb</code></td>
+                <td>l’adresse IP de ton serveur</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Avec Cloudflare, choisis «&nbsp;DNS uniquement&nbsp;» (le nuage gris). Attends quelques
+            minutes, puis vérifie depuis ton ordinateur&nbsp;:
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Sur ton ordinateur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>nslookup <span data-fill="domain">dbb.exemple.fr</span></code></pre>
+          </div>
+          <p>La réponse doit donner l’adresse IP de ton serveur. Ne continue pas avant.</p>
+        </section>
+
+        <section id="connexion">
+          <h2><span class="step">2</span> Se connecter au serveur</h2>
+          <p>
+            Ouvre un terminal (PowerShell sous Windows). Toutes les commandes marquées «&nbsp;Sur le
+            serveur&nbsp;» se tapent ensuite dans cette fenêtre. Copie chaque bloc en entier&nbsp;: il
+            s’arrête de lui-même à la première erreur.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Sur ton ordinateur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>ssh <span data-fill="ssh">debian</span>@<span data-fill="domain">dbb.exemple.fr</span></code></pre>
+          </div>
+          <p>
+            Ton hébergeur ne t’a donné que le compte <code>root</code>&nbsp;? Connecte-toi avec, crée
+            un utilisateur, puis reconnecte-toi avec lui&nbsp;:
+          </p>
+          <div class="code-block" data-optional>
+            <div class="code-head">
+              Sur le serveur, seulement si tu es root
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>apt update &amp;&amp;
+  apt install -y sudo &amp;&amp;
+  adduser <span data-fill="ssh">debian</span> &amp;&amp;
+  usermod -aG sudo <span data-fill="ssh">debian</span></code></pre>
+          </div>
+        </section>
+
+        <section id="outils">
+          <h2><span class="step">3</span> Installer Docker, nginx et certbot</h2>
+          <p>
+            Docker fait tourner DBB et sa base de données. nginx reçoit les visites depuis internet.
+            certbot obtient le certificat HTTPS, gratuit, de Let’s Encrypt.
+          </p>
+          <div class="code-block" data-step="tools">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo apt update &amp;&amp;
+  sudo apt install -y curl git nginx certbot &amp;&amp;
+  curl -fsSL https://get.docker.com | sudo sh &amp;&amp;
+  sudo usermod -aG docker "$USER"</code></pre>
+          </div>
+          <p>
+            La dernière ligne te donne le droit d’utiliser Docker, à partir de ta prochaine connexion.
+            Tape <code>exit</code>, reconnecte-toi comme à l’étape 2, puis vérifie&nbsp;:
+          </p>
+          <div class="code-block" data-step="check-docker">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>docker compose version</code></pre>
+          </div>
+          <p>Un numéro de version s’affiche&nbsp;: tout est prêt.</p>
+        </section>
+
+        <section id="dossier">
+          <h2><span class="step">4</span> Préparer le dossier de DBB</h2>
+          <p>Tout tient dans <code>/srv/dbb</code>. Crée-le et télécharge trois fichiers du projet.</p>
+          <div class="code-block" data-step="folder">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo mkdir -p /srv/dbb /var/www/dbb-acme &amp;&amp;
+  sudo chown "$USER": /srv/dbb &amp;&amp;
+  cd /srv/dbb &amp;&amp;
+  mkdir -p releases backups &amp;&amp;
+  for fichier in compose.yaml deploy.sh nginx-dbb.conf; do
+    curl -fsSLO "https://raw.githubusercontent.com/ThomasDlv0/dbb-rs/<span data-version>v0.5.4</span>/deploy/$fichier"
+  done &amp;&amp;
+  chmod +x deploy.sh</code></pre>
+          </div>
+          <p>
+            Puis crée le mot de passe de la base de données. Il est tiré au hasard et reste sur le
+            serveur&nbsp;: tu n’auras jamais à le taper.
+          </p>
+          <div class="code-block" data-step="secret">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" <span data-version>v0.5.4</span> &gt; .env &amp;&amp;
+  chmod 600 .env</code></pre>
+          </div>
+          <p class="callout">
+            <b>Une seule fois.</b> Ne relance pas cette commande plus tard&nbsp;: un nouveau mot de
+            passe ne correspondrait plus à la base déjà créée.
+          </p>
+        </section>
+
+        <section id="lancer">
+          <h2><span class="step">5</span> Lancer le serveur</h2>
+          <div class="code-block" data-step="deploy">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>./deploy.sh <span data-version>v0.5.4</span></code></pre>
+          </div>
+          <p>
+            Le script télécharge le code, construit le serveur et le lance. La première fois, il
+            travaille plusieurs minutes sans rien afficher&nbsp;: c’est normal. À la fin, il liste
+            trois services, <code>dbb-server-1</code>, <code>dbb-db-1</code> et
+            <code>dbb-backup-1</code>. Vérifie que le serveur répond&nbsp;:
+          </p>
+          <div class="code-block" data-step="check-local">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>curl http://127.0.0.1:14080/api/v1/info</code></pre>
+          </div>
+          <p class="expect">
+            Tu dois voir
+            <code>{"name":"dbb","version":"<span data-version="number">0.5.4</span>","api":1}</code>
+          </p>
+          <p>
+            Pour l’instant, il ne répond que sur le serveur lui-même. L’étape suivante l’ouvre à
+            internet, en HTTPS.
+          </p>
+        </section>
+
+        <section id="https">
+          <h2><span class="step">6</span> Passer en HTTPS</h2>
+          <h3>Ouvrir la porte à Let’s Encrypt</h3>
+          <p>
+            Let’s Encrypt vérifie que l’adresse t’appartient en visitant ton serveur. Cette première
+            configuration de nginx sert à ça.
+          </p>
+          <div class="code-block" data-step="http">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
+  sed 's/dbb.exemple.fr/<span data-fill="domain">dbb.exemple.fr</span>/g; /^# HTTPS/,$d' nginx-dbb.conf | sudo tee /etc/nginx/sites-available/dbb &gt; /dev/null &amp;&amp;
+  sudo ln -sf /etc/nginx/sites-available/dbb /etc/nginx/sites-enabled/dbb &amp;&amp;
+  sudo nginx -t &amp;&amp;
+  sudo systemctl reload nginx</code></pre>
+          </div>
+          <p class="expect">Tu dois voir <code>test is successful</code></p>
+
+          <h3>Obtenir le certificat</h3>
+          <p>
+            certbot demande ton adresse e-mail et ton accord avec les conditions de Let’s Encrypt.
+          </p>
+          <div class="code-block" data-step="certificate">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo certbot certonly --webroot -w /var/www/dbb-acme -d <span data-fill="domain">dbb.exemple.fr</span> --deploy-hook "systemctl reload nginx"</code></pre>
+          </div>
+          <p>
+            Il se renouvelle ensuite tout seul. La fin de la commande recharge nginx à chaque fois,
+            pour qu’il prenne le nouveau certificat.
+          </p>
+
+          <h3>Activer le HTTPS</h3>
+          <div class="code-block" data-step="https">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sed 's/dbb.exemple.fr/<span data-fill="domain">dbb.exemple.fr</span>/g' nginx-dbb.conf | sudo tee /etc/nginx/sites-available/dbb &gt; /dev/null &amp;&amp;
+  sudo nginx -t &amp;&amp;
+  sudo systemctl reload nginx</code></pre>
+          </div>
+          <p>Vérifie maintenant depuis ton ordinateur, comme le fera DBB&nbsp;:</p>
+          <div class="code-block" data-step="check-https">
+            <div class="code-head">
+              Sur ton ordinateur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>curl https://<span data-fill="domain">dbb.exemple.fr</span>/api/v1/info</code></pre>
+          </div>
+          <p class="expect">
+            Tu dois voir la même réponse qu’à l’étape 5&nbsp;:
+            <code>{"name":"dbb",…}</code>
+          </p>
+          <p>Et vérifie que le renouvellement marchera&nbsp;:</p>
+          <div class="code-block" data-step="renew">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo certbot renew --dry-run</code></pre>
+          </div>
+        </section>
+
+        <section id="compte">
+          <h2><span class="step">7</span> Créer ton compte</h2>
+          <p>
+            Personne ne peut s’inscrire tout seul&nbsp;: les comptes se créent ici. L’identifiant fait
+            2 à 32 caractères, en minuscules, chiffres, points ou tirets. Le mot de passe en fait au
+            moins 10, et il est demandé deux fois sans s’afficher.
+          </p>
+          <div class="code-block" data-step="account">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb
+docker compose exec server dbb-server user add <span data-fill="user">camille</span></code></pre>
+          </div>
+        </section>
+
+        <section id="ordinateurs">
+          <h2><span class="step">8</span> Connecter tes ordinateurs</h2>
+          <p>Sur chacun, <a href="installer.html">DBB installé</a>&nbsp;:</p>
+          <ol class="walk">
+            <li>Ouvre <b>Réglages</b> → <b>Synchro</b>.</li>
+            <li>
+              Écris l’adresse du serveur,
+              <code>https://<span data-fill="domain">dbb.exemple.fr</span></code>, ton identifiant et
+              ton mot de passe.
+            </li>
+            <li>
+              Clique sur <b>Se connecter</b>. L’onglet affiche «&nbsp;Synchronisé à l’instant&nbsp;».
+            </li>
+          </ol>
+          <p>
+            Au premier échange, les fiches de cet ordinateur rejoignent ton compte et celles du compte
+            arrivent ici. Rien n’est effacé&nbsp;: les deux se mélangent.
+          </p>
+          <p>
+            Pour essayer, écris une fiche sur un ordinateur, puis ouvre la barre sur un autre&nbsp;:
+            elle y est.
+          </p>
+        </section>
+
+        <section id="comptes">
+          <h2>Gérer les comptes</h2>
+          <p>Un même serveur peut servir à plusieurs personnes&nbsp;: chaque compte a ses fiches.</p>
+          <div class="code-block" data-step="list">
+            <div class="code-head">
+              Voir les comptes, leurs fiches et leurs ordinateurs
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb
+docker compose exec server dbb-server user list</code></pre>
+          </div>
+          <div class="code-block" data-step="password">
+            <div class="code-head">
+              Changer un mot de passe
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>docker compose exec server dbb-server user passwd <span data-fill="user">camille</span></code></pre>
+          </div>
+          <p>
+            Changer le mot de passe déconnecte tous les ordinateurs du compte. C’est aussi ce qu’il
+            faut faire si tu perds un ordinateur.
+          </p>
+          <div class="code-block" data-step="delete" data-last>
+            <div class="code-head">
+              Supprimer un compte et ses fiches du serveur, définitivement
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>docker compose exec server dbb-server user delete <span data-fill="user">camille</span> --yes</code></pre>
+          </div>
+        </section>
+
+        <section id="mise-a-jour">
+          <h2>Mettre à jour</h2>
+          <p>
+            L’app se met à jour toute seule, pas le serveur. Un serveur un peu ancien continue de
+            synchroniser les fiches, mais il ignore ce qu’il ne connaît pas encore&nbsp;: l’onglet
+            Synchro te le dit. Fais d’abord une sauvegarde, puis lance le script avec la version
+            voulue.
+          </p>
+          <div class="code-block" data-step="update">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
+  docker compose exec -T db pg_dump -U dbb -d dbb --no-owner | gzip &gt; backups/avant-mise-a-jour.sql.gz &amp;&amp;
+  ./deploy.sh <span data-version>v0.5.4</span></code></pre>
+          </div>
+          <p>
+            Les versions sont sur
+            <a href="https://github.com/ThomasDlv0/dbb-rs/releases">GitHub</a>. La synchro s’arrête
+            quelques secondes, le temps du redémarrage&nbsp;: tes ordinateurs reprennent seuls.
+          </p>
+        </section>
+
+        <section id="sauvegardes">
+          <h2>Sauvegardes</h2>
+          <p>Le serveur en fait une à son lancement, puis chaque jour, et garde les 14 dernières.</p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">Quoi</th>
+                <th scope="col">Où, dans /srv/dbb</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Les comptes, les fiches et les favoris</th>
+                <td data-label="Où"><code>backups/dbb-AAAA-MM-JJ.sql.gz</code></td>
+              </tr>
+              <tr>
+                <th scope="row">Les fichiers joints</th>
+                <td data-label="Où"><code>data/snapshots/AAAA-MM-JJ</code></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Elles sont sur le même disque&nbsp;: si le serveur disparaît, elles aussi. Garde une copie
+            ailleurs, de temps en temps. Prépare-la sur le serveur&nbsp;:
+          </p>
+          <div class="code-block" data-step="archive">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo tar -C /srv/dbb -czf ~/dbb-sauvegarde.tar.gz backups data/files &amp;&amp;
+  sudo chown "$USER": ~/dbb-sauvegarde.tar.gz</code></pre>
+          </div>
+          <p>Puis récupère-la&nbsp;:</p>
+          <div class="code-block">
+            <div class="code-head">
+              Sur ton ordinateur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>scp <span data-fill="ssh">debian</span>@<span data-fill="domain">dbb.exemple.fr</span>:dbb-sauvegarde.tar.gz .</code></pre>
+          </div>
+        </section>
+
+        <section id="restaurer">
+          <h2>Restaurer une sauvegarde</h2>
+          <p>
+            Cette opération remplace tout ce que le serveur contient par la sauvegarde. Choisis sa
+            date&nbsp;:
+          </p>
+          <div class="code-block" data-step="choose">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb
+ls backups</code></pre>
+          </div>
+          <p>Remplace le nom du fichier par le tien, puis lance&nbsp;:</p>
+          <div class="code-block" data-step="restore">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>docker compose stop server &amp;&amp;
+  docker compose exec db dropdb -U dbb dbb &amp;&amp;
+  docker compose exec db createdb -U dbb dbb &amp;&amp;
+  gunzip -c backups/dbb-2026-12-25.sql.gz | docker compose exec -T db psql -q -U dbb -d dbb &amp;&amp;
+  docker compose start server</code></pre>
+          </div>
+          <p>Si des fichiers joints manquent, remets aussi ceux du même jour&nbsp;:</p>
+          <div class="code-block" data-step="restore-files">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo cp -a data/snapshots/2026-12-25/. data/files/</code></pre>
+          </div>
+          <p>
+            Tes ordinateurs se resynchronisent seuls. Seul un ordinateur connecté après la sauvegarde
+            doit se reconnecter. Une fiche écrite depuis reste sur les ordinateurs qui l’avaient, mais le
+            serveur ne la connaît plus&nbsp;: modifie-la pour la lui renvoyer.
+          </p>
+          <h3>Changer de serveur</h3>
+          <p>
+            Suis les étapes 1 à 6 sur le nouveau, copie-y l’archive, extrais-la dans
+            <code>/srv/dbb</code>, puis restaure la base comme ci-dessus. Tes comptes et leurs
+            connexions reviennent avec&nbsp;: si l’adresse ne change pas, tes ordinateurs ne verront
+            rien.
+          </p>
+          <div class="code-block" data-step="extract">
+            <div class="code-head">
+              Sur le nouveau serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>sudo tar -C /srv/dbb -xzf ~/dbb-sauvegarde.tar.gz</code></pre>
+          </div>
+        </section>
+
+        <section id="place">
+          <h2>Place et réglages</h2>
+          <p>
+            Chaque compte a droit à 5&nbsp;Go de fichiers joints. Pour changer cette limite, ici à
+            20&nbsp;Go, crée un fichier à côté&nbsp;: <code>compose.yaml</code>, lui, est remplacé à
+            chaque mise à jour.
+          </p>
+          <div class="code-block" data-step="quota" data-plain>
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb
+cat > compose.override.yaml &lt;&lt; 'FIN'
+services:
+  server:
+    environment:
+      DBB_QUOTA_MB: "20480"
+FIN
+docker compose up -d</code></pre>
+          </div>
+          <p>
+            Chaque construction laisse aussi des fichiers de travail, plusieurs gigaoctets au fil des
+            versions. Tu peux les effacer sans risque&nbsp;:
+          </p>
+          <div class="code-block" data-step="prune">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>docker builder prune -f</code></pre>
+          </div>
+        </section>
+
+        <section id="soucis">
+          <h2>En cas de souci</h2>
+          <p>Deux commandes disent presque tout&nbsp;: l’état des services, et le journal du serveur.</p>
+          <div class="code-block" data-step="logs">
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
+  docker compose ps &amp;&amp;
+  docker compose logs --tail 50 server</code></pre>
+          </div>
+
+          <h3>Pendant l’installation</h3>
+          <div class="questions">
+            <details>
+              <summary>«&nbsp;permission denied&nbsp;» avec Docker</summary>
+              <p>
+                Ton droit d’utiliser Docker ne s’applique qu’à la connexion suivante. Tape
+                <code>exit</code>, puis reconnecte-toi.
+              </p>
+            </details>
+            <details>
+              <summary>La construction n’en finit pas, ou s’arrête avec «&nbsp;Killed&nbsp;»</summary>
+              <p>
+                Le serveur manque de mémoire&nbsp;: avec 1&nbsp;Go, il rame sans aboutir. Ajoute-lui
+                2&nbsp;Go de mémoire d’échange, puis relance <code>./deploy.sh</code>.
+              </p>
+              <div class="code-block" data-optional>
+                <div class="code-head">
+                  Sur le serveur
+                  <button type="button" class="copy-button" data-copy>Copier</button>
+                </div>
+                <pre tabindex="0"><code>sudo fallocate -l 2G /swapfile &amp;&amp;
+  sudo chmod 600 /swapfile &amp;&amp;
+  sudo mkswap /swapfile &amp;&amp;
+  sudo swapon /swapfile &amp;&amp;
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab</code></pre>
+              </div>
+            </details>
+            <details>
+              <summary>certbot échoue</summary>
+              <p>
+                Let’s Encrypt n’arrive pas à visiter ton serveur. Vérifie que <code>nslookup</code>
+                donne la bonne adresse IP (étape 1), que le port 80 est ouvert chez ton hébergeur, et
+                que <code>sudo nginx -t</code> réussit. Si un pare-feu tourne sur le serveur,
+                ouvre-lui les deux ports&nbsp;: <code>sudo ufw allow 80,443/tcp</code>.
+              </p>
+            </details>
+            <details>
+              <summary>nginx&nbsp;: «&nbsp;Address family not supported by protocol&nbsp;»</summary>
+              <p>
+                Ton serveur n’a pas d’IPv6. Retire les lignes qui l’utilisent, après chaque étape qui
+                écrit la configuration&nbsp;:
+              </p>
+              <div class="code-block" data-optional>
+                <div class="code-head">
+                  Sur le serveur
+                  <button type="button" class="copy-button" data-copy>Copier</button>
+                </div>
+                <pre tabindex="0"><code>sudo sed -i '/\[::\]/d' /etc/nginx/sites-available/dbb &amp;&amp;
+  sudo nginx -t &amp;&amp;
+  sudo systemctl reload nginx</code></pre>
+              </div>
+            </details>
+          </div>
+
+          <h3>Dans l’app</h3>
+          <div class="questions">
+            <details>
+              <summary>«&nbsp;Pas de serveur DBB à l’adresse…&nbsp;»</summary>
+              <p>
+                Ouvre
+                <code>https://<span data-fill="domain">dbb.exemple.fr</span>/api/v1/info</code> dans un
+                navigateur. Une page «&nbsp;502 Bad Gateway&nbsp;» veut dire que nginx marche mais pas
+                DBB&nbsp;: lance <code>docker compose up -d</code> dans <code>/srv/dbb</code>. Une
+                erreur de certificat ramène à l’étape 6. Aucune réponse du tout, aux étapes 1 et 6.
+              </p>
+            </details>
+            <details>
+              <summary>«&nbsp;Identifiant ou mot de passe incorrect&nbsp;»</summary>
+              <p>
+                L’identifiant s’écrit en minuscules. Après dix essais ratés, le serveur fait attendre un
+                quart d’heure. Mot de passe oublié&nbsp;? <a href="#comptes">Changes-en</a>.
+              </p>
+            </details>
+            <details>
+              <summary>«&nbsp;Cet ordinateur n’est plus connecté&nbsp;»</summary>
+              <p>
+                Le mot de passe du compte a changé, ou l’ordinateur a été déconnecté. Reconnecte-toi
+                dans <b>Réglages</b> → <b>Synchro</b>&nbsp;: tes fiches sont toujours là.
+              </p>
+            </details>
+            <details>
+              <summary>Un fichier joint n’arrive pas sur les autres ordinateurs</summary>
+              <p>
+                Au-dessus de 30&nbsp;Mo, il reste sur l’ordinateur où tu l’as ajouté. Sinon, le compte
+                est peut-être plein&nbsp;: regarde avec <code>user list</code>, puis
+                <a href="#place">augmente la limite</a>.
+              </p>
+            </details>
+            <details>
+              <summary>Les favoris ou les fichiers restent sur cet ordinateur</summary>
+              <p>
+                Ton serveur est trop ancien&nbsp;: les fichiers joints demandent la version 0.4.8, et
+                les favoris la 0.5.2. <a href="#mise-a-jour">Mets-le à jour</a>, tout partira ensuite.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <section id="securite">
+          <h2>Sécurité</h2>
+          <ul>
+            <li>
+              Les échanges passent en HTTPS, et la base de données n’est jamais exposée à internet.
+            </li>
+            <li>
+              Les mots de passe ne sont pas enregistrés, seulement leur empreinte. Même chose pour les
+              connexions de tes ordinateurs.
+            </li>
+            <li>
+              Les fiches, elles, sont lisibles sur le serveur&nbsp;: elles ne sont pas chiffrées. Celui
+              qui l’administre peut les lire. N’y mets ni mot de passe, ni clé d’API.
+            </li>
+            <li>
+              Mets aussi le système à jour de temps en temps&nbsp;:
+              <code>sudo apt update &amp;&amp; sudo apt upgrade</code>.
+            </li>
+          </ul>
+          <p>
+            Tu veux lire tes fiches depuis une autre app&nbsp;? L’API du serveur est décrite dans
+            <a
+              href="https://github.com/ThomasDlv0/dbb-rs/blob/main/docs/lifeos-recuperer-les-fiches-dbb.md"
+              >un exemple complet</a
+            >.
+          </p>
+        </section>
+
+        <section id="desinstaller">
+          <h2>Tout désinstaller</h2>
+          <p>
+            Tes ordinateurs gardent leurs fiches. Déconnecte-les d’abord, dans <b>Réglages</b> →
+            <b>Synchro</b> → <b>Se déconnecter</b>. Ensuite, la dernière commande efface les fiches et
+            les sauvegardes du serveur, <b>définitivement</b>.
+          </p>
+          <div class="code-block" data-step="remove" data-last>
+            <div class="code-head">
+              Sur le serveur
+              <button type="button" class="copy-button" data-copy>Copier</button>
+            </div>
+            <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
+  docker compose down &amp;&amp;
+  sudo rm /etc/nginx/sites-enabled/dbb /etc/nginx/sites-available/dbb &amp;&amp;
+  sudo systemctl reload nginx &amp;&amp;
+  sudo certbot delete --cert-name <span data-fill="domain">dbb.exemple.fr</span> &amp;&amp;
+  cd ~ &amp;&amp;
+  sudo rm -rf /srv/dbb /var/www/dbb-acme</code></pre>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <ul>
+          <li><a href="index.html">Accueil</a></li>
+          <li><a href="installer.html">Installer l’app</a></li>
+          <li><a href="https://github.com/ThomasDlv0/dbb-rs">Le code sur GitHub</a></li>
+          <li>
+            <a href="https://github.com/ThomasDlv0/dbb-rs/issues">Signaler un problème</a>
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
