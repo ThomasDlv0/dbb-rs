@@ -5,7 +5,7 @@ les ordinateurs. Il tourne dans Docker, derrière nginx qui s'occupe du HTTPS, e
 n'écoute qu'en local (`127.0.0.1:14080`).
 
 Ce résumé s'adresse à qui connaît déjà Docker et nginx. Le guide complet, d'un serveur vide aux
-ordinateurs connectés, est la page `site/serveur.html`.
+ordinateurs connectés, est [sur le site](https://thomasdlv0.github.io/dbb-rs/serveur.html).
 
 | Fichier | Rôle |
 | --- | --- |
