@@ -4,6 +4,9 @@ Le serveur garde les fiches de chaque compte dans PostgreSQL et les synchronise 
 les ordinateurs. Il tourne dans Docker, derrière nginx qui s'occupe du HTTPS, et
 n'écoute qu'en local (`127.0.0.1:14080`).
 
+Ce résumé s'adresse à qui connaît déjà Docker et nginx. Le guide complet, d'un serveur vide aux
+ordinateurs connectés, est la page `site/serveur.html`.
+
 | Fichier | Rôle |
 | --- | --- |
 | `compose.yaml` | le serveur, sa base PostgreSQL et la sauvegarde quotidienne |
@@ -33,8 +36,12 @@ HTTP (port 80), obtenir le certificat, puis ajouter le bloc HTTPS. À chaque ét
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/dbb /etc/nginx/sites-enabled/dbb
-sudo certbot certonly --webroot -w /var/www/dbb-acme -d dbb.exemple.fr
+sudo certbot certonly --webroot -w /var/www/dbb-acme -d dbb.exemple.fr \
+  --deploy-hook "systemctl reload nginx"
 ```
+
+Sans ce `--deploy-hook`, nginx garde l'ancien certificat après un renouvellement, jusqu'à son
+prochain rechargement.
 
 ## Comptes
 
@@ -62,8 +69,8 @@ Une fois une version publiée sur GitHub (tag `vX.Y.Z`) :
 ## Sauvegardes
 
 Les fichiers joints aux fiches (sources) sont dans `data/files`, un dossier par compte :
-30 Mo au plus par fichier et 5 Go par compte (`DBB_QUOTA_MB` dans `compose.yaml` pour
-changer). Le service `backup` en garde chaque jour une copie dans `data/snapshots`, faite de
+30 Mo au plus par fichier et 5 Go par compte. Pour changer cette limite, mets `DBB_QUOTA_MB`
+dans un `compose.override.yaml` à côté : `deploy.sh` remplace `compose.yaml`, pas lui. Le service `backup` en garde chaque jour une copie dans `data/snapshots`, faite de
 liens vers les mêmes fichiers : elle ne prend de place que pour ce qui a été supprimé depuis.
 
 Il écrit aussi chaque jour `backups/dbb-AAAA-MM-JJ.sql.gz` et garde les 14 derniers jours. Pour restaurer dans une base vide :
