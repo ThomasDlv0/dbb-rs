@@ -2143,6 +2143,10 @@ td:last-child {
   padding-top: 24px;
 }
 
+.footer-end p a {
+  color: inherit;
+}
+
 /* Le même choix que dans les Réglages de l'app : un drapeau, un nom, et la langue de la page en relief. */
 .language-choice {
   display: flex;

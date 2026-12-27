@@ -321,7 +321,7 @@
   cd /srv/dbb &amp;&amp;
   mkdir -p releases backups &amp;&amp;
   for file in compose.yaml deploy.sh nginx-dbb.conf; do
-    curl -fsSLO "https://raw.githubusercontent.com/ThomasDlv0/dbb-rs/<span data-version>v0.6.0</span>/deploy/$file"
+    curl -fsSLO "https://raw.githubusercontent.com/ThomasDlv0/dbb-rs/<span data-version>v0.6.1</span>/deploy/$file"
   done &amp;&amp;
   chmod +x deploy.sh</code></pre>
           </div>
@@ -334,7 +334,7 @@
               On the server
               <button type="button" class="copy-button" data-copy>Copy</button>
             </div>
-            <pre tabindex="0"><code>printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" <span data-version>v0.6.0</span> &gt; .env &amp;&amp;
+            <pre tabindex="0"><code>printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" <span data-version>v0.6.1</span> &gt; .env &amp;&amp;
   chmod 600 .env</code></pre>
           </div>
           <p class="callout">
@@ -350,7 +350,7 @@
               On the server
               <button type="button" class="copy-button" data-copy>Copy</button>
             </div>
-            <pre tabindex="0"><code>./deploy.sh <span data-version>v0.6.0</span></code></pre>
+            <pre tabindex="0"><code>./deploy.sh <span data-version>v0.6.1</span></code></pre>
           </div>
           <p>
             The script downloads the code, builds the server and starts it. The first time, it works
@@ -367,7 +367,7 @@
           </div>
           <p class="expect">
             You should see
-            <code>{"name":"dbb","version":"<span data-version="number">0.6.0</span>","api":1}</code>
+            <code>{"name":"dbb","version":"<span data-version="number">0.6.1</span>","api":1}</code>
           </p>
           <p>
             For now, it only responds on the server itself. The next step opens it to the internet,
@@ -528,7 +528,7 @@ docker compose exec server dbb-server user list</code></pre>
             </div>
             <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
   docker compose exec -T db pg_dump -U dbb -d dbb --no-owner | gzip &gt; backups/before-update.sql.gz &amp;&amp;
-  ./deploy.sh <span data-version>v0.6.0</span></code></pre>
+  ./deploy.sh <span data-version>v0.6.1</span></code></pre>
           </div>
           <p>
             The versions are on <a href="https://github.com/ThomasDlv0/dbb-rs/releases">GitHub</a>.
@@ -861,7 +861,10 @@ docker compose up -d</code></pre>
           </nav>
         </div>
         <div class="footer-end">
-          <p>DBB is free, and its code is public.</p>
+          <p>
+            DBB is free and open source, under the
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT license</a>.
+          </p>
           <nav class="language-choice" aria-label="Language">
             <a href="server.html" lang="en" hreflang="en" aria-current="true"
               ><img src="images/flag-en.svg" width="22" height="22" alt="" />English</a
