@@ -34,7 +34,7 @@ pub(super) fn body(model: &AiModel, system: &str, request: &AiRequest) -> Value 
     };
     // DeepSeek garantit du JSON, mais pas sa forme : les consignes la décrivent.
     let system = if deepseek {
-        format!("{system}{PROMPT_JSON}")
+        format!("{system}{}", PROMPT_JSON.get())
     } else {
         system.to_string()
     };
@@ -162,19 +162,30 @@ fn text_of(content: &Value) -> String {
 
 pub(super) fn parse(text: &str, model: &AiModel) -> Result<Answer, String> {
     let name = model.provider.label();
-    let response: Response =
-        serde_json::from_str(text).map_err(|_| format!("Réponse inattendue de l'API {name}."))?;
-    let no_answer = || format!("{name} n'a pas répondu : réessaie.");
+    let response: Response = serde_json::from_str(text).map_err(|_| {
+        tf!(
+            "Réponse inattendue de l'API {name}.",
+            "Unexpected response from the {name} API."
+        )
+    })?;
+    let no_answer = || {
+        tf!(
+            "{name} n'a pas répondu : réessaie.",
+            "{name} didn't reply: try again."
+        )
+    };
     let choice = response.choices.into_iter().next().ok_or_else(no_answer)?;
     let reason = choice.finish_reason.as_deref().unwrap_or_default();
     if choice.message.refusal.is_some() || reason == "content_filter" {
-        return Err(format!(
-            "{name} a refusé de traiter ce texte. Retire les passages sensibles ou reformule."
+        return Err(tf!(
+            "{name} a refusé de traiter ce texte. Retire les passages sensibles ou reformule.",
+            "{name} declined to process this text. Remove the sensitive parts or rephrase it."
         ));
     }
     if matches!(reason, "length" | "model_length") {
-        return Err(format!(
-            "La réponse de {name} a été coupée : raccourcis le texte et réessaie."
+        return Err(tf!(
+            "La réponse de {name} a été coupée : raccourcis le texte et réessaie.",
+            "{name}'s reply was cut off: shorten the text and try again."
         ));
     }
     // DeepSeek remplace par des espaces ce qui n'est pas du JSON.

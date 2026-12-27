@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use dbb_store::Store;
 use dbb_types::{
-    ApiError, FavoritesRequest, FavoritesResponse, LoginRequest, LoginResponse, ServerInfo,
+    t, tf, ApiError, FavoritesRequest, FavoritesResponse, LoginRequest, LoginResponse, ServerInfo,
     SourcesRequest, SourcesResponse, SyncRequest, SyncResponse, SyncStatus, SOURCE_SYNC_MAX_BYTES,
     SYNC_API_VERSION, SYNC_BATCH,
 };
@@ -26,10 +26,9 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::secrets;
 use crate::sources::{self, SourceFiles, SOURCES_EVENT};
 use crate::state::AppState;
-use crate::tray;
+use crate::{secrets, server_messages, tray};
 
 /// Réglages de la synchronisation (dans la base locale).
 const SERVER_SETTING: &str = "sync_server";
@@ -356,15 +355,21 @@ async fn exchange_sources(
             }
         };
         if sources::content_hash(&bytes) != source.hash {
-            outcome.problem = Some(format!(
+            outcome.problem = Some(tf!(
                 "« {} » est arrivé abîmé : il sera redemandé au prochain échange.",
+                "“{}” arrived damaged: it will be requested again at the next sync.",
                 source.name
             ));
             continue;
         }
         let written = files
             .write(&source.id, &source.name, &bytes)
-            .map_err(|err| SyncError::Failed(format!("Impossible de ranger un fichier : {err}")))?;
+            .map_err(|err| {
+                SyncError::Failed(tf!(
+                    "Impossible de ranger un fichier : {err}",
+                    "Couldn't store a file: {err}"
+                ))
+            })?;
         sources::mark_downloaded(&files.path(source));
         lock(store)?.set_source_file(&source.id, &written)?;
         outcome.sources_changed = true;
@@ -418,9 +423,15 @@ async fn exchange_with(
 }
 
 fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, SyncError> {
-    store
-        .lock()
-        .map_err(|_| SyncError::Failed("La base locale est bloquée : relance DBB.".into()))
+    store.lock().map_err(|_| {
+        SyncError::Failed(
+            t!(
+                "La base locale est bloquée : relance DBB.",
+                "The local database is locked: restart DBB."
+            )
+            .into(),
+        )
+    })
 }
 
 /// La dernière révision reçue du serveur, pour les fiches, les sources ou les favoris.
@@ -440,18 +451,29 @@ pub async fn login(
 ) -> Result<SyncStatus, String> {
     let server = normalize_server(server)?;
     if username.trim().is_empty() || password.is_empty() {
-        return Err("Indique ton identifiant et ton mot de passe.".into());
+        return Err(t!(
+            "Indique ton identifiant et ton mot de passe.",
+            "Enter your username and password."
+        )
+        .into());
     }
     let client = client().map_err(String::from)?;
-    let info: ServerInfo = get(&client, &server, "/api/v1/info")
-        .await
-        .map_err(|_| format!("Pas de serveur DBB à l'adresse {server}."))?;
+    let info: ServerInfo = get(&client, &server, "/api/v1/info").await.map_err(|_| {
+        tf!(
+            "Pas de serveur DBB à l'adresse {server}.",
+            "No DBB server at {server}."
+        )
+    })?;
     if info.name != "dbb" {
-        return Err(format!("Pas de serveur DBB à l'adresse {server}."));
+        return Err(tf!(
+            "Pas de serveur DBB à l'adresse {server}.",
+            "No DBB server at {server}."
+        ));
     }
     if info.api != SYNC_API_VERSION {
-        return Err(format!(
+        return Err(tf!(
             "Le serveur (version {}) n'est pas compatible avec cette version de DBB : mets à jour DBB ou le serveur.",
+            "The server (version {}) isn't compatible with this version of DBB: update DBB or the server.",
             info.version
         ));
     }
@@ -536,7 +558,13 @@ impl From<dbb_store::Error> for SyncError {
 }
 
 fn not_connected() -> SyncError {
-    SyncError::Disconnected("Cet ordinateur n'est pas connecté au serveur.".into())
+    SyncError::Disconnected(
+        t!(
+            "Cet ordinateur n'est pas connecté au serveur.",
+            "This computer isn't signed in to the server."
+        )
+        .into(),
+    )
 }
 
 fn client() -> Result<reqwest::Client, SyncError> {
@@ -598,8 +626,15 @@ async fn post_if_known<B: Serialize, R: DeserializeOwned>(
 
 async fn read<R: DeserializeOwned>(response: reqwest::Response) -> Result<R, SyncError> {
     let text = check(response).await?.text().await.map_err(network_error)?;
-    serde_json::from_str(&text)
-        .map_err(|_| SyncError::Failed("Réponse inattendue du serveur.".into()))
+    serde_json::from_str(&text).map_err(|_| {
+        SyncError::Failed(
+            t!(
+                "Réponse inattendue du serveur.",
+                "Unexpected response from the server."
+            )
+            .into(),
+        )
+    })
 }
 
 /// La réponse si le serveur a accepté, sinon son message d'erreur.
@@ -611,8 +646,17 @@ async fn check(response: reqwest::Response) -> Result<reqwest::Response, SyncErr
     let text = response.text().await.map_err(network_error)?;
     let message = serde_json::from_str::<ApiError>(&text)
         .map(|error| error.error)
-        .unwrap_or_else(|_| format!("Erreur du serveur (code {}).", status.as_u16()));
-    if status == reqwest::StatusCode::UNAUTHORIZED && message.contains("reconnecte-toi") {
+        .unwrap_or_else(|_| {
+            tf!(
+                "Erreur du serveur (code {}).",
+                "Server error (code {}).",
+                status.as_u16()
+            )
+        });
+    let disconnected =
+        status == reqwest::StatusCode::UNAUTHORIZED && message.contains("reconnecte-toi");
+    let message = server_messages::translated(message);
+    if disconnected {
         Err(SyncError::Disconnected(message))
     } else {
         Err(SyncError::Failed(message))
@@ -621,9 +665,17 @@ async fn check(response: reqwest::Response) -> Result<reqwest::Response, SyncErr
 
 fn network_error(err: reqwest::Error) -> SyncError {
     SyncError::Failed(if err.is_timeout() {
-        "Le serveur met trop de temps à répondre.".into()
+        t!(
+            "Le serveur met trop de temps à répondre.",
+            "The server is taking too long to respond."
+        )
+        .into()
     } else {
-        "Serveur injoignable : vérifie ta connexion internet.".into()
+        t!(
+            "Serveur injoignable : vérifie ta connexion internet.",
+            "Server unreachable: check your internet connection."
+        )
+        .into()
     })
 }
 
@@ -632,7 +684,7 @@ fn network_error(err: reqwest::Error) -> SyncError {
 fn normalize_server(input: &str) -> Result<String, String> {
     let input = input.trim().trim_end_matches('/');
     if input.is_empty() {
-        return Err("Indique l'adresse du serveur.".into());
+        return Err(t!("Indique l'adresse du serveur.", "Enter the server address.").into());
     }
     let with_scheme = if input.contains("://") {
         input.to_string()
@@ -640,16 +692,22 @@ fn normalize_server(input: &str) -> Result<String, String> {
         format!("https://{input}")
     };
     let url = reqwest::Url::parse(&with_scheme)
-        .map_err(|_| "Adresse du serveur invalide.".to_string())?;
+        .map_err(|_| t!("Adresse du serveur invalide.", "Invalid server address.").to_string())?;
     let host = url.host_str().unwrap_or_default();
     let local = matches!(host, "localhost" | "127.0.0.1" | "[::1]");
     match url.scheme() {
         "https" => {}
         "http" if local => {}
-        _ => return Err("L'adresse du serveur doit commencer par https://.".into()),
+        _ => {
+            return Err(t!(
+                "L'adresse du serveur doit commencer par https://.",
+                "The server address must start with https://."
+            )
+            .into())
+        }
     }
     if url.query().is_some() || url.fragment().is_some() || !url.username().is_empty() {
-        return Err("Adresse du serveur invalide.".into());
+        return Err(t!("Adresse du serveur invalide.", "Invalid server address.").into());
     }
     Ok(url.as_str().trim_end_matches('/').to_string())
 }
@@ -662,7 +720,7 @@ fn device_name() -> String {
         .to_string();
     let name = name.strip_suffix(".local").unwrap_or(&name).to_string();
     if name.is_empty() {
-        "Ordinateur".into()
+        t!("Ordinateur", "Computer").into()
     } else {
         name
     }
@@ -732,6 +790,41 @@ mod tests {
     fn the_device_has_a_name() {
         assert!(!device_name().is_empty());
         assert!(!device_name().ends_with(".local"));
+    }
+
+    /// Le serveur répond en français, quelle que soit la langue de l'app : elle doit reconnaître
+    /// un ordinateur déconnecté, et l'annoncer dans la sienne.
+    #[test]
+    fn a_disconnected_computer_is_told_in_the_language_of_the_app() {
+        async fn refuse() -> (axum::http::StatusCode, axum::Json<ApiError>) {
+            let error = "Cet ordinateur n'est plus connecté : reconnecte-toi dans les Réglages.";
+            let answer = ApiError {
+                error: error.into(),
+            };
+            (axum::http::StatusCode::UNAUTHORIZED, axum::Json(answer))
+        }
+        let ask = || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let server = format!("http://{}", listener.local_addr().unwrap());
+                let app = axum::Router::new().fallback(refuse);
+                tokio::spawn(async move { axum::serve(listener, app).await });
+                let client = client().ok().unwrap();
+                match get::<ServerInfo>(&client, &server, "/api/v1/info").await {
+                    Err(SyncError::Disconnected(message)) => message,
+                    _ => panic!("l'app ne se sait pas déconnectée"),
+                }
+            })
+        };
+        assert!(ask().contains("reconnecte-toi"));
+        assert_eq!(
+            dbb_types::with_lang(dbb_types::Lang::En, ask),
+            "This computer is no longer signed in: sign in again in Settings."
+        );
     }
 
     // -----------------------------------------------------------------------------------

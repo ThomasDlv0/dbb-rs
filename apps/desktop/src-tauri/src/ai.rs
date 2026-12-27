@@ -9,9 +9,9 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{
-    normalize_tags, readable_size, AiAttachment, AiEntry, AiModel, AiProvider, AiReply, AiRequest,
-    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, OllamaModel,
-    ProviderSettings, MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES, OLLAMA_URL,
+    normalize_tags, readable_size, t, tf, AiAttachment, AiEntry, AiModel, AiProvider, AiReply,
+    AiRequest, AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry,
+    OllamaModel, ProviderSettings, Text, MAX_ATTACHMENTS, MAX_ATTACHMENTS_BYTES, OLLAMA_URL,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -22,6 +22,7 @@ use crate::{kinds, secrets};
 mod compatible;
 mod gemini;
 mod ollama;
+mod spoken;
 
 const PROVIDER_SETTING: &str = "ai_provider";
 const OLLAMA_URL_SETTING: &str = "ollama_url";
@@ -34,51 +35,106 @@ const HISTORY_MESSAGE_CHARS: usize = 1_500;
 /// Ce qui est relu du cache d'une API coûte au moins dix fois moins cher.
 const CACHE_DISCOUNT: u64 = 10;
 
-/// Début des consignes données à l'IA. Les types de fiche y sont décrits ensuite, avec les
-/// noms et les modèles choisis dans les réglages (voir [`system_prompt`]).
-const PROMPT_INTRO: &str = "Tu es l'assistant de DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes.";
+/// Début des consignes données à l'IA, dans la langue de l'app. Les types de fiche y sont décrits
+/// ensuite, avec les noms et les modèles choisis dans les réglages (voir [`system_prompt`]).
+const PROMPT_INTRO: Text = Text::new(
+    "Tu es l'assistant de DBB, une base personnelle de fiches techniques : notes de cours, solutions à des problèmes, commandes.",
+    "You are the assistant of DBB, a personal base of technical notes: course notes, fixes for problems, commands.",
+);
 /// Le même début quand des types ont été renommés : ce ne sont plus forcément des fiches
 /// techniques.
-const PROMPT_INTRO_RENAMED: &str = "Tu es l'assistant de DBB, une base personnelle de fiches.";
-const PROMPT_ROLE: &str = r###" Dans l'éditeur d'une fiche, tu discutes en français avec la personne qui l'écrit et tu l'aides à la rédiger. Elle relit tout avant d'enregistrer.
+const PROMPT_INTRO_RENAMED: Text = Text::new(
+    "Tu es l'assistant de DBB, une base personnelle de fiches.",
+    "You are the assistant of DBB, a personal base of notes.",
+);
+const PROMPT_ROLE: Text = Text::new(
+    r###" Dans l'éditeur d'une fiche, tu discutes avec la personne qui l'écrit et tu l'aides à la rédiger. Elle relit tout avant d'enregistrer.
 
 Son message peut contenir des notes brutes à intégrer (message d'erreur, sortie de terminal, échange, notes de cours), une consigne (« ajoute la cause », « plus court », « fais-en une note de cours »), une question, ou un mélange.
 
 Ta réponse :
 - "update" : true si tu modifies la fiche ; false si tu réponds seulement (question, explication, ou demande de précision quand la consigne est ambiguë : mieux vaut une question courte qu'une modification hasardeuse).
 - "reply" : une ou deux phrases, sans Markdown ni formule de politesse : ce que tu as changé, ou ta réponse.
-- Si "update" vaut true : la fiche complète et à jour dans "kind", "title", "tags" et "body". Si "update" vaut false : le type actuel dans "kind", et "title", "tags", "body" vides."###;
-const PROMPT_RULES: &str = r###"Règles :
+- Si "update" vaut true : la fiche complète et à jour dans "kind", "title", "tags" et "body". Si "update" vaut false : le type actuel dans "kind", et "title", "tags", "body" vides."###,
+    r###" In a note's editor, you talk with the person writing it and help them write it. They read everything over before saving.
+
+Their message may contain raw notes to work in (error message, terminal output, conversation, course notes), an instruction (“add the cause”, “shorter”, “make it a course note”), a question, or a mix.
+
+Your reply:
+- "update": true if you change the note; false if you only answer (question, explanation, or a request for details when the instruction is ambiguous: a short question is better than a risky change).
+- "reply": one or two sentences, with no Markdown and no pleasantries: what you changed, or your answer.
+- If "update" is true: the complete, up-to-date note in "kind", "title", "tags" and "body". If "update" is false: the current type in "kind", and empty "title", "tags" and "body"."###,
+);
+/// L'IA répond dans la langue où on lui écrit. Un message d'erreur collé seul n'en dit rien :
+/// c'est alors celle de l'app, sinon une erreur en anglais donnerait toujours une fiche en
+/// anglais. Voir aussi [`spoken`].
+const PROMPT_RULES: Text = Text::new(
+    r###"Règles :
 - Titre court et précis (moins de 80 caractères), avec les mots qu'on taperait pour retrouver la fiche.
 - 2 à 5 tags en minuscules, sans « # » (par exemple : docker, nginx, réseau).
 - Recopie exactement les commandes, chemins, messages d'erreur et noms fournis. N'invente ni commande ni fait ; s'il manque une information importante, dis-le dans "reply".
 - Remplace tout mot de passe, clé d'API, jeton ou autre secret par SECRET_MASQUÉ.
 - Dans "body", uniquement la fiche : pas de phrase d'introduction ni de conclusion.
 - Quand la fiche existe déjà, garde toutes ses informations et sa structure, et ne change que ce qui est demandé.
-- La conversation passée sert de contexte. La fiche actuelle en tient déjà compte, et la personne a pu la retoucher à la main depuis : c'est elle qui fait foi."###;
+- La conversation passée sert de contexte. La fiche actuelle en tient déjà compte, et la personne a pu la retoucher à la main depuis : c'est elle qui fait foi.
+- Écris dans la langue où la personne te parle, quelle qu'elle soit : si son message est en anglais, réponds en anglais et écris la nouvelle fiche en anglais. Un message d'erreur, une sortie de terminal ou du code ne comptent pas : sans autre texte, écris en français. Une fiche déjà écrite garde sa langue, mais "reply" ne la suit pas."###,
+    r###"Rules:
+- Short, precise title (under 80 characters), with the words someone would type to find the note again.
+- 2 to 5 lowercase tags, without “#” (for example: docker, nginx, network).
+- Copy the commands, paths, error messages and names you are given exactly. Never make up a command or a fact; if important information is missing, say so in "reply".
+- Replace any password, API key, token or other secret with HIDDEN_SECRET.
+- In "body", only the note: no introductory or closing sentence.
+- When the note already exists, keep all its information and its structure, and change only what is asked.
+- The past conversation is there for context. The current note already takes it into account, and the person may have edited it by hand since: the note is what counts.
+- Write in the language the person speaks to you in, whichever it is: if their message is in Spanish, reply in Spanish and write the new note in Spanish. An error message, terminal output or code does not count: without any other text, write in English. A note already written keeps its language, but "reply" does not follow it."###,
+);
 
 /// Le format de la réponse, montré dans les consignes aux IA dont l'API ne l'impose pas
 /// (DeepSeek) ou à qui un exemple rend service (les modèles locaux).
-const PROMPT_JSON: &str = r###"
+const PROMPT_JSON: Text = Text::new(
+    r###"
 
 Réponds uniquement par un objet JSON, avec toujours ces six champs, comme dans cet exemple :
-{"update": true, "reply": "J'ai ajouté la cause.", "kind": "fix", "title": "Port 80 déjà utilisé par nginx", "tags": ["nginx", "linux"], "body": "## Problème\n\nnginx ne démarre pas.\n"}"###;
+{"update": true, "reply": "J'ai ajouté la cause.", "kind": "fix", "title": "Port 80 déjà utilisé par nginx", "tags": ["nginx", "linux"], "body": "## Problème\n\nnginx ne démarre pas.\n"}"###,
+    r###"
+
+Reply only with a JSON object, always with these six fields, as in this example:
+{"update": true, "reply": "I added the cause.", "kind": "fix", "title": "Port 80 already used by nginx", "tags": ["nginx", "linux"], "body": "## Problem\n\nnginx won't start.\n"}"###,
+);
 
 /// Ce que l'IA sait d'un type tel qu'à l'origine : à quoi il sert, et comment rédiger son
 /// contenu.
 fn original_kind_guide(kind: EntryKind) -> (&'static str, &'static str) {
     match kind {
         EntryKind::Fix => (
-            "un problème rencontré et sa solution (erreur, panne, bug, configuration).",
-            r###"sections "## Problème", "## Cause" (si elle est connue) et "## Solution", avec les commandes dans des blocs de code (```bash ou le bon langage)."###,
+            t!(
+                "un problème rencontré et sa solution (erreur, panne, bug, configuration).",
+                "a problem that came up and its fix (error, outage, bug, configuration)."
+            ),
+            t!(
+                r###"sections "## Problème", "## Cause" (si elle est connue) et "## Solution", avec les commandes dans des blocs de code (```bash ou le bon langage)."###,
+                r###"sections "## Problem", "## Cause" (if it is known) and "## Fix", with the commands in code blocks (```bash or the right language)."###
+            ),
         ),
         EntryKind::Note => (
-            "une note de cours ou de lecture (notions, définitions, explications).",
-            r###"sections "## Résumé" et "## Points clés" (liste), puis des exemples si c'est utile."###,
+            t!(
+                "une note de cours ou de lecture (notions, définitions, explications).",
+                "a course or reading note (concepts, definitions, explanations)."
+            ),
+            t!(
+                r###"sections "## Résumé" et "## Points clés" (liste), puis des exemples si c'est utile."###,
+                r###"sections "## Summary" and "## Key points" (list), then examples if useful."###
+            ),
         ),
         EntryKind::Snippet => (
-            "une commande ou un extrait de code à retrouver vite.",
-            r###"commence par le bloc de code, puis une section "## À quoi ça sert"."###,
+            t!(
+                "une commande ou un extrait de code à retrouver vite.",
+                "a command or a piece of code to find again quickly."
+            ),
+            t!(
+                r###"commence par le bloc de code, puis une section "## À quoi ça sert"."###,
+                r###"start with the code block, then a "## What it does" section."###
+            ),
         ),
     }
 }
@@ -89,46 +145,62 @@ fn system_prompt(kinds: &Kinds) -> String {
     let renamed = EntryKind::ALL
         .into_iter()
         .any(|kind| kinds.custom(kind).label.is_some());
-    let mut prompt = String::from(if renamed {
+    let intro = if renamed {
         PROMPT_INTRO_RENAMED
     } else {
         PROMPT_INTRO
-    });
-    prompt.push_str(PROMPT_ROLE);
+    };
+    let mut prompt = String::from(intro.get());
+    prompt.push_str(PROMPT_ROLE.get());
 
-    prompt.push_str("\n\nChoisis le type :\n");
+    prompt.push_str(t!("\n\nChoisis le type :\n", "\n\nChoose the type:\n"));
     for kind in EntryKind::ALL {
         let id = kind.as_str();
         match &kinds.custom(kind).label {
-            Some(label) => prompt.push_str(&format!(
-                "- \"{id}\" : « {label} » (le nom que la personne a donné à ce type).\n"
+            Some(label) => prompt.push_str(&tf!(
+                "- \"{id}\" : « {label} » (le nom que la personne a donné à ce type).\n",
+                "- \"{id}\": “{label}” (the name the person gave this type).\n"
             )),
-            None => prompt.push_str(&format!("- \"{id}\" : {}\n", original_kind_guide(kind).0)),
+            None => prompt.push_str(&tf!(
+                "- \"{id}\" : {}\n",
+                "- \"{id}\": {}\n",
+                original_kind_guide(kind).0
+            )),
         }
     }
 
-    prompt.push_str("\nLe contenu (\"body\") est en Markdown :\n");
+    prompt.push_str(t!(
+        "\nLe contenu (\"body\") est en Markdown :\n",
+        "\nThe content (\"body\") is in Markdown:\n"
+    ));
     let mut templates = String::new();
     for kind in EntryKind::ALL {
         let id = kind.as_str();
         match kinds.custom(kind).template.as_deref().map(str::trim_end) {
-            None => prompt.push_str(&format!("- \"{id}\" : {}\n", original_kind_guide(kind).1)),
-            Some("") => prompt.push_str(&format!(
-                "- \"{id}\" : pas de modèle ; organise le contenu au mieux, avec des sections \"## \" si c'est utile.\n"
+            None => prompt.push_str(&tf!(
+                "- \"{id}\" : {}\n",
+                "- \"{id}\": {}\n",
+                original_kind_guide(kind).1
+            )),
+            Some("") => prompt.push_str(&tf!(
+                "- \"{id}\" : pas de modèle ; organise le contenu au mieux, avec des sections \"## \" si c'est utile.\n",
+                "- \"{id}\": no template; organize the content as best you can, with \"## \" sections if useful.\n"
             )),
             Some(template) => {
-                prompt.push_str(&format!(
-                    "- \"{id}\" : suis son modèle, entre les balises <modele type=\"{id}\"> ci-dessous : les mêmes sections, dans le même ordre, remplies avec le contenu. Laisse de côté une section qui n'aurait rien à dire.\n"
+                prompt.push_str(&tf!(
+                    "- \"{id}\" : suis son modèle, entre les balises <modele type=\"{id}\"> ci-dessous : les mêmes sections, dans le même ordre, remplies avec le contenu. Laisse de côté une section qui n'aurait rien à dire.\n",
+                    "- \"{id}\": follow its template, between the <template type=\"{id}\"> tags below: the same sections, in the same order, filled with the content. Leave out a section that would have nothing to say.\n"
                 ));
-                templates.push_str(&format!(
-                    "\n<modele type=\"{id}\">\n{template}\n</modele>\n"
+                templates.push_str(&tf!(
+                    "\n<modele type=\"{id}\">\n{template}\n</modele>\n",
+                    "\n<template type=\"{id}\">\n{template}\n</template>\n"
                 ));
             }
         }
     }
     prompt.push_str(&templates);
     prompt.push('\n');
-    prompt.push_str(PROMPT_RULES);
+    prompt.push_str(PROMPT_RULES.get());
     prompt
 }
 
@@ -145,7 +217,13 @@ fn secret_name(provider: AiProvider) -> Result<&'static str, String> {
         AiProvider::Mistral => secrets::MISTRAL_KEY,
         AiProvider::Deepseek => secrets::DEEPSEEK_KEY,
         AiProvider::Kimi => secrets::KIMI_KEY,
-        AiProvider::Ollama => return Err("Ollama n'a pas besoin de clé d'API.".into()),
+        AiProvider::Ollama => {
+            return Err(t!(
+                "Ollama n'a pas besoin de clé d'API.",
+                "Ollama doesn't need an API key."
+            )
+            .into())
+        }
     })
 }
 
@@ -202,12 +280,20 @@ pub fn save_key(state: &AppState, provider: AiProvider, key: &str) -> Result<(),
         key.starts_with(prefix) && key.len() >= 20 && !key.chars().any(char::is_whitespace);
     if !looks_valid {
         let advice = if prefix.is_empty() {
-            format!("copie-la en entier depuis {}", provider.keys_site())
+            tf!(
+                "copie-la en entier depuis {}",
+                "copy all of it from {}",
+                provider.keys_site()
+            )
         } else {
-            format!("elle doit commencer par « {prefix} »")
+            tf!(
+                "elle doit commencer par « {prefix} »",
+                "it must start with “{prefix}”"
+            )
         };
-        return Err(format!(
+        return Err(tf!(
             "Cette clé ne ressemble pas à une clé d'API {} : {advice}.",
+            "This doesn't look like a {} API key: {advice}.",
             provider.company()
         ));
     }
@@ -233,7 +319,7 @@ pub fn remove_key(state: &AppState, provider: AiProvider) -> Result<(), String> 
 
 pub fn set_model(state: &AppState, provider: AiProvider, model: &str) -> Result<(), String> {
     if provider.uses_key() && !AiModel::of(provider).any(|known| known.id == model) {
-        return Err(format!("Modèle inconnu : {model}"));
+        return Err(tf!("Modèle inconnu : {model}", "Unknown model: {model}"));
     }
     state
         .store()?
@@ -258,8 +344,9 @@ pub async fn ollama_models(state: &AppState) -> Result<Vec<OllamaModel>, String>
 
 fn api_key(provider: AiProvider) -> Result<String, String> {
     secrets::get(secret_name(provider)?)?.ok_or_else(|| {
-        format!(
+        tf!(
             "Ajoute d'abord ta clé d'API {} dans les Réglages.",
+            "First add your {} API key in Settings.",
             provider.label()
         )
     })
@@ -337,12 +424,13 @@ async fn ask_online(
 fn check_files(request: &AiRequest, model: &str, images: bool, pdfs: bool) -> Result<(), String> {
     for (_, file) in attachments(request) {
         let unreadable = match file.kind() {
-            Some(AttachmentKind::Image) if !images => "les images",
-            Some(AttachmentKind::Pdf) if !pdfs => "les PDF",
+            Some(AttachmentKind::Image) if !images => t!("les images", "images"),
+            Some(AttachmentKind::Pdf) if !pdfs => t!("les PDF", "PDFs"),
             _ => continue,
         };
-        return Err(format!(
+        return Err(tf!(
             "{model} ne lit pas {unreadable} (« {} »). Choisis un autre modèle dans les Réglages, ou commence une nouvelle conversation sans ce fichier.",
+            "{model} can't read {unreadable} (“{}”). Choose another model in Settings, or start a new conversation without this file.",
             file.name
         ));
     }
@@ -356,32 +444,40 @@ fn validate(request: &AiRequest) -> Result<(), String> {
         message.role == AiRole::User
             && (!message.text.trim().is_empty() || !message.attachments.is_empty())
     }) else {
-        return Err("Écris d'abord ce que l'IA doit faire, ou colle tes notes.".into());
+        return Err(t!(
+            "Écris d'abord ce que l'IA doit faire, ou colle tes notes.",
+            "First write what the AI should do, or paste your notes."
+        )
+        .into());
     };
     let length = last.text.chars().count();
     if length > MAX_MESSAGE_CHARS {
-        return Err(format!(
-            "Le message est trop long ({length} caractères) : garde l'essentiel, {MAX_MESSAGE_CHARS} caractères au plus."
+        return Err(tf!(
+            "Le message est trop long ({length} caractères) : garde l'essentiel, {MAX_MESSAGE_CHARS} caractères au plus.",
+            "The message is too long ({length} characters): keep the essentials, {MAX_MESSAGE_CHARS} characters at most."
         ));
     }
 
     let files = attachments(request);
     if files.len() > MAX_ATTACHMENTS {
-        return Err(format!(
-            "{MAX_ATTACHMENTS} fichiers joints au plus par conversation : commence une nouvelle conversation."
+        return Err(tf!(
+            "{MAX_ATTACHMENTS} fichiers joints au plus par conversation : commence une nouvelle conversation.",
+            "{MAX_ATTACHMENTS} attached files at most per conversation: start a new conversation."
         ));
     }
     let total: u64 = files.iter().map(|(_, file)| file.size).sum();
     if total > MAX_ATTACHMENTS_BYTES {
-        return Err(format!(
+        return Err(tf!(
             "Les fichiers joints dépassent {} en tout : commence une nouvelle conversation.",
+            "The attached files exceed {} in total: start a new conversation.",
             readable_size(MAX_ATTACHMENTS_BYTES)
         ));
     }
     for (_, file) in files {
         let Some(kind) = file.kind() else {
-            return Err(format!(
+            return Err(tf!(
                 "« {} » : l'IA ne sait pas lire ce fichier.",
+                "“{}”: the AI can't read this file.",
                 file.name
             ));
         };
@@ -392,8 +488,9 @@ fn validate(request: &AiRequest) -> Result<(), String> {
             AttachmentKind::Image | AttachmentKind::Pdf => kind.max_bytes() / 3 * 4 + 8,
         };
         if file.size > kind.max_bytes() || file.data.len() as u64 > max_data {
-            return Err(format!(
+            return Err(tf!(
                 "« {} » est trop gros : {} au plus pour ce genre de fichier.",
+                "“{}” is too big: {} at most for this kind of file.",
                 file.name,
                 readable_size(kind.max_bytes())
             ));
@@ -417,11 +514,18 @@ fn attachments(request: &AiRequest) -> Vec<(usize, &AiAttachment)> {
 /// Présente un fichier joint à l'IA, juste avant son contenu.
 fn attachment_label(request: &AiRequest, index: usize, file: &AiAttachment) -> String {
     let when = if index + 1 == request.messages.len() {
-        "joint au nouveau message"
+        t!("joint au nouveau message", "attached to the new message")
     } else {
-        "joint plus tôt dans la conversation"
+        t!(
+            "joint plus tôt dans la conversation",
+            "attached earlier in the conversation"
+        )
     };
-    format!("Fichier « {} » ({when}) :", file.name)
+    tf!(
+        "Fichier « {} » ({when}) :",
+        "File “{}” ({when}):",
+        file.name
+    )
 }
 
 /// Un fichier texte joint, tel que l'IA le lit.
@@ -468,37 +572,54 @@ fn user_message(request: &AiRequest) -> String {
 
     let recent = &history[history.len().saturating_sub(HISTORY_MESSAGES)..];
     if !recent.is_empty() {
-        message.push_str("Conversation jusqu'ici (messages anciens abrégés) :\n");
+        message.push_str(t!(
+            "Conversation jusqu'ici (messages anciens abrégés) :\n",
+            "Conversation so far (older messages shortened):\n"
+        ));
         for past in recent {
             let speaker = match past.role {
-                AiRole::User => "Utilisateur",
-                AiRole::Assistant => "Toi",
+                AiRole::User => t!("Utilisateur", "User"),
+                AiRole::Assistant => t!("Toi", "You"),
             };
-            message.push_str(&format!("{speaker} : {}\n", abridged(&past.text)));
+            message.push_str(&tf!(
+                "{speaker} : {}\n",
+                "{speaker}: {}\n",
+                abridged(&past.text)
+            ));
         }
         message.push('\n');
     }
 
-    match request
+    let current = request
         .current
         .as_ref()
-        .filter(|current| !current.body.trim().is_empty() || !current.title.trim().is_empty())
-    {
+        .filter(|current| !current.body.trim().is_empty() || !current.title.trim().is_empty());
+    match current {
         Some(current) => message.push_str(&describe_current(current)),
-        None => message.push_str("La fiche est encore vide.\n\n"),
+        None => message.push_str(t!(
+            "La fiche est encore vide.\n\n",
+            "The note is still empty.\n\n"
+        )),
     }
 
     if !request.known.is_empty() {
         message.push_str(&describe_known(&request.known));
     }
 
-    message.push_str("Nouveau message :\n\"\"\"\n");
+    message.push_str(t!("Nouveau message :\n\"\"\"\n", "New message:\n\"\"\"\n"));
     if last.is_empty() {
-        message.push_str("(Pas de texte : seulement les fichiers joints.)");
+        message.push_str(t!(
+            "(Pas de texte : seulement les fichiers joints.)",
+            "(No text: only the attached files.)"
+        ));
     } else {
         message.push_str(last);
     }
     message.push_str("\n\"\"\"");
+    if let Some(reminder) = spoken::reminder(last, current) {
+        message.push_str("\n\n");
+        message.push_str(reminder);
+    }
     message
 }
 
@@ -512,8 +633,9 @@ fn abridged(text: &str) -> String {
 }
 
 fn describe_current(current: &EntryInput) -> String {
-    format!(
+    tf!(
         "Fiche actuelle :\nType : {}\nTitre : {}\nTags : {}\nContenu :\n{}\n\n",
+        "Current note:\nType: {}\nTitle: {}\nTags: {}\nContent:\n{}\n\n",
         current.kind.as_str(),
         current.title.trim(),
         current.tags.join(", "),
@@ -524,7 +646,11 @@ fn describe_current(current: &EntryInput) -> String {
 /// Les fiches proches de la demande, une ligne chacune, et ce que l'IA doit en faire. La
 /// consigne est ici plutôt qu'au début : les autres messages n'en paient pas les tokens.
 fn describe_known(known: &[KnownEntry]) -> String {
-    let mut text = "Fiches déjà enregistrées, les plus proches de la demande :\n".to_string();
+    let mut text = t!(
+        "Fiches déjà enregistrées, les plus proches de la demande :\n",
+        "Notes already saved, the closest to the request:\n"
+    )
+    .to_string();
     for (index, entry) in known.iter().enumerate() {
         text.push_str(&format!("{}. {}", index + 1, entry.title));
         if !entry.tags.is_empty() {
@@ -536,11 +662,18 @@ fn describe_known(known: &[KnownEntry]) -> String {
         text.push('\n');
     }
     text.push_str(
-        r###"Compare d'abord la demande à ces fiches, et ajoute à ta réponse le champ "existing" :
+        t!(
+            r###"Compare d'abord la demande à ces fiches, et ajoute à ta réponse le champ "existing" :
 - si l'une d'elles y répond déjà, son numéro : la personne l'ouvrira. "update" vaut alors false, et "reply", "title", "tags" et "body" sont vides ;
 - sinon 0, même quand le sujet est voisin : écris alors la fiche demandée.
 
 "###,
+            r###"First compare the request with these notes, and add the field "existing" to your reply:
+- if one of them already answers it, its number: the person will open it. "update" is then false, and "reply", "title", "tags" and "body" are empty;
+- otherwise 0, even when the subject is close: then write the requested note.
+
+"###
+        ),
     );
     text
 }
@@ -587,8 +720,13 @@ fn to_reply(provider: AiProvider, answer: Answer, request: &AiRequest) -> Result
         .zip(json.rfind('}'))
         .and_then(|(start, end)| json.get(start..=end))
         .unwrap_or(json);
-    let fields: ReplyFields = serde_json::from_str(object)
-        .map_err(|_| "La réponse de l'IA est illisible : réessaie.".to_string())?;
+    let fields: ReplyFields = serde_json::from_str(object).map_err(|_| {
+        t!(
+            "La réponse de l'IA est illisible : réessaie.",
+            "The AI's reply can't be read: try again."
+        )
+        .to_string()
+    })?;
     let cost_usd = AiModel::find(provider, &answer.model).map_or(0.0, |model| {
         model.cost(answer.billed_input_tokens, answer.output_tokens)
     });
@@ -618,9 +756,13 @@ fn to_reply(provider: AiProvider, answer: Answer, request: &AiRequest) -> Result
     });
     let reply = match (&existing, fields.reply.trim()) {
         // Relu par l'IA si la conversation continue.
-        (Some(known), _) => format!("Tu as déjà cette fiche : « {} ».", known.title),
-        (None, "") if entry.is_some() => "Fiche mise à jour.".to_string(),
-        (None, "") => "Je n'ai rien changé.".to_string(),
+        (Some(known), _) => tf!(
+            "Tu as déjà cette fiche : « {} ».",
+            "You already have this note: “{}”.",
+            known.title
+        ),
+        (None, "") if entry.is_some() => t!("Fiche mise à jour.", "Note updated.").to_string(),
+        (None, "") => t!("Je n'ai rien changé.", "I didn't change anything.").to_string(),
         (None, reply) => reply.to_string(),
     };
     Ok(AiReply {
@@ -637,13 +779,15 @@ fn to_reply(provider: AiProvider, answer: Answer, request: &AiRequest) -> Result
 
 fn network_error(provider: AiProvider, err: reqwest::Error) -> String {
     if err.is_timeout() {
-        format!(
+        tf!(
             "{} met trop de temps à répondre : réessaie, ou raccourcis le texte.",
+            "{} is taking too long to reply: try again, or shorten the text.",
             provider.label()
         )
     } else {
-        format!(
+        tf!(
             "Impossible de joindre l'API {} : vérifie ta connexion internet.",
+            "Couldn't reach the {} API: check your internet connection.",
             provider.label()
         )
     }
@@ -688,19 +832,41 @@ fn api_error(provider: AiProvider, status: u16, body: &str) -> String {
     // Gemini répond 400, et non 401, à une mauvaise clé.
     let bad_key = status == 401 || message.contains("API key not valid");
     match status {
-        _ if no_credit => format!(
+        _ if no_credit => tf!(
             "Crédit API {api} épuisé, ou pas encore activé : ajoute du crédit sur {}.",
+            "{api} API credit used up, or not turned on yet: add credit on {}.",
             provider.keys_site()
         ),
-        _ if bad_key => format!("Clé d'API {api} refusée : vérifie-la dans les Réglages."),
-        403 => format!("Cette clé d'API {api} n'a pas accès à ce modèle."),
-        404 => format!("Ce modèle n'est pas disponible avec ta clé d'API {api} : choisis-en un autre dans les Réglages."),
-        429 => "Trop de demandes d'un coup, ou limite de ton compte atteinte : réessaie dans un moment.".into(),
+        _ if bad_key => tf!(
+            "Clé d'API {api} refusée : vérifie-la dans les Réglages.",
+            "{api} API key rejected: check it in Settings."
+        ),
+        403 => tf!(
+            "Cette clé d'API {api} n'a pas accès à ce modèle.",
+            "This {api} API key doesn't have access to this model."
+        ),
+        404 => tf!(
+            "Ce modèle n'est pas disponible avec ta clé d'API {api} : choisis-en un autre dans les Réglages.",
+            "This model isn't available with your {api} API key: choose another one in Settings."
+        ),
+        429 => t!(
+            "Trop de demandes d'un coup, ou limite de ton compte atteinte : réessaie dans un moment.",
+            "Too many requests at once, or your account's limit reached: try again in a moment."
+        ).into(),
         500 | 502 | 503 | 504 => {
-            format!("{name} est surchargé en ce moment : réessaie dans quelques secondes.")
+            tf!(
+                "{name} est surchargé en ce moment : réessaie dans quelques secondes.",
+                "{name} is overloaded right now: try again in a few seconds."
+            )
         }
-        _ if message.is_empty() => format!("Erreur de l'API {api} (code {status})."),
-        _ => format!("Erreur de l'API {api} (code {status}) : {message}"),
+        _ if message.is_empty() => tf!(
+            "Erreur de l'API {api} (code {status}).",
+            "{api} API error (code {status})."
+        ),
+        _ => tf!(
+            "Erreur de l'API {api} (code {status}) : {message}",
+            "{api} API error (code {status}): {message}"
+        ),
     }
 }
 
@@ -813,17 +979,27 @@ mod anthropic {
     }
 
     pub(super) fn parse(text: &str) -> Result<Answer, String> {
-        let response: Response = serde_json::from_str(text)
-            .map_err(|_| "Réponse inattendue de l'API Claude.".to_string())?;
+        let response: Response = serde_json::from_str(text).map_err(|_| {
+            t!(
+                "Réponse inattendue de l'API Claude.",
+                "Unexpected response from the Claude API."
+            )
+            .to_string()
+        })?;
         match response.stop_reason.as_deref() {
-            Some("refusal") => return Err(
-                "Claude a refusé de traiter ce texte. Retire les passages sensibles ou reformule."
-                    .into(),
-            ),
+            Some("refusal") => {
+                return Err(t!(
+                "Claude a refusé de traiter ce texte. Retire les passages sensibles ou reformule.",
+                "Claude declined to process this text. Remove the sensitive parts or rephrase it."
+            )
+                .into())
+            }
             Some("max_tokens") => {
-                return Err(
-                    "La réponse de Claude a été coupée : raccourcis le texte et réessaie.".into(),
+                return Err(t!(
+                    "La réponse de Claude a été coupée : raccourcis le texte et réessaie.",
+                    "Claude's reply was cut off: shorten the text and try again."
                 )
+                .into())
             }
             _ => {}
         }
@@ -834,7 +1010,7 @@ mod anthropic {
             .iter()
             .find(|block| block["type"] == "text")
             .and_then(|block| block["text"].as_str())
-            .ok_or_else(|| "Claude n'a pas répondu.".to_string())?;
+            .ok_or_else(|| t!("Claude n'a pas répondu.", "Claude didn't reply.").to_string())?;
         let usage = &response.usage;
         let written = usage.cache_creation_input_tokens.unwrap_or(0);
         let read = usage.cache_read_input_tokens.unwrap_or(0);
@@ -853,15 +1029,36 @@ mod anthropic {
     pub(super) fn error(status: u16, body: &str) -> String {
         let (message, _) = error_message(body);
         match status {
-            401 => "Clé d'API Claude refusée : vérifie-la dans les Réglages.".into(),
-            403 => "Cette clé d'API Claude n'a pas accès à ce modèle.".into(),
-            429 => "Trop de demandes d'un coup, ou limite de dépenses atteinte : réessaie dans un moment.".into(),
-            500 | 502 | 503 | 529 => "Claude est surchargé en ce moment : réessaie dans quelques secondes.".into(),
+            401 => t!(
+                "Clé d'API Claude refusée : vérifie-la dans les Réglages.",
+                "Claude API key rejected: check it in Settings."
+            ).into(),
+            403 => t!(
+                "Cette clé d'API Claude n'a pas accès à ce modèle.",
+                "This Claude API key doesn't have access to this model."
+            ).into(),
+            429 => t!(
+                "Trop de demandes d'un coup, ou limite de dépenses atteinte : réessaie dans un moment.",
+                "Too many requests at once, or spending limit reached: try again in a moment."
+            ).into(),
+            500 | 502 | 503 | 529 => t!(
+                "Claude est surchargé en ce moment : réessaie dans quelques secondes.",
+                "Claude is overloaded right now: try again in a few seconds."
+            ).into(),
             400 if message.to_lowercase().contains("credit balance") => {
-                "Crédit API Claude épuisé : ajoute du crédit sur platform.claude.com, ou active les crédits inclus avec un abonnement Max ou Ultra.".into()
+                t!(
+                    "Crédit API Claude épuisé : ajoute du crédit sur platform.claude.com, ou active les crédits inclus avec un abonnement Max ou Ultra.",
+                    "Claude API credit used up: add credit on platform.claude.com, or turn on the credits included with a Max or Ultra subscription."
+                ).into()
             }
-            _ if message.is_empty() => format!("Erreur de l'API Claude (code {status})."),
-            _ => format!("Erreur de l'API Claude (code {status}) : {message}"),
+            _ if message.is_empty() => tf!(
+                "Erreur de l'API Claude (code {status}).",
+                "Claude API error (code {status})."
+            ),
+            _ => tf!(
+                "Erreur de l'API Claude (code {status}) : {message}",
+                "Claude API error (code {status}): {message}"
+            ),
         }
     }
 }
@@ -992,6 +1189,59 @@ mod tests {
         assert!(prompt.contains("- \"note\" : sections \"## Résumé\" et \"## Points clés\""));
         assert!(!prompt.contains("<modele"));
         assert!(prompt.contains("\n\nRègles :\n- Titre court"));
+    }
+
+    /// Tout ce que l'IA reçoit suit la langue de l'app, jusqu'aux titres des sections.
+    #[test]
+    fn the_ai_gets_everything_in_english_when_the_app_is_in_english() {
+        let french = |text: &str| text.contains(['é', 'è', 'ê', 'à', 'ç', 'û', '«', '»']);
+        let mut kinds = Kinds::default();
+        kinds.set(EntryKind::Note, "Recipe", "", "## Ingredients\n");
+        kinds.set(EntryKind::Snippet, "Extract", "", "");
+        dbb_types::with_lang(dbb_types::Lang::En, || {
+            let prompt = default_prompt();
+            assert!(
+                prompt.starts_with("You are the assistant of DBB, a personal base of technical")
+            );
+            assert!(prompt.contains("- \"note\": sections \"## Summary\" and \"## Key points\""));
+            assert!(prompt.contains("without any other text, write in English."));
+            let renamed = system_prompt(&kinds);
+            assert!(renamed.contains("- \"note\": “Recipe” (the name the person gave this type)."));
+            assert!(renamed.contains("\n<template type=\"note\">\n## Ingredients\n</template>\n"));
+            assert!(renamed.contains("- \"snippet\": no template"));
+
+            let mut request = request_with_files();
+            request.messages[0].text = "here is the error".into();
+            request.messages[1].text = "Noted.".into();
+            let message = user_message(&request);
+            assert!(
+                message.starts_with("Conversation so far (older messages shortened):\nUser: here")
+            );
+            assert!(message.contains("The note is still empty."));
+            assert!(message.contains("(No text: only the attached files.)"));
+            let label = attachment_label(&request, 2, &request.messages[2].attachments[0]);
+            assert_eq!(label, "File “cours.pdf” (attached to the new message):");
+            let mut known = request_with_known();
+            known.known[0].tags.clear();
+            known.known[0].title = "Flush the DNS cache".into();
+            known.known[1].title = "DNS course".into();
+            let known = user_message(&known);
+            assert!(known.contains("Notes already saved, the closest to the request:\n1. Flush"));
+
+            for text in [&prompt, &renamed, &message, &known, PROMPT_JSON.get()] {
+                assert!(!french(text), "du français reste : {text}");
+            }
+            // Les sections demandées à l'IA sont celles du modèle montré dans l'éditeur.
+            for kind in EntryKind::ALL {
+                for title in kind
+                    .template()
+                    .lines()
+                    .filter(|line| line.starts_with("## "))
+                {
+                    assert!(original_kind_guide(kind).1.contains(title), "{title}");
+                }
+            }
+        });
     }
 
     #[test]

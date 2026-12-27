@@ -12,7 +12,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use dbb_store::{LocalFile, LocalSource, Store};
 use dbb_types::{
-    extension, launches_code, readable_size, Source, SourceKind, SourceText, SyncSource,
+    extension, launches_code, readable_size, t, tf, Source, SourceKind, SourceText, SyncSource,
     SOURCE_MAX_BYTES,
 };
 use sha2::{Digest, Sha256};
@@ -168,19 +168,23 @@ pub fn safe_name(name: &str) -> String {
 pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<Source, String> {
     let name = safe_name(name);
     if bytes.is_empty() {
-        return Err(format!("« {name} » est vide."));
+        return Err(tf!("« {name} » est vide.", "“{name}” is empty."));
     }
     if bytes.len() as u64 > SOURCE_MAX_BYTES {
-        return Err(format!(
+        return Err(tf!(
             "« {name} » est trop gros : {} au plus par fichier.",
+            "“{name}” is too big: {} at most per file.",
             readable_size(SOURCE_MAX_BYTES)
         ));
     }
     let files = SourceFiles::of(app);
     let id = dbb_store::new_id();
-    let file = files
-        .write(&id, &name, bytes)
-        .map_err(|err| format!("Impossible de ranger « {name} » : {err}"))?;
+    let file = files.write(&id, &name, bytes).map_err(|err| {
+        tf!(
+            "Impossible de ranger « {name} » : {err}",
+            "Couldn't store “{name}”: {err}"
+        )
+    })?;
     let state = app.state::<AppState>();
     let added = state.store().and_then(|store| {
         let source = store
@@ -234,15 +238,24 @@ fn local(app: &AppHandle, id: &str) -> Result<(SyncSource, PathBuf), String> {
         .store()?
         .source(id)
         .map_err(|err| err.to_string())?
-        .ok_or("Cette source n'existe plus.")?;
+        .ok_or(t!(
+            "Cette source n'existe plus.",
+            "This source no longer exists."
+        ))?;
     if !files.is_here(&local) {
         // Elle arrive peut-être : on redemande tout de suite.
         crate::sync::request(app);
         return Err(if local.source.size > dbb_types::SOURCE_SYNC_MAX_BYTES {
-            "Ce fichier est trop gros pour la synchronisation : il est resté sur l'ordinateur où il a été ajouté.".into()
+            t!(
+                "Ce fichier est trop gros pour la synchronisation : il est resté sur l'ordinateur où il a été ajouté.",
+                "This file is too big to sync: it stayed on the computer where it was added."
+            ).into()
         } else {
-            "Ce fichier n'est pas encore arrivé sur cet ordinateur : réessaie dans un instant."
-                .into()
+            t!(
+                "Ce fichier n'est pas encore arrivé sur cet ordinateur : réessaie dans un instant.",
+                "This file hasn't reached this computer yet: try again in a moment."
+            )
+            .into()
         });
     }
     let path = files.path(&local.source);
@@ -252,14 +265,25 @@ fn local(app: &AppHandle, id: &str) -> Result<(SyncSource, PathBuf), String> {
 /// Le contenu d'une source, pour montrer une image ou un PDF.
 pub fn bytes(app: &AppHandle, id: &str) -> Result<Vec<u8>, String> {
     let (source, path) = local(app, id)?;
-    std::fs::read(path).map_err(|err| format!("Impossible de lire « {} » : {err}", source.name))
+    std::fs::read(path).map_err(|err| {
+        tf!(
+            "Impossible de lire « {} » : {err}",
+            "Couldn't read “{}”: {err}",
+            source.name
+        )
+    })
 }
 
 /// Le texte d'une source, pour montrer un document ou un fichier texte.
 pub fn text(app: &AppHandle, id: &str) -> Result<SourceText, String> {
     let (source, path) = local(app, id)?;
-    let bytes = std::fs::read(path)
-        .map_err(|err| format!("Impossible de lire « {} » : {err}", source.name))?;
+    let bytes = std::fs::read(path).map_err(|err| {
+        tf!(
+            "Impossible de lire « {} » : {err}",
+            "Couldn't read “{}”: {err}",
+            source.name
+        )
+    })?;
     let extension = extension(&source.name);
     match SourceKind::of(&source.name) {
         SourceKind::Document => Ok(SourceText {
@@ -270,7 +294,11 @@ pub fn text(app: &AppHandle, id: &str) -> Result<SourceText, String> {
             text: decode(&bytes),
             markdown: matches!(extension.as_str(), "md" | "markdown"),
         }),
-        _ => Err("Pas d'aperçu pour ce genre de fichier.".into()),
+        _ => Err(t!(
+            "Pas d'aperçu pour ce genre de fichier.",
+            "No preview for this kind of file."
+        )
+        .into()),
     }
 }
 
@@ -293,7 +321,11 @@ fn decode(bytes: &[u8]) -> String {
     };
     let text = text.replace("\r\n", "\n");
     match text.char_indices().nth(MAX_TEXT_CHARS) {
-        Some((cut, _)) => format!("{}\n\n[…] La suite est dans le fichier.", &text[..cut]),
+        Some((cut, _)) => tf!(
+            "{}\n\n[…] La suite est dans le fichier.",
+            "{}\n\n[…] The rest is in the file.",
+            &text[..cut]
+        ),
         None => text,
     }
 }
@@ -307,8 +339,9 @@ pub fn open(app: &AppHandle, id: &str) -> Result<(), String> {
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
         .map_err(|_| {
-            format!(
+            tf!(
                 "Aucune app pour ouvrir « {} » sur cet ordinateur.",
+                "No app to open “{}” on this computer.",
                 source.name
             )
         })
@@ -366,9 +399,13 @@ pub fn notice_edits(
             hash: content_hash(&bytes),
             mtime,
         };
-        let store = store
-            .lock()
-            .map_err(|_| "La base locale est bloquée : relance DBB.".to_string())?;
+        let store = store.lock().map_err(|_| {
+            t!(
+                "La base locale est bloquée : relance DBB.",
+                "The local database is locked: restart DBB."
+            )
+            .to_string()
+        })?;
         let saved = if file.hash == known.hash {
             store.set_source_file(&local.source.id, &file)
         } else {

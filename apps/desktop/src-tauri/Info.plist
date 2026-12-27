@@ -2,8 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Fusionné par Tauri dans l'app : texte affiché quand macOS demande l'accord. -->
+	<!-- Fusionné par Tauri dans l'app. Les langues de DBB : macOS met dans celle de la personne
+	     ses propres textes (menu du clic droit, demandes d'accord). -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+	</array>
+	<!-- Affiché quand macOS demande l'accord ; traduit dans languages/*.strings. -->
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Le bouton « Terminal » d'une fiche écrit la commande dans ton terminal, sans la lancer.</string>
+	<string>The “Terminal” button of a note types the command in your terminal, without running it.</string>
 </dict>
 </plist>

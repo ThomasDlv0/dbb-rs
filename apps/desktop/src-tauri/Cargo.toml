@@ -24,6 +24,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 gethostname = "1"
+# Langue du système : celle de DBB tant qu'on n'en choisit pas une autre.
+sys-locale = "0.3"
 # Sources des fiches : empreinte des fichiers, texte des documents Word et PowerPoint (des
 # archives ZIP qui contiennent du XML), nom du fichier reçu de l'interface.
 sha2 = "0.10"

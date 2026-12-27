@@ -1,0 +1,2 @@
+/* Ce que macOS affiche quand DBB demande à écrire dans le terminal. */
+"NSAppleEventsUsageDescription" = "Le bouton « Terminal » d'une fiche écrit la commande dans ton terminal, sans la lancer.";

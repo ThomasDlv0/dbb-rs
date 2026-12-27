@@ -40,8 +40,9 @@ pub(super) fn clean_url(text: &str) -> Result<String, String> {
     if valid {
         Ok(url)
     } else {
-        Err(format!(
-            "« {typed} » n'est pas une adresse : écris par exemple {OLLAMA_URL}."
+        Err(tf!(
+            "« {typed} » n'est pas une adresse : écris par exemple {OLLAMA_URL}.",
+            "“{typed}” isn't an address: write for example {OLLAMA_URL}."
         ))
     }
 }
@@ -67,9 +68,15 @@ async fn send(
 ) -> Result<String, (Option<u16>, String)> {
     let failed = |err: reqwest::Error| {
         let message = if err.is_timeout() && !err.is_connect() {
-            "Le modèle met trop de temps à répondre : essaie un modèle plus petit, ou raccourcis le texte.".to_string()
+            t!(
+                "Le modèle met trop de temps à répondre : essaie un modèle plus petit, ou raccourcis le texte.",
+                "The model is taking too long to reply: try a smaller model, or shorten the text."
+            ).to_string()
         } else {
-            format!("Ollama ne répond pas sur {url} : vérifie qu'il est installé et lancé.")
+            tf!(
+                "Ollama ne répond pas sur {url} : vérifie qu'il est installé et lancé.",
+                "Ollama isn't responding at {url}: check that it's installed and running."
+            )
         };
         (None, message)
     };
@@ -81,10 +88,17 @@ async fn send(
     }
     let (message, _) = error_message(&text);
     let message = match status.as_u16() {
-        404 => "Ce modèle n'est plus installé dans Ollama : choisis-en un autre dans les Réglages."
-            .into(),
-        _ if message.is_empty() => format!("Erreur d'Ollama (code {}).", status.as_u16()),
-        _ => format!("Erreur d'Ollama : {message}"),
+        404 => t!(
+            "Ce modèle n'est plus installé dans Ollama : choisis-en un autre dans les Réglages.",
+            "This model is no longer installed in Ollama: choose another one in Settings."
+        )
+        .into(),
+        _ if message.is_empty() => tf!(
+            "Erreur d'Ollama (code {}).",
+            "Ollama error (code {}).",
+            status.as_u16()
+        ),
+        _ => tf!("Erreur d'Ollama : {message}", "Ollama error: {message}"),
     };
     Err((Some(status.as_u16()), message))
 }
@@ -114,8 +128,12 @@ struct TagDetails {
 pub(super) async fn models(url: &str) -> Result<Vec<OllamaModel>, String> {
     let client = client(INFO_TIMEOUT)?;
     let text = ask(client.get(format!("{url}/api/tags")), url).await?;
-    let tags: Tags = serde_json::from_str(&text)
-        .map_err(|_| format!("Ce n'est pas Ollama qui répond sur {url}."))?;
+    let tags: Tags = serde_json::from_str(&text).map_err(|_| {
+        tf!(
+            "Ce n'est pas Ollama qui répond sur {url}.",
+            "It isn't Ollama that's responding at {url}."
+        )
+    })?;
     let mut models = Vec::new();
     for tag in tags.models {
         if tag.remote_host.is_some() {
@@ -175,7 +193,11 @@ pub(super) async fn chat(
     request: &AiRequest,
 ) -> Result<Answer, String> {
     if model.is_empty() {
-        return Err("Choisis d'abord un modèle Ollama dans les Réglages.".into());
+        return Err(t!(
+            "Choisis d'abord un modèle Ollama dans les Réglages.",
+            "First choose an Ollama model in Settings."
+        )
+        .into());
     }
     let about = about(&client(INFO_TIMEOUT)?, url, model).await?;
     let name = AiProvider::Ollama.model_name(model);
@@ -199,7 +221,7 @@ fn body(
     request: &AiRequest,
     max_context: Option<u64>,
 ) -> Result<Value, String> {
-    let system = format!("{system}{PROMPT_JSON}");
+    let system = format!("{system}{}", PROMPT_JSON.get());
     let (content, images) = content(request);
     let (context, reply) = context(
         &system,
@@ -229,7 +251,11 @@ fn content(request: &AiRequest) -> (String, Vec<&str>) {
         let label = attachment_label(request, index, file);
         if file.kind() == Some(AttachmentKind::Image) {
             images.push(file.data.as_str());
-            text.push_str(&format!("{label} image n° {}\n\n", images.len()));
+            text.push_str(&tf!(
+                "{label} image n° {}\n\n",
+                "{label} image no. {}\n\n",
+                images.len()
+            ));
         } else {
             text.push_str(&attachment_text(&label, file));
             text.push_str("\n\n");
@@ -250,7 +276,10 @@ fn context(system: &str, message: &str, images: u64, max: u64) -> Result<(u64, u
     let needed = sent + tokens(message) + REPLY_TOKENS;
     if needed > max {
         return Err(
-            "Ce texte est trop long pour ce modèle : raccourcis-le, ou choisis un modèle qui accepte plus de texte."
+            t!(
+                "Ce texte est trop long pour ce modèle : raccourcis-le, ou choisis un modèle qui accepte plus de texte.",
+                "This text is too long for this model: shorten it, or choose a model that accepts more text."
+            )
                 .into(),
         );
     }
@@ -279,16 +308,26 @@ struct Message {
 }
 
 fn parse(text: &str, model: &str) -> Result<Answer, String> {
-    let response: Response =
-        serde_json::from_str(text).map_err(|_| "Réponse inattendue d'Ollama.".to_string())?;
+    let response: Response = serde_json::from_str(text).map_err(|_| {
+        t!(
+            "Réponse inattendue d'Ollama.",
+            "Unexpected response from Ollama."
+        )
+        .to_string()
+    })?;
     if response.done_reason.as_deref() == Some("length") {
-        return Err(
-            "La réponse du modèle a été coupée : raccourcis le texte, ou essaie un autre modèle."
-                .into(),
-        );
+        return Err(t!(
+            "La réponse du modèle a été coupée : raccourcis le texte, ou essaie un autre modèle.",
+            "The model's reply was cut off: shorten the text, or try another model."
+        )
+        .into());
     }
     if response.message.content.trim().is_empty() {
-        return Err("Le modèle n'a pas répondu : réessaie, ou essaie un autre modèle.".into());
+        return Err(t!(
+            "Le modèle n'a pas répondu : réessaie, ou essaie un autre modèle.",
+            "The model didn't reply: try again, or try another model."
+        )
+        .into());
     }
     Ok(Answer {
         json: response.message.content,

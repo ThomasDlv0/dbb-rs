@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64};
 use std::sync::{Mutex, MutexGuard};
 
 use dbb_store::Store;
-use dbb_types::GlassShape;
+use dbb_types::{t, GlassShape};
 
 pub struct AppState {
     store: Mutex<Store>,
@@ -45,8 +45,12 @@ impl AppState {
 
     /// Accès exclusif à la base locale.
     pub fn store(&self) -> Result<MutexGuard<'_, Store>, String> {
-        self.store
-            .lock()
-            .map_err(|_| "La base locale est bloquée : relance DBB.".to_string())
+        self.store.lock().map_err(|_| {
+            t!(
+                "La base locale est bloquée : relance DBB.",
+                "The local database is locked: restart DBB."
+            )
+            .to_string()
+        })
     }
 }

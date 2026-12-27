@@ -6,7 +6,7 @@
 //! - Windows : une fenêtre PowerShell.
 //! - Linux : le terminal du bureau, avec la commande dans le presse-papiers.
 
-use dbb_types::TerminalOpened;
+use dbb_types::{t, TerminalOpened};
 use tauri::AppHandle;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
@@ -30,10 +30,18 @@ fn clean(command: &str) -> Result<String, String> {
     let command = command.replace("\r\n", "\n").replace('\t', "    ");
     let command = command.trim();
     if command.is_empty() {
-        return Err("Ce bloc n'a pas de commande à ouvrir.".into());
+        return Err(t!(
+            "Ce bloc n'a pas de commande à ouvrir.",
+            "This block has no command to open."
+        )
+        .into());
     }
     if command.len() > MAX_LENGTH {
-        return Err("Cette commande est trop longue pour le terminal : copie-la plutôt.".into());
+        return Err(t!(
+            "Cette commande est trop longue pour le terminal : copie-la plutôt.",
+            "This command is too long for the terminal: copy it instead."
+        )
+        .into());
     }
     let invisible = |letter: char| {
         (letter.is_control() && letter != '\n')
@@ -43,10 +51,11 @@ fn clean(command: &str) -> Result<String, String> {
             )
     };
     if command.chars().any(invisible) {
-        return Err(
-            "Cette commande contient des caractères invisibles : vérifie-la avant de la copier."
-                .into(),
-        );
+        return Err(t!(
+            "Cette commande contient des caractères invisibles : vérifie-la avant de la copier.",
+            "This command contains invisible characters: check it before copying it."
+        )
+        .into());
     }
     Ok(command.to_string())
 }
@@ -55,7 +64,7 @@ fn clean(command: &str) -> Result<String, String> {
 mod system {
     use std::process::{Command, Stdio};
 
-    use dbb_types::TerminalOpened;
+    use dbb_types::{t, TerminalOpened};
 
     /// La commande est le premier argument : elle n'est jamais mêlée au script. Terminal
     /// pas encore lancé : on attend sa première fenêtre au lieu d'en ouvrir deux.
@@ -129,7 +138,10 @@ end run"#;
                 copy()?;
                 // -1743 : « Not authorized to send Apple events ».
                 if error.contains("-1743") {
-                    return Err("macOS empêche DBB d'écrire dans le terminal. La commande est copiée : colle-la dans ton terminal avec ⌘V. Pour qu'elle s'écrive toute seule, autorise DBB dans Réglages Système → Confidentialité et sécurité → Automatisation.".into());
+                    return Err(t!(
+                        "macOS empêche DBB d'écrire dans le terminal. La commande est copiée : colle-la dans ton terminal avec ⌘V. Pour qu'elle s'écrive toute seule, autorise DBB dans Réglages Système → Confidentialité et sécurité → Automatisation.",
+                        "macOS is keeping DBB from writing in the terminal. The command is copied: paste it in your terminal with ⌘V. To have it typed for you, allow DBB in System Settings → Privacy & Security → Automation."
+                    ).into());
                 }
                 eprintln!("DBB : terminal : {error}");
                 open_app("com.apple.Terminal")?;
@@ -160,7 +172,11 @@ end run"#;
         if opened {
             Ok(())
         } else {
-            Err("Impossible d'ouvrir le terminal. La commande est copiée.".into())
+            Err(t!(
+                "Impossible d'ouvrir le terminal. La commande est copiée.",
+                "Couldn't open the terminal. The command is copied."
+            )
+            .into())
         }
     }
 
@@ -216,7 +232,7 @@ mod system {
 
     use base64::engine::general_purpose::STANDARD;
     use base64::Engine;
-    use dbb_types::TerminalOpened;
+    use dbb_types::{tf, TerminalOpened};
 
     const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
@@ -237,7 +253,10 @@ mod system {
             .spawn()
             .map(|_| TerminalOpened::Typed)
             .map_err(|err| {
-                format!("Impossible d'ouvrir PowerShell ({err}). La commande est copiée.")
+                tf!(
+                    "Impossible d'ouvrir PowerShell ({err}). La commande est copiée.",
+                    "Couldn't open PowerShell ({err}). The command is copied."
+                )
             })
     }
 
@@ -278,7 +297,7 @@ mod system {
 mod system {
     use std::process::Command;
 
-    use dbb_types::TerminalOpened;
+    use dbb_types::{t, TerminalOpened};
 
     const TERMINALS: &[&str] = &[
         "x-terminal-emulator",
@@ -323,7 +342,11 @@ mod system {
                 return Ok(TerminalOpened::Copied);
             }
         }
-        Err("Aucun terminal trouvé. La commande est copiée : colle-la dans le tien.".into())
+        Err(t!(
+            "Aucun terminal trouvé. La commande est copiée : colle-la dans le tien.",
+            "No terminal found. The command is copied: paste it in yours."
+        )
+        .into())
     }
 }
 

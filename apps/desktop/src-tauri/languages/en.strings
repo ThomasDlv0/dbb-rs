@@ -1,0 +1,2 @@
+/* What macOS shows when DBB asks to write in the terminal. */
+"NSAppleEventsUsageDescription" = "The “Terminal” button of a note types the command in your terminal, without running it.";

@@ -3,6 +3,7 @@
 //! qu'ils tiennent dans les limites, puis ils partent avec les messages.
 
 use base64::Engine;
+use dbb_types::tf;
 use dbb_types::{
     attachment_media_type, readable_size, AiAttachment, AttachmentKind, MAX_ATTACHMENTS,
     MAX_ATTACHMENTS_BYTES,
@@ -32,7 +33,7 @@ pub async fn read(file: web_sys::File) -> Result<AiAttachment, String> {
     };
     let size = file.size().max(0.0) as u64;
     let media_type = attachment_media_type(&name, &file.type_(), size)?;
-    let unreadable = || format!("Impossible de lire « {name} ».");
+    let unreadable = || tf!("Impossible de lire « {name} ».", "Couldn't read “{name}”.");
     let data = if AttachmentKind::of(media_type) == Some(AttachmentKind::Text) {
         JsFuture::from(file.text())
             .await
@@ -58,14 +59,16 @@ pub async fn read(file: web_sys::File) -> Result<AiAttachment, String> {
 /// joints (messages envoyés et fichiers en attente).
 pub fn check_room(already: &[&AiAttachment], file: &AiAttachment) -> Result<(), String> {
     if already.len() >= MAX_ATTACHMENTS {
-        return Err(format!(
-            "{MAX_ATTACHMENTS} fichiers au plus par conversation : commence une nouvelle conversation pour en joindre d'autres."
+        return Err(tf!(
+            "{MAX_ATTACHMENTS} fichiers au plus par conversation : commence une nouvelle conversation pour en joindre d'autres.",
+            "{MAX_ATTACHMENTS} files at most per conversation: start a new conversation to attach more."
         ));
     }
     let total: u64 = already.iter().map(|file| file.size).sum::<u64>() + file.size;
     if total > MAX_ATTACHMENTS_BYTES {
-        return Err(format!(
+        return Err(tf!(
             "« {} » ne rentre plus : les fichiers d'une conversation ne dépassent pas {} en tout.",
+            "“{}” doesn't fit: the files of a conversation can't exceed {} in total.",
             file.name,
             readable_size(MAX_ATTACHMENTS_BYTES)
         ));

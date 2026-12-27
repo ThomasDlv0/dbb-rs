@@ -2,7 +2,7 @@
 //! son modèle. La liste déroulante du système n'affiche que du texte : celle-ci est dessinée
 //! par l'app, et répond aux mêmes touches.
 
-use dbb_types::{AiProvider, AiSettings};
+use dbb_types::{t, AiProvider, AiSettings};
 use leptos::ev;
 use leptos::prelude::*;
 
@@ -118,7 +118,7 @@ pub fn provider_menu(
 
     let detail = move |option: AiProvider| {
         if to_set_up(option) {
-            return "à configurer".to_string();
+            return t!("à configurer", "to set up").to_string();
         }
         settings.with(|settings| {
             settings
@@ -129,7 +129,7 @@ pub fn provider_menu(
     };
 
     view! {
-        <label for="ai-provider" class="sr-only">"Fournisseur d'IA"</label>
+        <label for="ai-provider" class="sr-only">{t!("Fournisseur d'IA", "AI provider")}</label>
         <button
             id="ai-provider"
             node_ref=button_ref
@@ -176,7 +176,7 @@ pub fn provider_menu(
                     id=LIST_ID
                     class="ai-provider-list"
                     role="listbox"
-                    aria-label="Fournisseur d'IA"
+                    aria-label=t!("Fournisseur d'IA", "AI provider")
                     on:mousedown=|event| event.prevent_default()
                 >
                     {AiProvider::ALL

@@ -5,6 +5,7 @@
 //! Sécurité : le HTML écrit dans une fiche est affiché comme du texte, les liens autres que
 //! web et e-mail sont neutralisés, et les images deviennent de simples liens.
 
+use dbb_types::{t, tf};
 use pulldown_cmark::{html, CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd};
 use wasm_bindgen::JsCast;
 
@@ -127,21 +128,33 @@ fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) 
         "code-block"
     };
     let run = if runnable {
+        let title = t!(
+            "Écrit la commande dans le terminal, sans la lancer",
+            "Types the command in the terminal, without running it"
+        );
+        let label = tf!(
+            "Ouvrir le bloc de code {number} dans le terminal",
+            "Open code block {number} in the terminal"
+        );
         format!(
             "<button type=\"button\" class=\"run-button\" data-run=\"{index}\" \
-             title=\"Écrit la commande dans le terminal, sans la lancer\" \
-             aria-label=\"Ouvrir le bloc de code {number} dans le terminal\">\
+             title=\"{title}\" aria-label=\"{label}\">\
              <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 7 5 5-5 5M13 18h6\"/></svg>\
              Terminal</button>"
         )
     } else {
         String::new()
     };
+    let copy = t!("Copier", "Copy");
+    let copy_label = tf!(
+        "Copier le bloc de code {number}",
+        "Copy code block {number}"
+    );
     format!(
         "<div class=\"{class}\"><div class=\"code-head\"><span class=\"code-lang\">{label}</span>\
          <span class=\"code-actions\">{run}\
          <button type=\"button\" class=\"copy-button\" data-copy=\"{index}\" \
-         aria-label=\"Copier le bloc de code {number}\">Copier</button></span></div>\
+         aria-label=\"{copy_label}\">{copy}</button></span></div>\
          <pre><code>{code}</code></pre></div>",
         code = highlight::html(language, content),
     )
@@ -204,6 +217,17 @@ mod tests {
             vec![Some("ls -la".to_string()), Some("echo <hi>".to_string())]
         );
         assert!(rendered.html.contains("data-run=\"1\""));
+    }
+
+    #[test]
+    fn code_buttons_follow_the_language() {
+        let note = "```bash\nls\n```\n";
+        let french = render(note).html;
+        assert!(french.contains(">Copier</button>"));
+        assert!(french.contains("title=\"Écrit la commande dans le terminal, sans la lancer\""));
+        let english = dbb_types::with_lang(dbb_types::Lang::En, || render(note)).html;
+        assert!(english.contains("aria-label=\"Copy code block 1\">Copy</button>"));
+        assert!(english.contains("aria-label=\"Open code block 1 in the terminal\""));
     }
 
     #[test]

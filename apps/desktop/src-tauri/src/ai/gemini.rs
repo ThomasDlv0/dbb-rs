@@ -91,10 +91,19 @@ struct Usage {
 }
 
 pub(super) fn parse(text: &str, model: &AiModel) -> Result<Answer, String> {
-    let response: Response = serde_json::from_str(text)
-        .map_err(|_| "Réponse inattendue de l'API Gemini.".to_string())?;
+    let response: Response = serde_json::from_str(text).map_err(|_| {
+        t!(
+            "Réponse inattendue de l'API Gemini.",
+            "Unexpected response from the Gemini API."
+        )
+        .to_string()
+    })?;
     if response.status == "incomplete" {
-        return Err("La réponse de Gemini a été coupée : raccourcis le texte et réessaie.".into());
+        return Err(t!(
+            "La réponse de Gemini a été coupée : raccourcis le texte et réessaie.",
+            "Gemini's reply was cut off: shorten the text and try again."
+        )
+        .into());
     }
     let json: String = response
         .steps
@@ -105,10 +114,11 @@ pub(super) fn parse(text: &str, model: &AiModel) -> Result<Answer, String> {
         .filter_map(|part| part["text"].as_str())
         .collect();
     if json.trim().is_empty() {
-        return Err(
-            "Gemini n'a pas répondu : retire les passages sensibles ou reformule, puis réessaie."
-                .into(),
-        );
+        return Err(t!(
+            "Gemini n'a pas répondu : retire les passages sensibles ou reformule, puis réessaie.",
+            "Gemini didn't reply: remove the sensitive parts or rephrase, then try again."
+        )
+        .into());
     }
     let usage = response.usage;
     let cached = usage.total_cached_tokens.min(usage.total_input_tokens);

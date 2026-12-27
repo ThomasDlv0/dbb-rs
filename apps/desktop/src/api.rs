@@ -5,8 +5,8 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, KnownEntry, OllamaModel, SearchHit, Settings, Source, SourceKind,
+    t, tf, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
+    GlassStyle, Kinds, KnownEntry, Lang, OllamaModel, SearchHit, Settings, Source, SourceKind,
     SourceText, SyncStatus, TerminalOpened, UpdateStatus,
 };
 use serde::de::DeserializeOwned;
@@ -15,6 +15,9 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::{sources, util};
+
+/// Le « modèle » qui répond en mode démo.
+pub const DEMO_MODEL: &str = "demo";
 
 #[wasm_bindgen]
 extern "C" {
@@ -99,6 +102,19 @@ pub fn on_kinds_changed(callback: impl Fn(Kinds) + 'static) {
     });
 }
 
+/// La langue a changé dans les Réglages : `callback` reçoit les paramètres à mettre dans
+/// l'adresse de la fenêtre avant de la recharger (sa langue et son apparence du moment).
+pub fn on_language_changed(callback: impl Fn(String) + 'static) {
+    listen("language-changed", move |event| {
+        let params = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| payload.as_string());
+        if let Some(params) = params {
+            callback(params);
+        }
+    });
+}
+
 /// Les sources d'une fiche ont changé, ici ou sur un autre ordinateur.
 pub fn on_sources_changed(callback: impl Fn() + 'static) {
     listen("sources-changed", move |_| callback());
@@ -132,7 +148,7 @@ async fn call<A: Serialize, R: DeserializeOwned>(command: &str, args: &A) -> Res
 
 fn error_text(err: JsValue) -> String {
     err.as_string()
-        .unwrap_or_else(|| "Erreur inattendue.".to_string())
+        .unwrap_or_else(|| t!("Erreur inattendue.", "Unexpected error.").to_string())
 }
 
 #[derive(Serialize)]
@@ -163,9 +179,13 @@ pub async fn add_source(entry: &str, file: &web_sys::File) -> Result<Source, Str
     if !in_app() {
         return sources::hold(file).inspect(|source| demo::add_source(entry, source));
     }
-    let content = JsFuture::from(file.array_buffer())
-        .await
-        .map_err(|_| format!("Impossible de lire « {} ».", file.name()))?;
+    let content = JsFuture::from(file.array_buffer()).await.map_err(|_| {
+        tf!(
+            "Impossible de lire « {} ».",
+            "Couldn't read “{}”.",
+            file.name()
+        )
+    })?;
     let headers = js_sys::Object::new();
     for (name, value) in [("x-entry", entry.to_string()), ("x-name", file.name())] {
         let value = js_sys::encode_uri_component(&value);
@@ -190,12 +210,24 @@ pub async fn remove_source(id: &str) -> Result<(), String> {
 
 /// Adresse en mémoire du contenu d'une source, pour l'afficher. À libérer ensuite.
 pub async fn source_url(source: &Source, media_type: &str) -> Result<String, String> {
-    let unreadable = |_| "Impossible d'afficher ce fichier.".to_string();
+    let unreadable = |_| {
+        t!(
+            "Impossible d'afficher ce fichier.",
+            "Couldn't show this file."
+        )
+        .to_string()
+    };
     let options = web_sys::BlobPropertyBag::new();
     options.set_type(media_type);
     let content: JsValue = match sources::held(&source.id) {
         Some(file) => file.into(),
-        None if !in_app() => return Err("Fichier indisponible en mode démo.".into()),
+        None if !in_app() => {
+            return Err(t!(
+                "Fichier indisponible en mode démo.",
+                "File not available in demo mode."
+            )
+            .into())
+        }
         None => {
             let args = SourceId { id: &source.id }
                 .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
@@ -214,13 +246,20 @@ pub async fn source_url(source: &Source, media_type: &str) -> Result<String, Str
 pub async fn source_text(source: &Source) -> Result<SourceText, String> {
     if let Some(file) = sources::held(&source.id) {
         if SourceKind::of(&source.name) != SourceKind::Text {
-            return Err("L'aperçu de ce document sera là une fois la fiche enregistrée.".into());
+            return Err(t!(
+                "L'aperçu de ce document sera là une fois la fiche enregistrée.",
+                "This document can be previewed once the note is saved."
+            )
+            .into());
         }
         let text = JsFuture::from(file.text())
             .await
             .ok()
             .and_then(|text| text.as_string())
-            .ok_or("Impossible de lire ce fichier.")?;
+            .ok_or(t!(
+                "Impossible de lire ce fichier.",
+                "Couldn't read this file."
+            ))?;
         let markdown = source.name.to_lowercase().ends_with(".md");
         return Ok(SourceText { text, markdown });
     }
@@ -241,10 +280,14 @@ pub async fn reveal_source(id: &str) -> Result<(), String> {
 
 fn on_disk(id: &str) -> Result<(), String> {
     if !in_app() {
-        return Err("En mode démo, les fichiers restent dans la page.".into());
+        return Err(t!(
+            "En mode démo, les fichiers restent dans la page.",
+            "In demo mode, files stay in the page."
+        )
+        .into());
     }
     match sources::held(id) {
-        Some(_) => Err("Enregistre d'abord la fiche.".into()),
+        Some(_) => Err(t!("Enregistre d'abord la fiche.", "Save the note first.").into()),
         None => Ok(()),
     }
 }
@@ -487,6 +530,19 @@ pub async fn set_autostart(enabled: bool) -> Result<Settings, String> {
         enabled: bool,
     }
     call("set_autostart", &Args { enabled }).await
+}
+
+/// Change la langue de DBB (`None` : celle du système). Les fenêtres se rechargent ensuite.
+pub async fn set_language(language: Option<Lang>) -> Result<Settings, String> {
+    if !in_app() {
+        demo::set_language(language);
+        return Ok(demo::settings());
+    }
+    #[derive(Serialize)]
+    struct Args {
+        language: Option<Lang>,
+    }
+    call("set_language", &Args { language }).await
 }
 
 /// Met le raccourci global en pause (pendant l'enregistrement d'un nouveau).
@@ -752,7 +808,11 @@ pub async fn sync_login(
     password: &str,
 ) -> Result<SyncStatus, String> {
     if !in_app() {
-        return Err("Le mode démo ne se connecte à aucun serveur.".to_string());
+        return Err(t!(
+            "Le mode démo ne se connecte à aucun serveur.",
+            "Demo mode doesn't connect to any server."
+        )
+        .to_string());
     }
     #[derive(Serialize)]
     struct Args<'a> {
@@ -806,7 +866,11 @@ pub async fn check_for_update() -> Result<UpdateStatus, String> {
 /// Installe la nouvelle version ; DBB redémarre, l'appel ne revient qu'en cas d'erreur.
 pub async fn install_update() -> Result<(), String> {
     if !in_app() {
-        return Err("Le mode démo ne s'installe pas.".to_string());
+        return Err(t!(
+            "Le mode démo ne s'installe pas.",
+            "Demo mode doesn't install anything."
+        )
+        .to_string());
     }
     call("install_update", &NoArgs {}).await
 }
@@ -816,11 +880,11 @@ mod demo {
     use std::cell::RefCell;
 
     use dbb_types::{
-        normalize_tags, Entry, EntryInput, EntryKind, GlassStyle, Kinds, SearchHit, Settings,
-        Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
+        normalize_tags, t, tf, Entry, EntryInput, EntryKind, GlassStyle, Kinds, Lang, SearchHit,
+        Settings, Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
     };
 
-    use crate::util;
+    use crate::{language, util};
 
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
@@ -875,25 +939,37 @@ mod demo {
             sample(
                 "demo-1",
                 EntryKind::Fix,
-                "Nginx ne démarre pas : port 80 déjà utilisé",
-                "## Problème\n\n`bind() to 0.0.0.0:80 failed (98: Address already in use)`\n\n## Cause\n\nApache tournait encore sur le serveur.\n\n## Solution\n\n```bash\nsudo lsof -i :80\nsudo systemctl disable --now apache2\nsudo systemctl restart nginx\n```\n",
+                t!(
+                    "Nginx ne démarre pas : port 80 déjà utilisé",
+                    "Nginx won't start: port 80 already in use"
+                ),
+                t!(
+                    "## Problème\n\n`bind() to 0.0.0.0:80 failed (98: Address already in use)`\n\n## Cause\n\nApache tournait encore sur le serveur.\n\n## Solution\n\n```bash\nsudo lsof -i :80\nsudo systemctl disable --now apache2\nsudo systemctl restart nginx\n```\n",
+                    "## Problem\n\n`bind() to 0.0.0.0:80 failed (98: Address already in use)`\n\n## Cause\n\nApache was still running on the server.\n\n## Fix\n\n```bash\nsudo lsof -i :80\nsudo systemctl disable --now apache2\nsudo systemctl restart nginx\n```\n"
+                ),
                 &["nginx", "linux"],
                 35,
             ),
             sample(
                 "demo-2",
                 EntryKind::Snippet,
-                "Lister tous les conteneurs Docker",
-                "```bash\ndocker ps -a --format 'table {{.Names}}\\t{{.Status}}'\n```\n\n## À quoi ça sert\n\nVoir tous les conteneurs, même arrêtés, avec leur état.",
+                t!("Lister tous les conteneurs Docker", "List all Docker containers"),
+                t!(
+                    "```bash\ndocker ps -a --format 'table {{.Names}}\\t{{.Status}}'\n```\n\n## À quoi ça sert\n\nVoir tous les conteneurs, même arrêtés, avec leur état.",
+                    "```bash\ndocker ps -a --format 'table {{.Names}}\\t{{.Status}}'\n```\n\n## What it does\n\nShows every container, even stopped ones, with its status."
+                ),
                 &["docker"],
                 60 * 26,
             ),
             sample(
                 "demo-3",
                 EntryKind::Note,
-                "Cours réseau : le modèle OSI",
-                "## Résumé\n\nLe modèle OSI découpe une communication réseau en **7 couches**.\n\n## Points clés\n\n- Couche 3, réseau : IP\n- Couche 4, transport : TCP et UDP\n- Couche 7, application : HTTP, DNS\n\nPlus d'infos sur [Wikipédia](https://fr.wikipedia.org/wiki/Mod%C3%A8le_OSI).",
-                &["réseau", "cours"],
+                t!("Cours réseau : le modèle OSI", "Networking course: the OSI model"),
+                t!(
+                    "## Résumé\n\nLe modèle OSI découpe une communication réseau en **7 couches**.\n\n## Points clés\n\n- Couche 3, réseau : IP\n- Couche 4, transport : TCP et UDP\n- Couche 7, application : HTTP, DNS\n\nPlus d'infos sur [Wikipédia](https://fr.wikipedia.org/wiki/Mod%C3%A8le_OSI).",
+                    "## Summary\n\nThe OSI model splits network communication into **7 layers**.\n\n## Key points\n\n- Layer 3, network: IP\n- Layer 4, transport: TCP and UDP\n- Layer 7, application: HTTP, DNS\n\nMore on [Wikipedia](https://en.wikipedia.org/wiki/OSI_model)."
+                ),
+                &[t!("réseau", "network"), t!("cours", "course")],
                 60 * 24 * 4,
             ),
         ]
@@ -966,7 +1042,7 @@ mod demo {
 
     pub fn save(input: &EntryInput) -> Result<Entry, String> {
         if input.title.trim().is_empty() {
-            return Err("Donne un titre à la fiche.".into());
+            return Err(t!("Donne un titre à la fiche.", "Give the note a title.").into());
         }
         ENTRIES.with(|entries| {
             let mut entries = entries.borrow_mut();
@@ -1001,8 +1077,12 @@ mod demo {
         Settings {
             shortcut: DEFAULT_SHORTCUT.to_string(),
             autostart: false,
-            data_dir: "(mode démo, rien n'est enregistré)".to_string(),
-            version: "démo".to_string(),
+            data_dir: t!(
+                "(mode démo, rien n'est enregistré)",
+                "(demo mode, nothing is saved)"
+            )
+            .to_string(),
+            version: t!("démo", "demo").to_string(),
             entry_count: ENTRIES.with(|entries| entries.borrow().len() as i64),
             shortcut_label: None,
             ai: AI.with(|ai| ai.borrow().clone()),
@@ -1012,7 +1092,25 @@ mod demo {
             glass_style: GLASS.with(|glass| glass.borrow().1),
             glass_tint: GLASS.with(|glass| glass.borrow().2),
             kinds: kinds(),
+            language: util::local_get(language::DEMO_KEY).and_then(|value| Lang::parse(&value)),
         }
+    }
+
+    /// La langue du mode démo est retenue par le navigateur ; la page se recharge avec elle.
+    pub fn set_language(language: Option<Lang>) {
+        util::local_set(language::DEMO_KEY, language.map_or("auto", Lang::as_str));
+        // Un `?lang=en` dans l'adresse l'emporterait sur ce choix.
+        let location = util::window().location();
+        let search = location.search().unwrap_or_default();
+        let others: Vec<&str> = search
+            .split(['?', '&'])
+            .filter(|param| !param.is_empty() && !param.starts_with("lang="))
+            .collect();
+        let _ = if search.contains("lang=") {
+            location.set_search(&others.join("&"))
+        } else {
+            location.reload()
+        };
     }
 
     pub fn kinds() -> Kinds {
@@ -1099,7 +1197,7 @@ mod demo {
             entry,
             existing: None,
             provider,
-            model: "démo".to_string(),
+            model: super::DEMO_MODEL.to_string(),
             input_tokens: 0,
             output_tokens: 0,
             cost_usd: 0.0,
@@ -1108,14 +1206,21 @@ mod demo {
             return dbb_types::AiReply {
                 existing: Some(known.clone()),
                 ..reply(
-                    &format!("Tu as déjà cette fiche : « {} ».", known.title),
+                    &tf!(
+                        "Tu as déjà cette fiche : « {} ».",
+                        "You already have this note: “{}”.",
+                        known.title
+                    ),
                     None,
                 )
             };
         }
         if message.ends_with('?') {
             return reply(
-                "Mode démo : dans l'app, l'IA répond ici à ta question, sans toucher à la fiche.",
+                t!(
+                    "Mode démo : dans l'app, l'IA répond ici à ta question, sans toucher à la fiche.",
+                    "Demo mode: in the app, the AI answers your question here, without touching the note."
+                ),
                 None,
             );
         }
@@ -1124,18 +1229,25 @@ mod demo {
             message
                 .lines()
                 .next()
-                .unwrap_or("Fiche de démonstration")
+                .unwrap_or(t!("Fiche de démonstration", "Demo note"))
                 .chars()
                 .take(70)
                 .collect()
         } else {
             current.title.clone()
         };
-        let body = format!("{}\n\n## Ajout de l'IA\n\n{message}\n", current.body.trim())
-            .trim_start()
-            .to_string();
+        let body = tf!(
+            "{}\n\n## Ajout de l'IA\n\n{message}\n",
+            "{}\n\n## Added by the AI\n\n{message}\n",
+            current.body.trim()
+        )
+        .trim_start()
+        .to_string();
         reply(
-            "Mode démo : j'ai ajouté ton message à la fin de la fiche. Dans l'app, l'IA la réécrit pour de vrai.",
+            t!(
+                "Mode démo : j'ai ajouté ton message à la fin de la fiche. Dans l'app, l'IA la réécrit pour de vrai.",
+                "Demo mode: I added your message at the end of the note. In the app, the AI really rewrites it."
+            ),
             Some(dbb_types::AiEntry {
                 kind: if current.title.trim().is_empty() { EntryKind::Fix } else { current.kind },
                 title,
@@ -1154,17 +1266,28 @@ mod demo {
         let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
     }
 
-    /// En mode démo, une seule page : on change d'écran en rechargeant.
     /// Sources du mode démo, gardées dans la page. La fiche sur le modèle OSI en a déjà.
     pub fn sources(entry: &str) -> Vec<Source> {
         let osi = get(entry).is_some_and(|entry| entry.title.contains("OSI"));
         let first_time =
             SOURCES.with(|sources| !sources.borrow().iter().any(|(id, _)| id == entry));
         if osi && first_time {
-            const SCHEMA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" font-family="sans-serif" font-size="20"><rect width="640" height="400" fill="#f5f6f8"/><g fill="#4f46e5"><rect x="120" y="30" width="400" height="42" rx="8"/><rect x="120" y="80" width="400" height="42" rx="8" opacity=".9"/><rect x="120" y="130" width="400" height="42" rx="8" opacity=".8"/><rect x="120" y="180" width="400" height="42" rx="8" opacity=".75"/><rect x="120" y="230" width="400" height="42" rx="8" opacity=".7"/><rect x="120" y="280" width="400" height="42" rx="8" opacity=".65"/><rect x="120" y="330" width="400" height="42" rx="8" opacity=".6"/></g><g fill="#fff" text-anchor="middle"><text x="320" y="58">7 Application</text><text x="320" y="108">6 Présentation</text><text x="320" y="158">5 Session</text><text x="320" y="208">4 Transport</text><text x="320" y="258">3 Réseau</text><text x="320" y="308">2 Liaison</text><text x="320" y="358">1 Physique</text></g></svg>"##;
+            let schema = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" font-family="sans-serif" font-size="20"><rect width="640" height="400" fill="#f5f6f8"/><g fill="#4f46e5"><rect x="120" y="30" width="400" height="42" rx="8"/><rect x="120" y="80" width="400" height="42" rx="8" opacity=".9"/><rect x="120" y="130" width="400" height="42" rx="8" opacity=".8"/><rect x="120" y="180" width="400" height="42" rx="8" opacity=".75"/><rect x="120" y="230" width="400" height="42" rx="8" opacity=".7"/><rect x="120" y="280" width="400" height="42" rx="8" opacity=".65"/><rect x="120" y="330" width="400" height="42" rx="8" opacity=".6"/></g><g fill="#fff" text-anchor="middle"><text x="320" y="58">7 Application</text><text x="320" y="108">6 {presentation}</text><text x="320" y="158">5 Session</text><text x="320" y="208">4 Transport</text><text x="320" y="258">3 {network}</text><text x="320" y="308">2 {link}</text><text x="320" y="358">1 {physical}</text></g></svg>"##,
+                presentation = t!("Présentation", "Presentation"),
+                network = t!("Réseau", "Network"),
+                link = t!("Liaison", "Data link"),
+                physical = t!("Physique", "Physical"),
+            );
             for (name, content) in [
-                ("schéma-osi.svg", SCHEMA),
-                ("résumé.md", "# À retenir\n\n- **TCP** : fiable, avec connexion\n- **UDP** : rapide, sans garantie\n\n```bash\nping -c 4 1.1.1.1\n```"),
+                (t!("schéma-osi.svg", "osi-diagram.svg"), schema.as_str()),
+                (t!(
+                    "résumé.md",
+                    "summary.md"
+                ), t!(
+                    "# À retenir\n\n- **TCP** : fiable, avec connexion\n- **UDP** : rapide, sans garantie\n\n```bash\nping -c 4 1.1.1.1\n```",
+                    "# Remember\n\n- **TCP**: reliable, with a connection\n- **UDP**: fast, no guarantee\n\n```bash\nping -c 4 1.1.1.1\n```"
+                )),
                 ("capture-ping.log", "PING 1.1.1.1\n64 bytes: time=12 ms\nerror: Request timeout for icmp_seq 3"),
             ] {
                 let parts = js_sys::Array::of1(&content.into());
@@ -1195,6 +1318,7 @@ mod demo {
         crate::sources::release(id);
     }
 
+    /// En mode démo, une seule page : on change d'écran en rechargeant.
     pub fn go_to(hash: &str) {
         let location = util::window().location();
         let _ = location.set_hash(hash);

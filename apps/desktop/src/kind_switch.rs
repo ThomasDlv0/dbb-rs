@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use dbb_types::EntryKind;
+use dbb_types::{t, tf, EntryKind};
 use leptos::ev;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -246,7 +246,10 @@ pub fn kind_switch(
     } else {
         "Alt +"
     };
-    let title = format!("Glisse pour changer l'ordre ({alt} ← ou →)");
+    let title = tf!(
+        "Glisse pour changer l'ordre ({alt} ← ou →)",
+        "Drag to change the order ({alt} ← or →)"
+    );
     let button = move |kind: EntryKind| {
         let held = move || drag.with(|drag| drag.as_ref().is_some_and(|drag| drag.held == kind));
         view! {
@@ -284,7 +287,7 @@ pub fn kind_switch(
             class:sorting=move || drag.with(Option::is_some)
             class:dropped=move || drag.with(|drag| drag.as_ref().is_some_and(|drag| drag.dropped))
             role="group"
-            aria-label="Type à modifier"
+            aria-label=t!("Type à modifier", "Type to edit")
         >
             <For each=move || order.get() key=|kind| *kind children=button />
         </div>

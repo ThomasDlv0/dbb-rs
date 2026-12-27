@@ -2,7 +2,7 @@
 
 use std::sync::atomic::Ordering;
 
-use dbb_types::{pretty_shortcut, DEFAULT_SHORTCUT};
+use dbb_types::{pretty_shortcut, tf, DEFAULT_SHORTCUT};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
@@ -55,7 +55,10 @@ pub fn change(app: &AppHandle, accelerator: &str, label: Option<&str>) -> Result
     if active != Some(new) {
         manager.register(new).map_err(|err| {
             let shown = pretty_shortcut(accelerator, cfg!(target_os = "macos"));
-            format!("Impossible d'utiliser {shown} : ce raccourci est sans doute déjà pris par le système ou une autre app ({err}).")
+            tf!(
+                "Impossible d'utiliser {shown} : ce raccourci est sans doute déjà pris par le système ou une autre app ({err}).",
+                "Couldn't use {shown}: this shortcut is probably already taken by the system or another app ({err})."
+            )
         })?;
         if let Some(old) = active {
             let _ = manager.unregister(old);
@@ -120,9 +123,12 @@ fn current_lock(app: &AppHandle) -> std::sync::MutexGuard<'_, String> {
 }
 
 fn parse(accelerator: &str) -> Result<Shortcut, String> {
-    accelerator
-        .parse::<Shortcut>()
-        .map_err(|err| format!("Raccourci « {accelerator} » invalide : {err}"))
+    accelerator.parse::<Shortcut>().map_err(|err| {
+        tf!(
+            "Raccourci « {accelerator} » invalide : {err}",
+            "Invalid shortcut “{accelerator}”: {err}"
+        )
+    })
 }
 
 #[cfg(test)]

@@ -5,6 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
+mod lang;
+
+pub use lang::{lang, set_lang, with_lang, Lang, Text};
+
 /// Marque le début d'un passage trouvé dans [`SearchHit::snippet`].
 pub const HIGHLIGHT_START: char = '\u{2}';
 /// Marque la fin d'un passage trouvé dans [`SearchHit::snippet`].
@@ -56,17 +60,17 @@ impl EntryKind {
     /// Nom complet, affiché dans l'éditeur.
     pub fn label(self) -> &'static str {
         match self {
-            EntryKind::Fix => "Problème → solution",
-            EntryKind::Note => "Note de cours",
-            EntryKind::Snippet => "Commande",
+            EntryKind::Fix => t!("Problème → solution", "Problem → fix"),
+            EntryKind::Note => t!("Note de cours", "Course note"),
+            EntryKind::Snippet => t!("Commande", "Command"),
         }
     }
 
     /// Nom court, affiché dans les résultats de recherche.
     pub fn short_label(self) -> &'static str {
         match self {
-            EntryKind::Fix => "Solution",
-            EntryKind::Note => "Cours",
+            EntryKind::Fix => t!("Solution", "Fix"),
+            EntryKind::Note => t!("Cours", "Course"),
             EntryKind::Snippet => "Cmd",
         }
     }
@@ -74,9 +78,18 @@ impl EntryKind {
     /// Modèle de contenu proposé pour une nouvelle fiche.
     pub fn template(self) -> &'static str {
         match self {
-            EntryKind::Fix => "## Problème\n\n\n## Cause\n\n\n## Solution\n\n```bash\n\n```\n",
-            EntryKind::Note => "## Résumé\n\n\n## Points clés\n\n- \n",
-            EntryKind::Snippet => "```bash\n\n```\n\n## À quoi ça sert\n\n",
+            EntryKind::Fix => t!(
+                "## Problème\n\n\n## Cause\n\n\n## Solution\n\n```bash\n\n```\n",
+                "## Problem\n\n\n## Cause\n\n\n## Fix\n\n```bash\n\n```\n"
+            ),
+            EntryKind::Note => t!(
+                "## Résumé\n\n\n## Points clés\n\n- \n",
+                "## Summary\n\n\n## Key points\n\n- \n"
+            ),
+            EntryKind::Snippet => t!(
+                "```bash\n\n```\n\n## À quoi ça sert\n\n",
+                "```bash\n\n```\n\n## What it does\n\n"
+            ),
         }
     }
 }
@@ -399,6 +412,9 @@ pub struct Settings {
     /// Noms et modèles des types de fiche, tels que la personne les a choisis.
     #[serde(default)]
     pub kinds: Kinds,
+    /// La langue choisie. `None` : celle du système.
+    #[serde(default)]
+    pub language: Option<Lang>,
 }
 
 /// Teinte du verre par défaut : assez pour que le texte reste lisible sur un fond clair.
@@ -438,8 +454,8 @@ impl GlassStyle {
     /// Nom affiché dans les réglages.
     pub fn label(self) -> &'static str {
         match self {
-            GlassStyle::Regular => "Dépoli",
-            GlassStyle::Clear => "Transparent",
+            GlassStyle::Regular => t!("Dépoli", "Frosted"),
+            GlassStyle::Clear => t!("Transparent", "Clear"),
         }
     }
 
@@ -646,19 +662,31 @@ impl SyncSource {
     /// lettres, des chiffres et des tirets.
     pub fn problem(&self) -> Option<&'static str> {
         if !is_id(&self.id) || !is_id(&self.entry_id) {
-            return Some("Source invalide : identifiant inattendu.");
+            return Some(t!(
+                "Source invalide : identifiant inattendu.",
+                "Invalid source: unexpected identifier."
+            ));
         }
         if !is_content_hash(&self.hash) {
-            return Some("Source invalide : empreinte inattendue.");
+            return Some(t!(
+                "Source invalide : empreinte inattendue.",
+                "Invalid source: unexpected fingerprint."
+            ));
         }
         if self.name.trim().is_empty()
             || self.name.chars().count() > 255
             || self.name.chars().any(char::is_control)
         {
-            return Some("Source invalide : nom de fichier inattendu.");
+            return Some(t!(
+                "Source invalide : nom de fichier inattendu.",
+                "Invalid source: unexpected file name."
+            ));
         }
         if self.size > SOURCE_MAX_BYTES || self.created_at < 0 || self.updated_at < 0 {
-            return Some("Source invalide : taille ou date inattendue.");
+            return Some(t!(
+                "Source invalide : taille ou date inattendue.",
+                "Invalid source: unexpected size or date."
+            ));
         }
         None
     }
@@ -995,7 +1023,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Claude,
         id: "claude-opus-5-5",
         name: "Claude Opus 5.5",
-        description: "le plus capable",
+        description: Text::new("le plus capable", "the most capable"),
         input_price: 4.0,
         output_price: 20.0,
         images: true,
@@ -1005,7 +1033,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Claude,
         id: "claude-sonnet-5-5",
         name: "Claude Sonnet 5.5",
-        description: "équilibré",
+        description: Text::new("équilibré", "balanced"),
         input_price: 2.0,
         output_price: 10.0,
         images: true,
@@ -1015,7 +1043,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Claude,
         id: "claude-haiku-5-5",
         name: "Claude Haiku 5.5",
-        description: "le plus rapide et le moins cher",
+        description: Text::new(
+            "le plus rapide et le moins cher",
+            "the fastest and cheapest",
+        ),
         input_price: 0.10,
         output_price: 0.50,
         images: true,
@@ -1025,7 +1056,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Openai,
         id: "gpt-6.3-astra",
         name: "GPT-6.3 Astra",
-        description: "le plus capable",
+        description: Text::new("le plus capable", "the most capable"),
         input_price: 8.0,
         output_price: 40.0,
         images: true,
@@ -1035,7 +1066,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Openai,
         id: "gpt-6.2-sol",
         name: "GPT-6.2 Sol",
-        description: "équilibré",
+        description: Text::new("équilibré", "balanced"),
         input_price: 2.0,
         output_price: 10.0,
         images: true,
@@ -1045,7 +1076,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Openai,
         id: "gpt-6-luna",
         name: "GPT-6 Luna",
-        description: "le plus rapide et le moins cher",
+        description: Text::new(
+            "le plus rapide et le moins cher",
+            "the fastest and cheapest",
+        ),
         input_price: 0.10,
         output_price: 0.50,
         images: true,
@@ -1055,7 +1089,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Gemini,
         id: "gemini-4-carbon",
         name: "Gemini 4 Carbon",
-        description: "le plus capable",
+        description: Text::new("le plus capable", "the most capable"),
         input_price: 4.0,
         output_price: 20.0,
         images: true,
@@ -1065,7 +1099,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Gemini,
         id: "gemini-4-hydrogen",
         name: "Gemini 4 Hydrogen",
-        description: "équilibré",
+        description: Text::new("équilibré", "balanced"),
         input_price: 1.5,
         output_price: 7.5,
         images: true,
@@ -1075,7 +1109,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Gemini,
         id: "gemini-3.5-flash-lite",
         name: "Gemini 3.5 Flash-Lite",
-        description: "le plus rapide et le moins cher",
+        description: Text::new(
+            "le plus rapide et le moins cher",
+            "the fastest and cheapest",
+        ),
         input_price: 0.30,
         output_price: 2.50,
         images: true,
@@ -1085,7 +1122,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Mistral,
         id: "mistral-large-4-0",
         name: "Mistral Large 4",
-        description: "le plus capable",
+        description: Text::new("le plus capable", "the most capable"),
         input_price: 0.70,
         output_price: 2.10,
         images: true,
@@ -1095,7 +1132,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Mistral,
         id: "mistral-5-flash",
         name: "Mistral 5 Flash",
-        description: "tout nouveau, encore en aperçu",
+        description: Text::new(
+            "tout nouveau, encore en aperçu",
+            "brand new, still in preview",
+        ),
         input_price: 0.21,
         output_price: 0.60,
         images: true,
@@ -1105,7 +1145,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Mistral,
         id: "mistral-small-2603",
         name: "Mistral Small 4",
-        description: "le plus rapide et le moins cher",
+        description: Text::new(
+            "le plus rapide et le moins cher",
+            "the fastest and cheapest",
+        ),
         input_price: 0.15,
         output_price: 0.60,
         images: true,
@@ -1115,7 +1158,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Deepseek,
         id: "deepseek-v4-pro",
         name: "DeepSeek V4 Pro",
-        description: "le plus capable",
+        description: Text::new("le plus capable", "the most capable"),
         input_price: 1.32,
         output_price: 3.96,
         images: false,
@@ -1125,7 +1168,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Deepseek,
         id: "deepseek-flash",
         name: "DeepSeek Flash",
-        description: "le plus rapide et le moins cher",
+        description: Text::new(
+            "le plus rapide et le moins cher",
+            "the fastest and cheapest",
+        ),
         input_price: 0.30,
         output_price: 1.20,
         images: true,
@@ -1135,7 +1181,10 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Kimi,
         id: "kimi-k3.1-pro",
         name: "Kimi K3.1 Pro",
-        description: "le plus récent et le plus capable",
+        description: Text::new(
+            "le plus récent et le plus capable",
+            "the newest and most capable",
+        ),
         input_price: 2.0,
         output_price: 10.0,
         images: true,
@@ -1145,7 +1194,7 @@ pub const AI_MODELS: [AiModel; 16] = [
         provider: AiProvider::Kimi,
         id: "kimi-k3",
         name: "Kimi K3",
-        description: "la version précédente",
+        description: Text::new("la version précédente", "the previous version"),
         input_price: 3.0,
         output_price: 15.0,
         images: true,
@@ -1159,7 +1208,7 @@ pub struct AiModel {
     pub provider: AiProvider,
     pub id: &'static str,
     pub name: &'static str,
-    pub description: &'static str,
+    pub description: Text,
     /// Prix en dollars par million de tokens envoyés.
     pub input_price: f64,
     /// Prix en dollars par million de tokens produits.
@@ -1193,9 +1242,12 @@ impl AiModel {
     pub fn limits(&self) -> Option<&'static str> {
         match (self.images, self.pdfs) {
             (true, true) => None,
-            (true, false) => Some("ne lit pas les PDF"),
-            (false, true) => Some("ne lit pas les images"),
-            (false, false) => Some("ne lit ni les images ni les PDF"),
+            (true, false) => Some(t!("ne lit pas les PDF", "can't read PDFs")),
+            (false, true) => Some(t!("ne lit pas les images", "can't read images")),
+            (false, false) => Some(t!(
+                "ne lit ni les images ni les PDF",
+                "can't read images or PDFs"
+            )),
         }
     }
 
@@ -1367,25 +1419,28 @@ pub fn attachment_media_type(name: &str, mime: &str, size: u64) -> Result<&'stat
         ("image/webp", _) | (_, "webp") => "image/webp",
         ("application/pdf", _) | (_, "pdf") => "application/pdf",
         ("image/heic" | "image/heif", _) | (_, "heic" | "heif") => {
-            return Err(format!(
-                "« {name} » : les photos HEIC ne sont pas lues par l'IA. Exporte-la en JPEG ou en PNG."
+            return Err(tf!(
+                "« {name} » : les photos HEIC ne sont pas lues par l'IA. Exporte-la en JPEG ou en PNG.",
+                "“{name}”: the AI can't read HEIC photos. Export it as JPEG or PNG."
             ))
         }
         (_, extension) if TEXT_EXTENSIONS.contains(&extension) => "text/plain",
         (mime, _) if mime.starts_with("text/") => "text/plain",
         _ => {
-            return Err(format!(
-                "« {name} » : l'IA ne sait lire que les images (PNG, JPEG, GIF, WebP), les PDF et les fichiers texte."
+            return Err(tf!(
+                "« {name} » : l'IA ne sait lire que les images (PNG, JPEG, GIF, WebP), les PDF et les fichiers texte.",
+                "“{name}”: the AI can only read images (PNG, JPEG, GIF, WebP), PDFs and text files."
             ))
         }
     };
     let kind = AttachmentKind::of(media_type).unwrap_or(AttachmentKind::Text);
     if size == 0 {
-        return Err(format!("« {name} » est vide."));
+        return Err(tf!("« {name} » est vide.", "“{name}” is empty."));
     }
     if size > kind.max_bytes() {
-        return Err(format!(
+        return Err(tf!(
             "« {name} » est trop gros ({}) : {} au plus pour ce genre de fichier.",
+            "“{name}” is too big ({}): {} at most for this kind of file.",
             readable_size(size),
             readable_size(kind.max_bytes())
         ));
@@ -1393,15 +1448,21 @@ pub fn attachment_media_type(name: &str, mime: &str, size: u64) -> Result<&'stat
     Ok(media_type)
 }
 
-/// Une taille lisible : « 850 Ko », « 3,2 Mo ».
+/// Une taille lisible : « 850 Ko », « 3,2 Mo » (« 850 KB », « 3.2 MB » en anglais).
 pub fn readable_size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let bytes = bytes as f64;
     if bytes < KB * KB {
-        format!("{} Ko", (bytes / KB).ceil() as u64)
+        tf!("{} Ko", "{} KB", (bytes / KB).ceil() as u64)
     } else {
-        format!("{:.1} Mo", bytes / (KB * KB)).replace('.', ",")
+        let megabytes = decimal(format!("{:.1}", bytes / (KB * KB)));
+        tf!("{megabytes} Mo", "{megabytes} MB")
     }
+}
+
+/// Un nombre écrit avec un point (`3.2`), à l'écriture de la langue : une virgule en français.
+pub fn decimal(number: String) -> String {
+    t!(number.replace('.', ","), number)
 }
 
 /// Ce que l'éditeur envoie à l'IA : la conversation, dont le dernier message est la
@@ -1511,7 +1572,7 @@ fn shortcut_parts(accelerator: &str, mac: bool) -> (Vec<String>, Vec<String>) {
         let modifier = match part.to_ascii_lowercase().as_str() {
             "control" | "ctrl" => Some((0, if mac { "⌃" } else { "Ctrl" })),
             "alt" | "option" => Some((1, if mac { "⌥" } else { "Alt" })),
-            "shift" => Some((2, if mac { "⇧" } else { "Maj" })),
+            "shift" => Some((2, if mac { "⇧" } else { t!("Maj", "Shift") })),
             "command" | "cmd" | "super" | "meta" => Some((3, if mac { "⌘" } else { "Win" })),
             "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => {
                 Some(if mac { (3, "⌘") } else { (0, "Ctrl") })
@@ -1573,8 +1634,8 @@ fn canonical_shortcut(accelerator: &str, mac: bool) -> Vec<String> {
 /// Nom affiché d'une touche (`Space` → `Espace`, `KeyK` → `K`, `Comma` → `,`…).
 fn key_label(key: &str) -> String {
     let label = match key.to_ascii_lowercase().as_str() {
-        "space" => "Espace",
-        "enter" | "return" => "Entrée",
+        "space" => t!("Espace", "Space"),
+        "enter" | "return" => t!("Entrée", "Enter"),
         "backquote" => "`",
         "minus" => "-",
         "equal" => "=",
@@ -1590,10 +1651,10 @@ fn key_label(key: &str) -> String {
         "arrowdown" | "down" => "↓",
         "arrowleft" | "left" => "←",
         "arrowright" | "right" => "→",
-        "home" => "Début",
-        "end" => "Fin",
-        "pageup" => "Page ↑",
-        "pagedown" => "Page ↓",
+        "home" => t!("Début", "Home"),
+        "end" => t!("Fin", "End"),
+        "pageup" => t!("Page ↑", "Page Up"),
+        "pagedown" => t!("Page ↓", "Page Down"),
         _ => {
             let name = key
                 .strip_prefix("Key")
@@ -1965,6 +2026,41 @@ mod tests {
         );
         assert_eq!(pretty_shortcut("Command+Control+KeyK", true), "⌃ ⌘ K");
         assert_eq!(pretty_shortcut("Control+Alt+Comma", false), "Ctrl+Alt+,");
+    }
+
+    #[test]
+    fn names_and_units_follow_the_language() {
+        with_lang(Lang::En, || {
+            assert_eq!(EntryKind::Fix.label(), "Problem → fix");
+            assert_eq!(Kinds::default().short_label(EntryKind::Note), "Course");
+            assert!(EntryKind::Snippet.template().contains("## What it does"));
+            assert_eq!(pretty_shortcut("Alt+Space", true), "⌥ Space");
+            assert_eq!(
+                pretty_shortcut("Shift+CommandOrControl+Space", false),
+                "Ctrl+Shift+Space"
+            );
+            assert_eq!(readable_size(850 * 1024), "850 KB");
+            assert_eq!(readable_size(3_355_443), "3.2 MB");
+            assert_eq!(
+                attachment_media_type("empty.txt", "text/plain", 0),
+                Err("“empty.txt” is empty.".into())
+            );
+            let model = AiModel::known(AiProvider::Claude, "claude-sonnet-5-5").unwrap();
+            assert_eq!(model.description.get(), "balanced");
+        });
+    }
+
+    #[test]
+    fn a_renamed_kind_keeps_its_name_in_every_language() {
+        let mut kinds = Kinds::default();
+        kinds.set(EntryKind::Fix, "Recette", "", "## Étapes\n");
+        with_lang(Lang::En, || {
+            let kinds = kinds.cleaned();
+            assert_eq!(kinds.label(EntryKind::Fix), "Recette");
+            assert_eq!(kinds.template(EntryKind::Fix), "## Étapes\n");
+            // Les types d'origine, eux, suivent la langue.
+            assert_eq!(kinds.label(EntryKind::Note), "Course note");
+        });
     }
 
     #[test]

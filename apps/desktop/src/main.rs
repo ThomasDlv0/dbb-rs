@@ -8,10 +8,12 @@ mod app;
 mod attachments;
 mod diff;
 mod editor;
+mod flags;
 mod glass;
 mod highlight;
 mod kind_switch;
 mod kinds;
+mod language;
 mod logos;
 mod markdown;
 mod palette;
@@ -23,5 +25,6 @@ mod util;
 
 fn main() {
     console_error_panic_hook::set_once();
+    language::apply();
     leptos::mount::mount_to_body(app::App);
 }

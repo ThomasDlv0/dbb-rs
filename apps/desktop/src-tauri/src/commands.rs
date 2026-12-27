@@ -4,9 +4,9 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    KnownEntry, OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened,
-    UpdateStatus,
+    t, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
+    KnownEntry, Lang, OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus,
+    TerminalOpened, UpdateStatus,
 };
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -18,7 +18,8 @@ use tauri_plugin_opener::OpenerExt;
 use crate::sources::SOURCES_EVENT;
 use crate::state::AppState;
 use crate::{
-    ai, appearance, glass, kinds, shortcut, sources, sync, terminal, tray, updater, windows,
+    ai, appearance, glass, kinds, language, shortcut, sources, sync, terminal, tray, updater,
+    windows,
 };
 
 type CommandResult<T> = Result<T, String>;
@@ -182,11 +183,11 @@ pub async fn add_source(app: AppHandle, request: Request<'_>) -> CommandResult<S
             .get(name)
             .and_then(|value| value.to_str().ok())
             .map(|value| percent_decode_str(value).decode_utf8_lossy().into_owned())
-            .ok_or_else(|| "Fichier illisible.".to_string())
+            .ok_or_else(|| t!("Fichier illisible.", "This file can't be read.").to_string())
     };
     let (entry, name) = (header("x-entry")?, header("x-name")?);
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Fichier illisible.".into());
+        return Err(t!("Fichier illisible.", "This file can't be read.").into());
     };
     let bytes = bytes.clone();
     blocking(move || {
@@ -269,7 +270,11 @@ pub async fn open_url(app: AppHandle, url: String) -> CommandResult<()> {
         .iter()
         .any(|scheme| url.starts_with(scheme));
     if !allowed {
-        return Err("Seuls les liens web et e-mail peuvent être ouverts.".into());
+        return Err(t!(
+            "Seuls les liens web et e-mail peuvent être ouverts.",
+            "Only web and email links can be opened."
+        )
+        .into());
     }
     app.opener().open_url(url, None::<&str>).map_err(message)
 }
@@ -306,6 +311,17 @@ pub async fn set_autostart(
     };
     result.map_err(message)?;
     tray::refresh(&app);
+    Ok(current_settings(&app, &state))
+}
+
+/// Change la langue de DBB (`None` : celle du système). Les fenêtres se rechargent ensuite.
+#[tauri::command]
+pub async fn set_language(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: Option<Lang>,
+) -> CommandResult<Settings> {
+    language::change(&app, &state, language)?;
     Ok(current_settings(&app, &state))
 }
 
@@ -546,5 +562,6 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
         glass_style: appearance::glass_style(app),
         glass_tint: appearance::glass_tint(app),
         kinds: kinds::load(state),
+        language: language::chosen(state),
     }
 }

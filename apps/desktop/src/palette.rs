@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use dbb_types::{Entry, Kinds, SearchHit, Source, TerminalOpened};
+use dbb_types::{t, tf, Entry, Kinds, SearchHit, Source, TerminalOpened};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -14,7 +14,7 @@ use leptos::task::spawn_local;
 use crate::kinds::color_style;
 use crate::markdown::{self, ClickAction};
 use crate::sources::{self, SourceStrip, SourceViewer};
-use crate::{api, util};
+use crate::{api, language, util};
 
 const RESULT_LIMIT: u32 = 50;
 /// Les favoris s'affichent tous : c'est une liste choisie, pas une recherche.
@@ -148,6 +148,7 @@ pub fn Palette() -> impl IntoView {
         });
     });
 
+    api::on_language_changed(|params| language::reload_at(&format!("/palette?{params}")));
     // Une source ajoutée, retirée, ou arrivée d'un autre ordinateur.
     api::on_sources_changed(move || {
         let Some(id) = preview.with_untracked(|shown| shown.as_ref().map(|entry| entry.id.clone()))
@@ -188,7 +189,10 @@ pub fn Palette() -> impl IntoView {
     let copy = move |text: String| {
         spawn_local(async move {
             match api::copy_text(&text).await {
-                Ok(()) => notify("Copié dans le presse-papiers"),
+                Ok(()) => notify(t!(
+                    "Copié dans le presse-papiers",
+                    "Copied to the clipboard"
+                )),
                 Err(err) => error.set(Some(err)),
             }
         });
@@ -261,7 +265,7 @@ pub fn Palette() -> impl IntoView {
                     match api::copy_text(&code).await {
                         Ok(()) => {
                             let _ = api::hide_palette().await;
-                            notify("Commande copiée");
+                            notify(t!("Commande copiée", "Command copied"));
                         }
                         Err(err) => error.set(Some(err)),
                     }
@@ -409,7 +413,13 @@ pub fn Palette() -> impl IntoView {
                         match api::open_terminal(&command).await {
                             Ok(TerminalOpened::Typed) => {}
                             Ok(TerminalOpened::Copied) => {
-                                toast.set(Some("Terminal ouvert : colle la commande".to_string()));
+                                toast.set(Some(
+                                    t!(
+                                        "Terminal ouvert : colle la commande",
+                                        "Terminal open: paste the command"
+                                    )
+                                    .to_string(),
+                                ));
                             }
                             Err(err) => error.set(Some(err)),
                         }
@@ -433,14 +443,14 @@ pub fn Palette() -> impl IntoView {
     let enter_label = move || {
         if hits.with(Vec::is_empty) {
             if favorites_only.get() {
-                " toutes les fiches"
+                t!(" toutes les fiches", " all notes")
             } else {
-                " créer la fiche"
+                t!(" créer la fiche", " create the note")
             }
         } else if rendered.with(|rendered| !rendered.code_blocks.is_empty()) {
-            " copier la commande"
+            t!(" copier la commande", " copy the command")
         } else {
-            " ouvrir"
+            t!(" ouvrir", " open")
         }
     };
 
@@ -452,7 +462,10 @@ pub fn Palette() -> impl IntoView {
                     <circle cx="11" cy="11" r="7" />
                     <path d="m20 20-4.2-4.2" />
                 </svg>
-                <label for="search" class="sr-only">"Rechercher dans tes fiches"</label>
+                <label for="search" class="sr-only">{t!(
+                    "Rechercher dans tes fiches",
+                    "Search your notes"
+                )}</label>
                 <input
                     id="search"
                     node_ref=input_ref
@@ -469,9 +482,12 @@ pub fn Palette() -> impl IntoView {
                     spellcheck="false"
                     placeholder=move || {
                         if favorites_only.get() {
-                            "Rechercher dans tes favoris…"
+                            t!("Rechercher dans tes favoris…", "Search your favorites…")
                         } else {
-                            "Rechercher une note, une solution, une commande…"
+                            t!(
+                                "Rechercher une note, une solution, une commande…",
+                                "Search for a note, a fix, a command…"
+                            )
                         }
                     }
                     prop:value=move || query.get()
@@ -483,12 +499,15 @@ pub fn Palette() -> impl IntoView {
                     aria-pressed=move || favorites_only.get().to_string()
                     title=move || {
                         if favorites_only.get() {
-                            format!("Revenir à toutes les fiches ({mod_key} F)")
+                            tf!(
+                                "Revenir à toutes les fiches ({mod_key} F)",
+                                "Back to all notes ({mod_key} F)"
+                            )
                         } else {
-                            format!("Tes favoris ({mod_key} F)")
+                            tf!("Tes favoris ({mod_key} F)", "Your favorites ({mod_key} F)")
                         }
                     }
-                    aria-label="Favoris"
+                    aria-label=t!("Favoris", "Favorites")
                     // Le curseur reste dans le champ : on peut taper tout de suite.
                     on:mousedown=|event| event.prevent_default()
                     on:click=move |_| favorites_only.update(|only| *only = !*only)
@@ -498,8 +517,8 @@ pub fn Palette() -> impl IntoView {
                 <button
                     type="button"
                     class="icon-button"
-                    title=format!("Nouvelle fiche ({mod_key} N)")
-                    aria-label="Nouvelle fiche"
+                    title=tf!("Nouvelle fiche ({mod_key} N)", "New note ({mod_key} N)")
+                    aria-label=t!("Nouvelle fiche", "New note")
                     on:click=move |_| new_entry(None)
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -509,8 +528,8 @@ pub fn Palette() -> impl IntoView {
                 <button
                     type="button"
                     class="icon-button"
-                    title=format!("Réglages ({mod_key} ,)")
-                    aria-label="Réglages"
+                    title=tf!("Réglages ({mod_key} ,)", "Settings ({mod_key} ,)")
+                    aria-label=t!("Réglages", "Settings")
                     on:click=move |_| {
                         spawn_local(async {
                             let _ = api::open_settings(None).await;
@@ -537,7 +556,10 @@ pub fn Palette() -> impl IntoView {
                 } else {
                     view! {
                         <div class="palette-body">
-                            <ul id="results" class="results" role="listbox" aria-label="Résultats">
+                            <ul id="results" class="results" role="listbox" aria-label=t!(
+                                "Résultats",
+                                "Results"
+                            )>
                                 {move || {
                                     hits.get()
                                         .into_iter()
@@ -549,7 +571,10 @@ pub fn Palette() -> impl IntoView {
                                 }}
                             </ul>
                             <div class="preview-pane">
-                                <section class="preview" aria-label="Aperçu de la fiche" on:click=on_preview_click>
+                                <section class="preview" aria-label=t!(
+                                    "Aperçu de la fiche",
+                                    "Note preview"
+                                ) on:click=on_preview_click>
                                     {move || preview.get().map(|entry| preview_view(entry, rendered, kinds))}
                                 </section>
                                 // Hors de la partie qui défile : toujours visible.
@@ -568,15 +593,15 @@ pub fn Palette() -> impl IntoView {
             </Show>
 
             <footer class="hints">
-                <span><kbd>"↑"</kbd><kbd>"↓"</kbd>" naviguer"</span>
+                <span><kbd>"↑"</kbd><kbd>"↓"</kbd>{t!(" naviguer", " navigate")}</span>
                 <span>
                     <kbd>"↵"</kbd>
                     {enter_label}
                 </span>
-                <span><kbd>{mod_key}</kbd><kbd>"↵"</kbd>" modifier"</span>
-                <span><kbd>{mod_key}</kbd><kbd>"N"</kbd>" nouvelle fiche"</span>
-                <span><kbd>{mod_key}</kbd><kbd>","</kbd>" réglages"</span>
-                <span><kbd>"Échap"</kbd>" fermer"</span>
+                <span><kbd>{mod_key}</kbd><kbd>"↵"</kbd>{t!(" modifier", " edit")}</span>
+                <span><kbd>{mod_key}</kbd><kbd>"N"</kbd>{t!(" nouvelle fiche", " new note")}</span>
+                <span><kbd>{mod_key}</kbd><kbd>","</kbd>{t!(" réglages", " settings")}</span>
+                <span><kbd>{t!("Échap", "Esc")}</kbd>{t!(" fermer", " close")}</span>
             </footer>
             </div>
             <div class="toast" role="status" aria-live="polite">{move || toast.get()}</div>
@@ -585,7 +610,10 @@ pub fn Palette() -> impl IntoView {
 }
 
 fn demo_banner() -> impl IntoView {
-    view! { <p class="demo-banner">"Mode démo : fiches d'exemple, rien n'est enregistré."</p> }
+    view! { <p class="demo-banner">{t!(
+        "Mode démo : fiches d'exemple, rien n'est enregistré.",
+        "Demo mode: sample notes, nothing is saved."
+    )}</p> }
 }
 
 fn result_row(
@@ -623,7 +651,7 @@ fn result_row(
                 </span>
                 <span class="result-title">{hit.title}</span>
                 <Show when=move || star.get()>
-                    <span class="sr-only">", en favori"</span>
+                    <span class="sr-only">{t!(", en favori", ", favorite")}</span>
                 </Show>
                 // Au clavier, c'est ⌘/Ctrl + D : la touche Tab ne s'arrête pas sur chaque étoile.
                 <button
@@ -632,7 +660,10 @@ fn result_row(
                     class:on=move || star.get()
                     tabindex="-1"
                     aria-hidden="true"
-                    title=move || if star.get() { "Retirer des favoris" } else { "Ajouter aux favoris" }
+                    title=move || if star.get() { t!(
+                        "Retirer des favoris",
+                        "Remove from favorites"
+                    ) } else { t!("Ajouter aux favoris", "Add to favorites") }
                     // Ni sélection de la carte, ni ouverture de la fiche au double-clic.
                     on:mousedown=|event| {
                         event.prevent_default();
@@ -692,15 +723,25 @@ fn no_favorite(
     let query = query.trim().to_string();
     let (title, help, leave) = if query.is_empty() {
         (
-            "Aucun favori pour l'instant".to_string(),
-            format!("Clique sur l'étoile à droite d'une fiche, ou appuie sur {mod_key} D : tu la retrouveras ici."),
-            "Voir toutes les fiches",
+            t!("Aucun favori pour l'instant", "No favorites yet").to_string(),
+            tf!(
+                "Clique sur l'étoile à droite d'une fiche, ou appuie sur {mod_key} D : tu la retrouveras ici.",
+                "Click the star to the right of a note, or press {mod_key} D: you'll find it here."
+            ),
+            t!("Voir toutes les fiches", "See all notes"),
         )
     } else {
         (
-            format!("Aucun favori pour « {query} »"),
-            "Cette fiche existe peut-être, sans être dans tes favoris.".to_string(),
-            "Chercher dans toutes les fiches",
+            tf!(
+                "Aucun favori pour « {query} »",
+                "No favorites for “{query}”"
+            ),
+            t!(
+                "Cette fiche existe peut-être, sans être dans tes favoris.",
+                "The note may exist without being one of your favorites."
+            )
+            .to_string(),
+            t!("Chercher dans toutes les fiches", "Search all notes"),
         )
     };
     view! {
@@ -723,10 +764,13 @@ fn empty_state(
     if query.is_empty() {
         view! {
             <div class="empty-state">
-                <h1>"Aucune fiche pour l'instant"</h1>
-                <p>"Ajoute ta première note, solution ou commande. Tu la retrouveras ici en tapant quelques lettres."</p>
+                <h1>{t!("Aucune fiche pour l'instant", "No notes yet")}</h1>
+                <p>{t!(
+                    "Ajoute ta première note, solution ou commande. Tu la retrouveras ici en tapant quelques lettres.",
+                    "Add your first note, fix or command. You'll find it here by typing a few letters."
+                )}</p>
                 <button type="button" class="button primary" on:click=move |_| new_entry(None)>
-                    "Créer une fiche" <kbd>{mod_key}" N"</kbd>
+                    {t!("Créer une fiche", "Create a note")} <kbd>{mod_key}" N"</kbd>
                 </button>
             </div>
         }
@@ -735,10 +779,13 @@ fn empty_state(
         let title = query.clone();
         view! {
             <div class="empty-state">
-                <h1>"Aucun résultat pour « "{query}" »"</h1>
-                <p>"Vérifie l'orthographe, ou crée une fiche avec ce titre."</p>
+                <h1>{t!("Aucun résultat pour « ", "No results for “")}{query}{t!(" »", "”")}</h1>
+                <p>{t!(
+                    "Vérifie l'orthographe, ou crée une fiche avec ce titre.",
+                    "Check the spelling, or create a note with this title."
+                )}</p>
                 <button type="button" class="button primary" on:click=move |_| new_entry(Some(title.clone()))>
-                    "Créer cette fiche" <kbd>"↵"</kbd>
+                    {t!("Créer cette fiche", "Create this note")} <kbd>"↵"</kbd>
                 </button>
             </div>
         }

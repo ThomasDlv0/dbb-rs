@@ -1,6 +1,8 @@
 //! Petites fonctions utilitaires de l'interface.
 
-use dbb_types::{GlassState, GlassStyle, DEFAULT_WINDOW_TINT, HIGHLIGHT_END, HIGHLIGHT_START};
+use dbb_types::{
+    decimal, t, tf, GlassState, GlassStyle, DEFAULT_WINDOW_TINT, HIGHLIGHT_END, HIGHLIGHT_START,
+};
 use leptos::prelude::request_animation_frame;
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -88,7 +90,7 @@ pub fn set_root_class(class: &str, present: bool) {
 
 /// Paramètre de l'adresse de la fenêtre (`#/editor?glass=1`). Dans un navigateur (mode
 /// démo), on le cherche aussi avant le `#` : `?glass=native#/palette`.
-fn window_param(name: &str) -> Option<String> {
+pub fn window_param(name: &str) -> Option<String> {
     window()
         .location()
         .hash()
@@ -187,18 +189,22 @@ pub fn pretty_shortcut(accelerator: &str) -> String {
     dbb_types::pretty_shortcut(accelerator, is_mac())
 }
 
-/// Un coût en dollars, lisible : « 4 centimes », « 0,1 centime », « 1,25 $ ».
+/// Un coût en dollars, lisible : « 4 centimes », « 0,1 centime », « 1,25 $ » (« 4 cents »,
+/// « 0.1 cents », « $1.25 » en anglais).
 pub fn format_cost(usd: f64) -> String {
     let cents = usd * 100.0;
     if cents < 0.05 {
-        "moins de 0,1 centime".to_string()
+        t!("moins de 0,1 centime", "less than 0.1 cents").to_string()
     } else if cents < 1.0 {
-        format!("{} centime", format!("{cents:.1}").replace('.', ","))
+        let cents = decimal(format!("{cents:.1}"));
+        tf!("{cents} centime", "{cents} cents")
     } else if cents < 100.0 {
         let rounded = cents.round() as u64;
-        format!("{rounded} centime{}", if rounded > 1 { "s" } else { "" })
+        let plural = if rounded > 1 { "s" } else { "" };
+        tf!("{rounded} centime{plural}", "{rounded} cent{plural}")
     } else {
-        format!("{} $", format!("{usd:.2}").replace('.', ","))
+        let dollars = decimal(format!("{usd:.2}"));
+        tf!("{dollars} $", "${dollars}")
     }
 }
 
@@ -256,19 +262,38 @@ pub fn highlight(snippet: &str) -> String {
     html
 }
 
-/// « il y a 5 min », « hier », ou la date pour les fiches plus anciennes.
+/// « il y a 5 min », « hier », ou la date pour les fiches plus anciennes. En anglais, le mois
+/// est écrit en lettres : `3/4` n'est pas le même jour à Londres et à New York.
 pub fn relative_time(timestamp_ms: i64) -> String {
     let seconds = ((js_sys::Date::now() as i64 - timestamp_ms) / 1000).max(0);
     match seconds {
-        0..=59 => "à l'instant".to_string(),
-        60..=3_599 => format!("il y a {} min", seconds / 60),
-        3_600..=86_399 => format!("il y a {} h", seconds / 3_600),
-        86_400..=172_799 => "hier".to_string(),
-        172_800..=2_591_999 => format!("il y a {} jours", seconds / 86_400),
-        _ => js_sys::Date::new(&JsValue::from_f64(timestamp_ms as f64))
-            .to_locale_date_string("fr-FR", &JsValue::UNDEFINED)
-            .into(),
+        0..=59 => t!("à l'instant", "just now").to_string(),
+        60..=3_599 => tf!("il y a {} min", "{} min ago", seconds / 60),
+        3_600..=86_399 => tf!("il y a {} h", "{} h ago", seconds / 3_600),
+        86_400..=172_799 => t!("hier", "yesterday").to_string(),
+        172_800..=2_591_999 => tf!("il y a {} jours", "{} days ago", seconds / 86_400),
+        _ => date(&js_sys::Date::new(&JsValue::from_f64(timestamp_ms as f64))),
     }
+}
+
+fn date(date: &js_sys::Date) -> String {
+    let (locale, style) = t!(
+        ("fr-FR".to_string(), JsValue::UNDEFINED),
+        (english_locale(), JsValue::from_str("medium"))
+    );
+    let options = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &style);
+    date.to_locale_date_string(&locale, &options).into()
+}
+
+/// L'anglais de la personne (`en-US` met le mois avant le jour), ou celui du Royaume-Uni si son
+/// système n'est pas en anglais.
+fn english_locale() -> String {
+    window()
+        .navigator()
+        .language()
+        .filter(|locale| locale.starts_with("en"))
+        .unwrap_or_else(|| "en-GB".to_string())
 }
 
 /// Lit un paramètre dans une chaîne `a=1&b=2`.
@@ -295,6 +320,13 @@ mod tests {
         assert_eq!(format_cost(0.001), "0,1 centime");
         assert_eq!(format_cost(0.0001), "moins de 0,1 centime");
         assert_eq!(format_cost(1.234), "1,23 $");
+        dbb_types::with_lang(dbb_types::Lang::En, || {
+            assert_eq!(format_cost(0.04), "4 cents");
+            assert_eq!(format_cost(0.01), "1 cent");
+            assert_eq!(format_cost(0.001), "0.1 cents");
+            assert_eq!(format_cost(0.0001), "less than 0.1 cents");
+            assert_eq!(format_cost(1.234), "$1.23");
+        });
     }
 
     #[test]

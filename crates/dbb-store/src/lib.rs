@@ -13,7 +13,7 @@ mod sync;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::{normalize_tags, Entry, EntryInput, EntryKind, SearchHit};
+use dbb_types::{normalize_tags, t, Entry, EntryInput, EntryKind, SearchHit};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 pub use search::build_fts_query;
@@ -26,9 +26,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Erreurs du stockage, avec des messages lisibles par l'utilisateur.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("erreur de la base locale : {0}")]
+    #[error("{what} {err}", what = t!("erreur de la base locale :", "local database error:"), err = .0)]
     Sqlite(#[from] rusqlite::Error),
-    #[error("Cette fiche n'existe plus.")]
+    #[error("{}", t!("Cette fiche n'existe plus.", "This note no longer exists."))]
     NotFound,
     #[error("{0}")]
     Invalid(&'static str),
@@ -64,7 +64,10 @@ impl Store {
     pub fn save(&self, input: EntryInput) -> Result<Entry> {
         let title = input.title.trim();
         if title.is_empty() {
-            return Err(Error::Invalid("Donne un titre à la fiche."));
+            return Err(Error::Invalid(t!(
+                "Donne un titre à la fiche.",
+                "Give the note a title."
+            )));
         }
         let tags = normalize_tags(&input.tags).join(" ");
         let now = now_ms();
@@ -208,6 +211,17 @@ mod tests {
 
     fn titles(hits: &[SearchHit]) -> Vec<&str> {
         hits.iter().map(|hit| hit.title.as_str()).collect()
+    }
+
+    #[test]
+    fn errors_follow_the_language() {
+        use dbb_types::{with_lang, Lang};
+        let untitled = || store().save(EntryInput::default()).unwrap_err().to_string();
+        assert_eq!(untitled(), "Donne un titre à la fiche.");
+        assert_eq!(with_lang(Lang::En, untitled), "Give the note a title.");
+        let database = || Error::from(rusqlite::Error::InvalidQuery).to_string();
+        assert!(database().starts_with("erreur de la base locale : "));
+        assert!(with_lang(Lang::En, database).starts_with("local database error: "));
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! l'aperçu d'une source. Ces fichiers sont des archives ZIP qui contiennent du XML : on y
 //! lit les titres, les paragraphes, les listes et les tableaux, pas les images.
 
+use dbb_types::{t, tf};
 use std::io::{Cursor, Read};
 
 use roxmltree::{Document, Node};
@@ -17,7 +18,13 @@ type Archive<'a> = ZipArchive<Cursor<&'a [u8]>>;
 
 /// Le contenu d'un document en Markdown.
 pub fn markdown(extension: &str, bytes: &[u8]) -> Result<String, String> {
-    let unreadable = || "DBB n'arrive pas à lire ce document : ouvre-le avec son app.".to_string();
+    let unreadable = || {
+        t!(
+            "DBB n'arrive pas à lire ce document : ouvre-le avec son app.",
+            "DBB can't read this document: open it with its app."
+        )
+        .to_string()
+    };
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| unreadable())?;
     let blocks = match extension {
         "pptx" => slides(&mut archive),
@@ -26,11 +33,18 @@ pub fn markdown(extension: &str, bytes: &[u8]) -> Result<String, String> {
     .ok_or_else(unreadable)?;
     let mut text = join(&blocks);
     if text.trim().is_empty() {
-        return Err("Ce document ne contient pas de texte : ouvre-le avec son app.".into());
+        return Err(t!(
+            "Ce document ne contient pas de texte : ouvre-le avec son app.",
+            "This document has no text: open it with its app."
+        )
+        .into());
     }
     if let Some((cut, _)) = text.char_indices().nth(MAX_TEXT_CHARS) {
         text.truncate(cut);
-        text.push_str("\n\n*(La suite est dans le document : ouvre-le pour tout lire.)*");
+        text.push_str(t!(
+            "\n\n*(La suite est dans le document : ouvre-le pour tout lire.)*",
+            "\n\n*(The rest is in the document: open it to read everything.)*"
+        ));
     }
     Ok(text)
 }
@@ -334,7 +348,7 @@ fn slide(number: usize, document: &Document<'_>, blocks: &mut Vec<Block>) {
         }
     }
     let title = if title.is_empty() {
-        format!("## Diapositive {number}")
+        tf!("## Diapositive {number}", "## Slide {number}")
     } else {
         format!("## {number}\\. {title}")
     };

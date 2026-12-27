@@ -19,7 +19,9 @@ const EXCERPT_CHARS: usize = 160;
 const CONSULTED_FIRST: usize = 20;
 /// Au-delà, les mots d'une demande n'aident plus à trouver une fiche proche.
 const SIMILAR_WORDS: usize = 40;
-/// Mots d'une demande qui ne disent rien de son sujet.
+/// Mots d'une demande qui ne disent rien de son sujet, en français puis en anglais : quelle
+/// que soit la langue de l'app, on écrit ses fiches dans l'une ou l'autre. `make`, `which` ou
+/// `where` n'y sont pas : ce sont aussi des commandes.
 #[rustfmt::skip]
 const EMPTY_WORDS: &[&str] = &[
     "a", "à", "ai", "aimerais", "as", "au", "aux", "avec", "c", "ce", "ces", "cette", "comment",
@@ -28,6 +30,11 @@ const EMPTY_WORDS: &[&str] = &[
     "les", "m", "ma", "me", "mes", "moi", "mon", "n", "ne", "note", "on", "ou", "où", "par", "pas",
     "pour", "qu", "quand", "que", "qui", "quoi", "s", "sa", "se", "ses", "son", "sur", "t", "ta",
     "te", "tes", "ton", "tu", "un", "une", "veux", "voici", "voir", "voudrais", "y",
+    //
+    "about", "an", "and", "are", "at", "be", "by", "can", "command", "create", "do", "does", "for",
+    "from", "give", "have", "how", "i", "in", "is", "it", "its", "like", "my", "need", "of", "or",
+    "please", "that", "the", "this", "to", "want", "was", "we", "what", "when", "why", "with",
+    "would", "write", "you", "your",
 ];
 
 /// Transforme la saisie de l'utilisateur en requête FTS5 sûre.
@@ -284,6 +291,11 @@ mod tests {
             r#""répar"* OR "image"* OR "win"* OR "r" OR "port"* OR "80""#
         );
         assert_eq!(build_similar_query("crée une note pour moi"), "");
+        assert_eq!(
+            build_similar_query("Write me a note about how to use make on port 80"),
+            r#""use"* OR "make"* OR "port"* OR "80""#
+        );
+        assert_eq!(build_similar_query("I'd like to create a command"), "");
         // Syntaxe FTS5 et répétitions : sans effet.
         assert_eq!(build_similar_query("\"* NEAR( near"), r#""near"*"#);
         let long = (0..500).map(|n| format!("mot{n} ")).collect::<String>();

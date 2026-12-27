@@ -6,18 +6,20 @@ use std::future::Future;
 use std::time::Duration;
 
 use dbb_types::{
-    AiModel, AiProvider, EntryKind, GlassStyle, Kinds, OllamaModel, Settings, SyncStatus,
-    UpdateStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
+    t, tf, AiModel, AiProvider, EntryKind, GlassStyle, Kinds, Lang, OllamaModel, Settings,
+    SyncStatus, UpdateStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX,
+    SHORTCUT_PRESETS,
 };
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::flags::flag;
 use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
 use crate::logos::provider_logo;
-use crate::{api, util};
+use crate::{api, language, util};
 
 /// Les onglets de la fenêtre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,19 +71,19 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
-            Tab::General => "Général",
-            Tab::Appearance => "Apparence",
-            Tab::Entries => "Fiches",
-            Tab::Ai => "Assistant IA",
-            Tab::Sync => "Synchro",
-            Tab::Updates => "Mises à jour",
+            Tab::General => t!("Général", "General"),
+            Tab::Appearance => t!("Apparence", "Appearance"),
+            Tab::Entries => t!("Fiches", "Notes"),
+            Tab::Ai => t!("Assistant IA", "AI assistant"),
+            Tab::Sync => t!("Synchro", "Sync"),
+            Tab::Updates => t!("Mises à jour", "Updates"),
         }
     }
 
     /// Nom complet de la rubrique : titre de la page sous Windows, bulle d'aide ailleurs.
     fn title(self) -> &'static str {
         match self {
-            Tab::Sync => "Synchronisation",
+            Tab::Sync => t!("Synchronisation", "Sync"),
             other => other.label(),
         }
     }
@@ -301,10 +303,11 @@ impl KindForm {
                 Ok(kinds) => {
                     let first = kinds.first();
                     let message = if first == before.first() {
-                        "Ordre des types enregistré.".to_string()
+                        t!("Ordre des types enregistré.", "Type order saved.").to_string()
                     } else {
-                        format!(
+                        tf!(
                             "Une nouvelle fiche commencera par « {} ».",
+                            "A new note will start as “{}”.",
                             kinds.label(first)
                         )
                     };
@@ -338,7 +341,11 @@ impl KindForm {
                     self.fill(kind);
                     status.set(Some((
                         false,
-                        format!("« {} » est revenu comme à l'origine.", kind.label()),
+                        tf!(
+                            "« {} » est revenu comme à l'origine.",
+                            "“{}” is back to how it was originally.",
+                            kind.label()
+                        ),
                     )));
                 }
                 Err(err) => status.set(Some((true, err))),
@@ -396,8 +403,9 @@ pub fn SettingsPage() -> impl IntoView {
         spawn_local(async move {
             match api::set_shortcut(&accelerator, label.as_deref()).await {
                 Ok(saved) => {
-                    let message = format!(
+                    let message = tf!(
                         "Raccourci enregistré : {}",
+                        "Shortcut saved: {}",
                         util::pretty_shortcut_labeled(
                             &saved.shortcut,
                             saved.shortcut_label.as_deref()
@@ -455,8 +463,9 @@ pub fn SettingsPage() -> impl IntoView {
                 hint.set(None);
             }
             Combination::TooCommon { combo, suggestion } => {
-                hint.set(Some(format!(
-                    "{combo} est déjà utilisé par beaucoup d'apps (ou sert à taper des caractères). Ajoute une deuxième touche, par exemple {suggestion}."
+                hint.set(Some(tf!(
+                    "{combo} est déjà utilisé par beaucoup d'apps (ou sert à taper des caractères). Ajoute une deuxième touche, par exemple {suggestion}.",
+                    "{combo} is already used by many apps (or types a character). Add a second key, for example {suggestion}."
                 )));
             }
             Combination::Modifiers(modifiers) => {
@@ -465,15 +474,19 @@ pub fn SettingsPage() -> impl IntoView {
             }
             Combination::NeedsModifier(key) => {
                 let modifiers = if mac {
-                    "⌘, ⌃ ou ⌥"
+                    t!("⌘, ⌃ ou ⌥", "⌘, ⌃ or ⌥")
                 } else {
-                    "Ctrl, Alt ou Win"
+                    t!("Ctrl, Alt ou Win", "Ctrl, Alt or Win")
                 };
-                hint.set(Some(format!("Ajoute {modifiers} à « {key} » : une touche seule bloquerait la frappe normale.")));
+                hint.set(Some(tf!(
+                    "Ajoute {modifiers} à « {key} » : une touche seule bloquerait la frappe normale.",
+                    "Add {modifiers} to “{key}”: a single key would block normal typing."
+                )));
             }
             Combination::Unsupported(key) => {
-                hint.set(Some(format!(
-                    "« {key} » ne peut pas servir de raccourci : choisis une lettre, un chiffre, Espace, une flèche ou une touche F."
+                hint.set(Some(tf!(
+                    "« {key} » ne peut pas servir de raccourci : choisis une lettre, un chiffre, Espace, une flèche ou une touche F.",
+                    "“{key}” can't be used as a shortcut: choose a letter, a digit, Space, an arrow or an F key."
                 )));
             }
         }
@@ -569,9 +582,15 @@ pub fn SettingsPage() -> impl IntoView {
                 Ok(saved) => {
                     settings.set(Some(saved));
                     let message = if enabled {
-                        "DBB se lancera à l'ouverture de session."
+                        t!(
+                            "DBB se lancera à l'ouverture de session.",
+                            "DBB will open at login."
+                        )
                     } else {
-                        "Lancement automatique désactivé."
+                        t!(
+                            "Lancement automatique désactivé.",
+                            "DBB will no longer open at login."
+                        )
                     };
                     status.set(Some((false, message.into())));
                 }
@@ -579,6 +598,40 @@ pub fn SettingsPage() -> impl IntoView {
             }
         });
     };
+
+    // Si la langue affichée change, la page se recharge. Au clavier, le curseur revient ensuite
+    // sur ce choix ; à la souris, il n'y a rien à retrouver.
+    let from_keyboard = StoredValue::new(false);
+    let choose_language = move |event: ev::MouseEvent, choice: Option<Lang>| {
+        // Un clic fait avec Entrée ou Espace ne compte aucun appui de souris.
+        from_keyboard.set_value(event.detail() == 0);
+        spawn_local(async move {
+            match api::set_language(choice).await {
+                Ok(saved) => settings.set(Some(saved)),
+                Err(err) => status.set(Some((true, err))),
+            }
+        });
+    };
+    let language_is = move |choice: Option<Lang>| {
+        settings.with(|settings| settings.as_ref().is_some_and(|s| s.language == choice))
+    };
+    Effect::new(move |focused: Option<bool>| {
+        let wanted = util::window_param("focus").as_deref() == Some("language");
+        if focused == Some(true) || !wanted || settings.with(Option::is_none) {
+            return focused.unwrap_or_default();
+        }
+        request_animation_frame(|| {
+            if let Some(button) = util::document()
+                .query_selector("#language-choices .active")
+                .ok()
+                .flatten()
+                .and_then(|button| button.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = button.focus();
+            }
+        });
+        true
+    });
 
     let open_folder = move |_| {
         spawn_local(async move {
@@ -611,19 +664,34 @@ pub fn SettingsPage() -> impl IntoView {
     });
 
     let file_manager = if mac {
-        "Afficher dans le Finder"
+        t!("Afficher dans le Finder", "Show in Finder")
     } else {
-        "Afficher dans l'explorateur de fichiers"
+        t!(
+            "Afficher dans l'explorateur de fichiers",
+            "Show in the file manager"
+        )
     };
     let recorder_help = if mac {
-        "Appuie sur la combinaison voulue, par exemple ⌃ ⌥ K : une ou plusieurs touches ⌘, ⌃, ⌥ et ⇧ avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler."
+        t!(
+            "Appuie sur la combinaison voulue, par exemple ⌃ ⌥ K : une ou plusieurs touches ⌘, ⌃, ⌥ et ⇧ avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler.",
+            "Press the combination you want, for example ⌃ ⌥ K: one or more of the ⌘, ⌃, ⌥ and ⇧ keys with a letter, a digit, Space, an arrow or an F key. Your current shortcut is paused in the meantime. Esc to cancel."
+        )
     } else {
-        "Appuie sur la combinaison voulue, par exemple Ctrl+Alt+K : une ou plusieurs touches Ctrl, Alt, Maj et Win avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler."
+        t!(
+            "Appuie sur la combinaison voulue, par exemple Ctrl+Alt+K : une ou plusieurs touches Ctrl, Alt, Maj et Win avec une lettre, un chiffre, Espace, une flèche ou une touche F. Ton raccourci actuel est en pause pendant ce temps. Échap pour annuler.",
+            "Press the combination you want, for example Ctrl+Alt+K: one or more of the Ctrl, Alt, Shift and Win keys with a letter, a digit, Space, an arrow or an F key. Your current shortcut is paused in the meantime. Esc to cancel."
+        )
     };
     let reserved_note = if mac {
-        "Certaines combinaisons sont réservées par macOS, comme ⌘ Espace (Spotlight) ou ⌃ Espace (langue du clavier) : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui."
+        t!(
+            "Certaines combinaisons sont réservées par macOS, comme ⌘ Espace (Spotlight) ou ⌃ Espace (langue du clavier) : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui.",
+            "Some combinations are reserved by macOS, such as ⌘ Space (Spotlight) or ⌃ Space (keyboard language): if nothing shows up when you press one, the system is keeping it for itself."
+        )
     } else {
-        "Certaines combinaisons sont réservées par le système, comme Win+L ou Ctrl+Alt+Suppr : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui."
+        t!(
+            "Certaines combinaisons sont réservées par le système, comme Win+L ou Ctrl+Alt+Suppr : si rien ne s'affiche quand tu appuies, c'est que le système la garde pour lui.",
+            "Some combinations are reserved by the system, such as Win+L or Ctrl+Alt+Delete: if nothing shows up when you press one, the system is keeping it for itself."
+        )
     };
 
     let recorder_value = move || {
@@ -700,6 +768,15 @@ pub fn SettingsPage() -> impl IntoView {
             }
         }
     };
+    api::on_language_changed(move |params| {
+        let tab = tab.get_untracked().id();
+        let focus = if from_keyboard.get_value() {
+            "&focus=language"
+        } else {
+            ""
+        };
+        language::reload_at(&format!("/settings?tab={tab}{focus}&{params}"));
+    });
     // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
     api::on_settings_tab(move |name| {
         if let Some(next) = Tab::parse(&name) {
@@ -736,10 +813,13 @@ pub fn SettingsPage() -> impl IntoView {
     let general_panel = move || {
         view! {
             <section class="card" aria-labelledby="shortcut-title">
-                <h2 id="shortcut-title">"Raccourci clavier"</h2>
-                <p class="help">"Il ouvre la barre de recherche depuis n'importe quelle app. Le choix s'applique tout de suite."</p>
+                <h2 id="shortcut-title">{t!("Raccourci clavier", "Keyboard shortcut")}</h2>
+                <p class="help">{t!(
+                    "Il ouvre la barre de recherche depuis n'importe quelle app. Le choix s'applique tout de suite.",
+                    "It opens the search bar from any app. Your choice applies right away."
+                )}</p>
                 <fieldset class="choices">
-                    <legend class="sr-only">"Choisir le raccourci"</legend>
+                    <legend class="sr-only">{t!("Choisir le raccourci", "Choose the shortcut")}</legend>
                     {SHORTCUT_PRESETS
                         .into_iter()
                         .enumerate()
@@ -756,7 +836,10 @@ pub fn SettingsPage() -> impl IntoView {
                                     />
                                     <label for=id>
                                         <kbd class="shortcut">{util::pretty_shortcut(preset)}</kbd>
-                                        {(index == 0).then(|| view! { <span class="badge">"par défaut"</span> })}
+                                        {(index == 0).then(|| view! { <span class="badge">{t!(
+                                            "par défaut",
+                                            "default"
+                                        )}</span> })}
                                     </label>
                                 </div>
                             }
@@ -771,7 +854,7 @@ pub fn SettingsPage() -> impl IntoView {
                             on:change=move |_| start_recording()
                         />
                         <label for="shortcut-custom">
-                            "Autre combinaison"
+                            {t!("Autre combinaison", "Another combination")}
                             {move || {
                                 (!recording.get() && !is_preset())
                                     .then(|| {
@@ -794,8 +877,8 @@ pub fn SettingsPage() -> impl IntoView {
                                     type="text"
                                     readonly=true
                                     aria-describedby="recorder-help"
-                                    aria-label="Nouvelle combinaison"
-                                    placeholder="Appuie sur ta combinaison…"
+                                    aria-label=t!("Nouvelle combinaison", "New combination")
+                                    placeholder=t!("Appuie sur ta combinaison…", "Press your combination…")
                                     prop:value=recorder_value
                                     on:keydown=on_key_down
                                     on:keyup=on_key_up
@@ -812,9 +895,12 @@ pub fn SettingsPage() -> impl IntoView {
                                         }
                                     }
                                 >
-                                    "Utiliser"
+                                    {t!("Utiliser", "Use")}
                                 </button>
-                                <button type="button" class="button" on:click=move |_| cancel_recording()>"Annuler"</button>
+                                <button type="button" class="button" on:click=move |_| cancel_recording()>{t!(
+                                    "Annuler",
+                                    "Cancel"
+                                )}</button>
                             </div>
                             <p class="recorder-hint" role="status" aria-live="polite">{move || hint.get()}</p>
                         </div>
@@ -824,10 +910,40 @@ pub fn SettingsPage() -> impl IntoView {
                 <p class="help small">{reserved_note}</p>
             </section>
 
+            <section class="card" aria-labelledby="language-title">
+                <h2 id="language-title">{t!("Langue", "Language")}</h2>
+                <div id="language-choices" class="segmented language-switch" role="group" aria-labelledby="language-title" aria-describedby="language-help">
+                    {[None, Some(Lang::Fr), Some(Lang::En)]
+                        .into_iter()
+                        .map(|choice| {
+                            view! {
+                                <button
+                                    type="button"
+                                    class="segment"
+                                    lang=choice.map(Lang::as_str)
+                                    class:active=move || language_is(choice)
+                                    aria-pressed=move || language_is(choice).to_string()
+                                    on:click=move |event| choose_language(event, choice)
+                                >
+                                    {flag(choice)}
+                                    {choice.map_or(t!("Automatique", "Automatic"), Lang::name)}
+                                </button>
+                            }
+                        })
+                        .collect_view()}
+                </div>
+                <p class="help small" id="language-help">
+                    {t!(
+                        "Automatique : celle de ton ordinateur. Tes fiches, elles, ne sont jamais traduites.",
+                        "Automatic: the language of your computer. Your notes are never translated."
+                    )}
+                </p>
+            </section>
+
             <section class="card" aria-labelledby="startup-title">
-                <h2 id="startup-title">"Démarrage"</h2>
+                <h2 id="startup-title">{t!("Démarrage", "Startup")}</h2>
                 <label class="switch-row">
-                    <span>"Lancer DBB à l'ouverture de session"</span>
+                    <span>{t!("Lancer DBB à l'ouverture de session", "Open DBB at login")}</span>
                     <input
                         type="checkbox"
                         role="switch"
@@ -837,7 +953,6 @@ pub fn SettingsPage() -> impl IntoView {
                     />
                 </label>
             </section>
-
         }
     };
 
@@ -846,9 +961,9 @@ pub fn SettingsPage() -> impl IntoView {
     let transparency_panel = move || {
         view! {
             <section class="card" aria-labelledby="look-title">
-                <h2 id="look-title">"Transparence"</h2>
+                <h2 id="look-title">{t!("Transparence", "Transparency")}</h2>
                 <label class="switch-row">
-                    <span>"Fenêtres transparentes"</span>
+                    <span>{t!("Fenêtres transparentes", "Transparent windows")}</span>
                     <input
                         type="checkbox"
                         role="switch"
@@ -859,12 +974,18 @@ pub fn SettingsPage() -> impl IntoView {
                     />
                 </label>
                 <p class="help small" id="look-help">
-                    "On voit ce qu'il y a derrière la barre de recherche, l'éditeur et les Réglages."
+                    {t!(
+                        "On voit ce qu'il y a derrière la barre de recherche, l'éditeur et les Réglages.",
+                        "You can see what's behind the search bar, the editor and Settings."
+                    )}
                 </p>
                 <Show when=glass_options>
                     <div class="glass-options">
                         <div class="option-row">
-                            <label class="option-label" for="transparency">"Transparence"</label>
+                            <label class="option-label" for="transparency">{t!(
+                                "Transparence",
+                                "Transparency"
+                            )}</label>
                             <input
                                 id="transparency"
                                 class="range"
@@ -873,20 +994,27 @@ pub fn SettingsPage() -> impl IntoView {
                                 max="100"
                                 step="5"
                                 aria-describedby="transparency-help"
-                                aria-valuetext=move || format!("{} %", transparency())
+                                aria-valuetext=move || tf!("{} %", "{}%", transparency())
                                 prop:value=move || transparency().to_string()
                                 on:input=on_transparency
                                 on:change=move |_| save_glass_look()
                             />
-                            <output class="range-value" for="transparency">{move || format!("{} %", transparency())}</output>
+                            <output class="range-value" for="transparency">{move || tf!(
+                                "{} %",
+                                "{}%",
+                                transparency()
+                            )}</output>
                         </div>
                         <p class="help small option-help" id="transparency-help">
-                            "À 0 %, le fond est plein. Baisse-la si le texte se lit mal."
+                            {t!(
+                                "À 0 %, le fond est plein. Baisse-la si le texte se lit mal.",
+                                "At 0%, the background is solid. Lower it if the text is hard to read."
+                            )}
                         </p>
                         {if windows {
                             view! {
                                 <label class="switch-row">
-                                    <span>"Flou"</span>
+                                    <span>{t!("Flou", "Blur")}</span>
                                     <input
                                         type="checkbox"
                                         role="switch"
@@ -897,20 +1025,26 @@ pub fn SettingsPage() -> impl IntoView {
                                     />
                                 </label>
                                 <p class="help small option-help" id="blur-help">
-                                    "Floute ce qu'il y a derrière. Windows en fixe la force, et l'arrête quand la fenêtre n'est pas au premier plan, en économie d'énergie, ou si « Effets de transparence » est coupé dans Paramètres → Personnalisation → Couleurs."
+                                    {t!(
+                                        "Floute ce qu'il y a derrière. Windows en fixe la force, et l'arrête quand la fenêtre n'est pas au premier plan, en économie d'énergie, ou si « Effets de transparence » est coupé dans Paramètres → Personnalisation → Couleurs.",
+                                        "Blurs what's behind. Windows sets how strong it is, and turns it off when the window is in the background, in battery saver, or if “Transparency effects” is off in Settings → Personalization → Colors."
+                                    )}
                                 </p>
                             }
                             .into_any()
                         } else {
                             view! {
                                 <p class="help small option-help">
-                                    "Sous Linux, le flou appartient au bureau (GNOME, KDE…) : une app ne peut pas l'activer elle-même."
+                                    {t!(
+                                        "Sous Linux, le flou appartient au bureau (GNOME, KDE…) : une app ne peut pas l'activer elle-même.",
+                                        "On Linux, blur belongs to the desktop (GNOME, KDE…): an app can't turn it on by itself."
+                                    )}
                                 </p>
                             }
                             .into_any()
                         }}
                         <button type="button" class="button small" on:click=preview_palette>
-                            "Voir la barre de recherche"
+                            {t!("Voir la barre de recherche", "Show the search bar")}
                         </button>
                     </div>
                 </Show>
@@ -922,7 +1056,7 @@ pub fn SettingsPage() -> impl IntoView {
             <section class="card" aria-labelledby="look-title">
                 <h2 id="look-title">"Liquid Glass"</h2>
                 <label class="switch-row">
-                    <span>"Fenêtres en verre"</span>
+                    <span>{t!("Fenêtres en verre", "Glass windows")}</span>
                     <input
                         type="checkbox"
                         role="switch"
@@ -933,12 +1067,15 @@ pub fn SettingsPage() -> impl IntoView {
                     />
                 </label>
                 <p class="help small" id="look-help">
-                    "Le verre de macOS sous la barre de recherche, l'éditeur et les Réglages. Coupe-le si le texte te semble moins lisible."
+                    {t!(
+                        "Le verre de macOS sous la barre de recherche, l'éditeur et les Réglages. Coupe-le si le texte te semble moins lisible.",
+                        "The macOS glass under the search bar, the editor and Settings. Turn it off if the text seems harder to read."
+                    )}
                 </p>
                 <Show when=glass_options>
                     <div class="glass-options">
                         <div class="option-row">
-                            <span class="option-label" id="glass-style-label">"Verre"</span>
+                            <span class="option-label" id="glass-style-label">{t!("Verre", "Glass")}</span>
                             <div class="segmented small" role="group" aria-labelledby="glass-style-label" aria-describedby="glass-style-help">
                                 {GlassStyle::ALL
                                     .into_iter()
@@ -960,12 +1097,18 @@ pub fn SettingsPage() -> impl IntoView {
                         </div>
                         <p class="help small option-help" id="glass-style-help">
                             {move || match glass_style.get() {
-                                GlassStyle::Regular => "Dépoli : le texte reste lisible sur n'importe quel fond.",
-                                GlassStyle::Clear => "Transparent : on voit nettement le bureau derrière.",
+                                GlassStyle::Regular => t!(
+                                    "Dépoli : le texte reste lisible sur n'importe quel fond.",
+                                    "Frosted: the text stays readable on any background."
+                                ),
+                                GlassStyle::Clear => t!(
+                                    "Transparent : on voit nettement le bureau derrière.",
+                                    "Clear: you can see the desktop sharply behind it."
+                                ),
                             }}
                         </p>
                         <div class="option-row">
-                            <label class="option-label" for="glass-tint">"Teinte"</label>
+                            <label class="option-label" for="glass-tint">{t!("Teinte", "Tint")}</label>
                             <input
                                 id="glass-tint"
                                 class="range"
@@ -974,18 +1117,25 @@ pub fn SettingsPage() -> impl IntoView {
                                 max="100"
                                 step="5"
                                 aria-describedby="glass-help"
-                                aria-valuetext=move || format!("{} %", glass_tint.get())
+                                aria-valuetext=move || tf!("{} %", "{}%", glass_tint.get())
                                 prop:value=move || glass_tint.get().to_string()
                                 on:input=on_glass_tint
                                 on:change=move |_| save_glass_look()
                             />
-                            <output class="range-value" for="glass-tint">{move || format!("{} %", glass_tint.get())}</output>
+                            <output class="range-value" for="glass-tint">{move || tf!(
+                                "{} %",
+                                "{}%",
+                                glass_tint.get()
+                            )}</output>
                         </div>
                         <p class="help small option-help" id="glass-help">
-                            "Fonce le verre, ou l'éclaircit en thème clair : monte-la si le texte se lit mal."
+                            {t!(
+                                "Fonce le verre, ou l'éclaircit en thème clair : monte-la si le texte se lit mal.",
+                                "Darkens the glass, or lightens it in the light theme: raise it if the text is hard to read."
+                            )}
                         </p>
                         <button type="button" class="button small" on:click=preview_palette>
-                            "Voir la barre de recherche"
+                            {t!("Voir la barre de recherche", "Show the search bar")}
                         </button>
                     </div>
                 </Show>
@@ -998,14 +1148,20 @@ pub fn SettingsPage() -> impl IntoView {
             {kinds_section(kind_form)}
 
             <section class="card" aria-labelledby="data-title">
-                <h2 id="data-title">"Stockage"</h2>
+                <h2 id="data-title">{t!("Stockage", "Storage")}</h2>
                 <p class="help">
                     {move || settings.with(|s| s.as_ref().map(|s| entries_label(s.entry_count)).unwrap_or_default())}
-                    " sur cet ordinateur, dans une base SQLite."
+                    {t!(
+                        " sur cet ordinateur, dans une base SQLite.",
+                        " on this computer, in an SQLite database."
+                    )}
                 </p>
                 <button type="button" class="button" on:click=open_folder>{file_manager}</button>
                 {move || settings.get().map(|s| view! {
-                    <p class="help small data-path">"Emplacement : " <code>{s.data_dir}</code></p>
+                    <p class="help small data-path">{t!(
+                        "Emplacement : ",
+                        "Location: "
+                    )} <code>{s.data_dir}</code></p>
                 })}
             </section>
         }
@@ -1054,8 +1210,11 @@ pub fn SettingsPage() -> impl IntoView {
 
     view! {
         <main class="settings">
-            {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
-            <h1 class="sr-only">"Réglages"</h1>
+            {(!api::in_app()).then(|| view! { <p class="demo-banner">{t!(
+                "Mode démo : rien n'est enregistré.",
+                "Demo mode: nothing is saved."
+            )}</p> })}
+            <h1 class="sr-only">{t!("Réglages", "Settings")}</h1>
 
             // Sur Mac, la bande des rubriques sert aussi de barre de titre. Sur le vrai verre,
             // c'est une capsule, avec un panneau dessous, comme la barre de recherche.
@@ -1065,7 +1224,7 @@ pub fn SettingsPage() -> impl IntoView {
                 class="tabs"
                 class:ready=indicator_ready
                 role="tablist"
-                aria-label="Rubriques des réglages"
+                aria-label=t!("Rubriques des réglages", "Settings sections")
                 data-tauri-drag-region=mac.then_some("")
                 on:keydown=on_tab_key
             >
@@ -1091,7 +1250,10 @@ pub fn SettingsPage() -> impl IntoView {
                                 {move || {
                                     (item == Tab::Updates && update_available()).then(|| view! {
                                         <span class="tab-dot" aria-hidden="true"></span>
-                                        <span class="sr-only">" (nouvelle version disponible)"</span>
+                                        <span class="sr-only">{t!(
+                                            " (nouvelle version disponible)",
+                                            " (new version available)"
+                                        )}</span>
                                     })
                                 }}
                             </button>
@@ -1148,14 +1310,17 @@ fn kinds_section(form: KindForm) -> impl IntoView {
 
     view! {
         <section class="card" aria-labelledby="kinds-title">
-            <h2 id="kinds-title">"Types de fiche"</h2>
+            <h2 id="kinds-title">{t!("Types de fiche", "Note types")}</h2>
             <p class="help">
-                "Donne à chaque type le nom, la couleur et le modèle qui te parlent. Fais-les glisser pour changer leur ordre : le premier est choisi d'office pour une nouvelle fiche. Tes fiches déjà écrites ne changent pas."
+                {t!(
+                    "Donne à chaque type le nom, la couleur et le modèle qui te parlent. Fais-les glisser pour changer leur ordre : le premier est choisi d'office pour une nouvelle fiche. Tes fiches déjà écrites ne changent pas.",
+                    "Give each type the name, color and template that work for you. Drag them to change their order: a new note starts with the first one. The notes you've already written don't change."
+                )}
             </p>
             {switch}
 
             <div class="kind-form">
-                <label for="kind-label">"Nom"</label>
+                <label for="kind-label">{t!("Nom", "Name")}</label>
                 <input
                     id="kind-label"
                     class="text-input"
@@ -1179,7 +1344,7 @@ fn kinds_section(form: KindForm) -> impl IntoView {
                     }
                 />
 
-                <label for="kind-short">"Nom court"</label>
+                <label for="kind-short">{t!("Nom court", "Short name")}</label>
                 <div class="field">
                     <div class="kind-short">
                         <input
@@ -1208,8 +1373,8 @@ fn kinds_section(form: KindForm) -> impl IntoView {
                         <input
                             type="color"
                             class="color-dot"
-                            aria-label="Couleur du nom court"
-                            title="Choisir la couleur"
+                            aria-label=t!("Couleur du nom court", "Color of the short name")
+                            title=t!("Choisir la couleur", "Choose the color")
                             prop:value=move || form.color.get().unwrap_or_else(|| original_color(shown()))
                             on:input=move |event| {
                                 form.color.set(Some(event_target_value(&event)));
@@ -1225,12 +1390,12 @@ fn kinds_section(form: KindForm) -> impl IntoView {
                                     form.changed();
                                 }
                             >
-                                "Couleur d'origine"
+                                {t!("Couleur d'origine", "Original color")}
                             </button>
                         </Show>
                     </div>
                     <p class="help small kind-preview" id="kind-short-help">
-                        "Dans les résultats de la recherche :"
+                        {t!("Dans les résultats de la recherche :", "In the search results:")}
                         <span
                             class=move || format!("kind kind-{}", shown().as_str())
                             style=move || color_style(&form.preview(), shown())
@@ -1240,7 +1405,7 @@ fn kinds_section(form: KindForm) -> impl IntoView {
                     </p>
                 </div>
 
-                <label for="kind-template">"Modèle"</label>
+                <label for="kind-template">{t!("Modèle", "Template")}</label>
                 <div class="field">
                     <textarea
                         id="kind-template"
@@ -1260,13 +1425,16 @@ fn kinds_section(form: KindForm) -> impl IntoView {
                         }
                     ></textarea>
                     <p class="help small" id="kind-template-help">
-                        "Le texte de départ d'une nouvelle fiche, en Markdown. L'assistant IA suit aussi ce modèle."
+                        {t!(
+                            "Le texte de départ d'une nouvelle fiche, en Markdown. L'assistant IA suit aussi ce modèle.",
+                            "The starting text of a new note, in Markdown. The AI assistant follows this template too."
+                        )}
                     </p>
                 </div>
             </div>
 
             <button type="button" class="button small" disabled=move || !customized() on:click=move |_| form.reset()>
-                "Rétablir l'original"
+                {t!("Rétablir l'original", "Restore the original")}
             </button>
         </section>
     }
@@ -1274,9 +1442,9 @@ fn kinds_section(form: KindForm) -> impl IntoView {
 
 fn entries_label(count: i64) -> String {
     match count {
-        0 => "Aucune fiche".to_string(),
-        1 => "1 fiche".to_string(),
-        count => format!("{count} fiches"),
+        0 => t!("Aucune fiche", "No notes").to_string(),
+        1 => t!("1 fiche", "1 note").to_string(),
+        count => tf!("{count} fiches", "{count} notes"),
     }
 }
 
@@ -1445,13 +1613,34 @@ fn model_choice(
 /// Ce qu'il faut savoir d'un fournisseur avant de s'en servir.
 fn provider_note(provider: AiProvider) -> &'static str {
     match provider {
-        AiProvider::Claude => "Avec un abonnement Claude Max ou Ultra, des crédits API mensuels sont inclus : active-les dans les réglages de facturation de claude.ai.",
-        AiProvider::Openai => "L'API d'OpenAI est facturée à part de l'abonnement ChatGPT : ajoute du crédit sur platform.openai.com.",
-        AiProvider::Gemini => "Google propose un palier gratuit, limité, pour Gemini 4 Hydrogen et 3.5 Flash-Lite : tes textes peuvent alors servir à améliorer ses produits. Les coûts affichés sont ceux du palier payant.",
-        AiProvider::Mistral => "L'API de Mistral demande du crédit, ou la facturation à l'usage : active-la sur console.mistral.ai.",
-        AiProvider::Deepseek => "Les coûts affichés ici sont ceux des heures pleines (du lundi au vendredi, de 1 h à 4 h et de 6 h à 10 h UTC) : le reste du temps, c'est moitié prix. Ajoute du crédit sur platform.deepseek.com.",
-        AiProvider::Kimi => "Kimi est l'IA de Moonshot AI. K3.1 Pro est plus récent que K3, et moins cher. Ajoute du crédit sur platform.kimi.ai.",
-        AiProvider::Ollama => "Les modèles tournent sur l'ordinateur où Ollama est installé. Plus un modèle est gros, mieux il suit les consignes, mais plus il lui faut de mémoire. Aucun ne lit les PDF.",
+        AiProvider::Claude => t!(
+            "Avec un abonnement Claude Max ou Ultra, des crédits API mensuels sont inclus : active-les dans les réglages de facturation de claude.ai.",
+            "Claude Max and Ultra subscriptions include monthly API credits: turn them on in the billing settings on claude.ai."
+        ),
+        AiProvider::Openai => t!(
+            "L'API d'OpenAI est facturée à part de l'abonnement ChatGPT : ajoute du crédit sur platform.openai.com.",
+            "The OpenAI API is billed separately from the ChatGPT subscription: add credit on platform.openai.com."
+        ),
+        AiProvider::Gemini => t!(
+            "Google propose un palier gratuit, limité, pour Gemini 4 Hydrogen et 3.5 Flash-Lite : tes textes peuvent alors servir à améliorer ses produits. Les coûts affichés sont ceux du palier payant.",
+            "Google has a limited free tier for Gemini 4 Hydrogen and 3.5 Flash-Lite: your texts may then be used to improve its products. The costs shown are those of the paid tier."
+        ),
+        AiProvider::Mistral => t!(
+            "L'API de Mistral demande du crédit, ou la facturation à l'usage : active-la sur console.mistral.ai.",
+            "The Mistral API needs credit, or pay-as-you-go billing: turn it on at console.mistral.ai."
+        ),
+        AiProvider::Deepseek => t!(
+            "Les coûts affichés ici sont ceux des heures pleines (du lundi au vendredi, de 1 h à 4 h et de 6 h à 10 h UTC) : le reste du temps, c'est moitié prix. Ajoute du crédit sur platform.deepseek.com.",
+            "The costs shown here are for peak hours (Monday to Friday, 1 to 4 a.m. and 6 to 10 a.m. UTC): the rest of the time, it's half price. Add credit on platform.deepseek.com."
+        ),
+        AiProvider::Kimi => t!(
+            "Kimi est l'IA de Moonshot AI. K3.1 Pro est plus récent que K3, et moins cher. Ajoute du crédit sur platform.kimi.ai.",
+            "Kimi is Moonshot AI's assistant. K3.1 Pro is newer than K3, and cheaper. Add credit on platform.kimi.ai."
+        ),
+        AiProvider::Ollama => t!(
+            "Les modèles tournent sur l'ordinateur où Ollama est installé. Plus un modèle est gros, mieux il suit les consignes, mais plus il lui faut de mémoire. Aucun ne lit les PDF.",
+            "Models run on the computer where Ollama is installed. The bigger a model is, the better it follows instructions, but the more memory it needs. None of them can read PDFs."
+        ),
     }
 }
 
@@ -1502,8 +1691,9 @@ fn ai_section(
             let result = api::ai_set_provider(chosen).await;
             report(
                 result,
-                Some(format!(
+                Some(tf!(
                     "Le bouton IA utilise maintenant {}.",
+                    "The AI button now uses {}.",
                     chosen.label()
                 )),
             );
@@ -1522,7 +1712,13 @@ fn ai_section(
             }
             report(
                 result,
-                Some("Clé enregistrée dans le trousseau du système.".into()),
+                Some(
+                    t!(
+                        "Clé enregistrée dans le trousseau du système.",
+                        "Key saved in the system keychain."
+                    )
+                    .into(),
+                ),
             );
             saving.set(false);
         });
@@ -1532,7 +1728,16 @@ fn ai_section(
         let chosen = ai_untracked().provider;
         spawn_local(async move {
             let result = api::ai_remove_key(chosen).await;
-            report(result, Some("Clé supprimée du trousseau.".into()));
+            report(
+                result,
+                Some(
+                    t!(
+                        "Clé supprimée du trousseau.",
+                        "Key removed from the keychain."
+                    )
+                    .into(),
+                ),
+            );
         });
     };
 
@@ -1541,7 +1746,11 @@ fn ai_section(
             let result = api::ai_set_model(provider, &id).await;
             report(
                 result,
-                Some(format!("Modèle choisi : {}.", provider.model_name(&id))),
+                Some(tf!(
+                    "Modèle choisi : {}.",
+                    "Model selected: {}.",
+                    provider.model_name(&id)
+                )),
             );
         });
     };
@@ -1600,11 +1809,17 @@ fn ai_section(
 
     view! {
         <section class="card" aria-labelledby="ai-title">
-            <h2 id="ai-title">"Fournisseur"</h2>
+            <h2 id="ai-title">{t!("Fournisseur", "Provider")}</h2>
             <p class="help">
-                "Le bouton IA de l'éditeur rédige ou modifie la fiche avec toi, et répond à tes questions. Chaque message part chez le fournisseur choisi, avec la fiche, et il est facturé à l'usage sur ta clé. Avec Ollama, l'IA tourne sur ton ordinateur : rien ne part, et c'est gratuit."
+                {t!(
+                    "Le bouton IA de l'éditeur rédige ou modifie la fiche avec toi, et répond à tes questions. Chaque message part chez le fournisseur choisi, avec la fiche, et il est facturé à l'usage sur ta clé. Avec Ollama, l'IA tourne sur ton ordinateur : rien ne part, et c'est gratuit.",
+                    "The AI button in the editor writes or edits the note with you, and answers your questions. Each message goes to the provider you choose, along with the note, and is billed to your key as you use it. With Ollama, the AI runs on your computer: nothing leaves it, and it's free."
+                )}
             </p>
-            <div class="segmented provider-switch" role="group" aria-label="Fournisseur d'IA">
+            <div class="segmented provider-switch" role="group" aria-label=t!(
+                "Fournisseur d'IA",
+                "AI provider"
+            )>
                 {AiProvider::ALL
                     .into_iter()
                     .map(|option| {
@@ -1630,7 +1845,10 @@ fn ai_section(
                 if !current.uses_key() {
                     view! {
                         <form class="row" on:submit=connect>
-                            <label for="ollama-url" class="sr-only">"Adresse d'Ollama"</label>
+                            <label for="ollama-url" class="sr-only">{t!(
+                                "Adresse d'Ollama",
+                                "Ollama address"
+                            )}</label>
                             <input
                                 id="ollama-url"
                                 class="text-input"
@@ -1640,20 +1858,29 @@ fn ai_section(
                                 prop:value=move || url_input.get().unwrap_or_else(|| ai().ollama_url)
                                 on:input=move |event| url_input.set(Some(event_target_value(&event)))
                             />
-                            <button type="submit" class="button">"Se connecter"</button>
+                            <button type="submit" class="button">{t!("Se connecter", "Connect")}</button>
                         </form>
                         {move || match local_models.get() {
-                            None => view! { <p class="help small">"Connexion à Ollama…"</p> }.into_any(),
+                            None => view! { <p class="help small">{t!(
+                                "Connexion à Ollama…",
+                                "Connecting to Ollama…"
+                            )}</p> }.into_any(),
                             Some(Ok(_)) => view! {
-                                <p class="key-status"><span class="badge ok">"Ollama répond"</span></p>
+                                <p class="key-status"><span class="badge ok">{t!(
+                                    "Ollama répond",
+                                    "Ollama is running"
+                                )}</span></p>
                             }
                                 .into_any(),
                             Some(Err(err)) => view! {
                                 <p class="status error" role="alert">{err}</p>
                                 <p class="help small">
-                                    "Installe-le depuis "
+                                    {t!("Installe-le depuis ", "Install it from ")}
                                     <a href=current.keys_url() on:click=open_keys_page>{current.keys_site()}</a>
-                                    ", lance-le, puis clique sur « Se connecter »."
+                                    {t!(
+                                        ", lance-le, puis clique sur « Se connecter ».",
+                                        ", start it, then click “Connect”."
+                                    )}
                                 </p>
                             }
                                 .into_any(),
@@ -1663,27 +1890,42 @@ fn ai_section(
                 } else if provider_settings.has_key {
                     view! {
                         <div class="key-status">
-                            <span class="badge ok">{format!("Clé {} enregistrée", current.company())}</span>
+                            <span class="badge ok">{tf!(
+                                "Clé {} enregistrée",
+                                "{} key saved",
+                                current.company()
+                            )}</span>
                             <code>{format!("{}…{}", current.key_prefix(), provider_settings.key_hint.unwrap_or_default())}</code>
-                            <button type="button" class="button small" on:click=remove_key>"Supprimer"</button>
+                            <button type="button" class="button small" on:click=remove_key>{t!(
+                                "Supprimer",
+                                "Remove"
+                            )}</button>
                         </div>
                     }
                         .into_any()
                 } else {
                     let example = match current.key_prefix() {
                         "" => String::new(),
-                        prefix => format!(" : {prefix}…"),
+                        prefix => tf!(" : {prefix}…", ": {prefix}…"),
                     };
                     view! {
                         <form class="row" on:submit=save_key>
-                            <label for="api-key" class="sr-only">{format!("Clé d'API {}", current.company())}</label>
+                            <label for="api-key" class="sr-only">{tf!(
+                                "Clé d'API {}",
+                                "{} API key",
+                                current.company()
+                            )}</label>
                             <input
                                 id="api-key"
                                 class="text-input"
                                 type="password"
                                 autocomplete="off"
                                 spellcheck="false"
-                                placeholder=format!("Clé d'API {}{example}", current.company())
+                                placeholder=tf!(
+                                    "Clé d'API {}{example}",
+                                    "{} API key{example}",
+                                    current.company()
+                                )
                                 prop:value=move || key_input.get()
                                 on:input=move |event| key_input.set(event_target_value(&event))
                             />
@@ -1692,11 +1934,11 @@ fn ai_section(
                                 class="button primary"
                                 disabled=move || saving.get() || key_input.with(|key| key.trim().is_empty())
                             >
-                                "Enregistrer la clé"
+                                {t!("Enregistrer la clé", "Save the key")}
                             </button>
                         </form>
                         <p class="help small">
-                            "Crée une clé sur "
+                            {t!("Crée une clé sur ", "Create a key on ")}
                             <a href=current.keys_url() on:click=open_keys_page>{current.keys_site()}</a>
                             "."
                         </p>
@@ -1708,9 +1950,9 @@ fn ai_section(
         </section>
 
         <section class="card" aria-labelledby="model-title">
-            <h2 id="model-title">"Modèle"</h2>
+            <h2 id="model-title">{t!("Modèle", "Model")}</h2>
             <fieldset class="choices models">
-                <legend class="sr-only">"Modèle"</legend>
+                <legend class="sr-only">{t!("Modèle", "Model")}</legend>
                 {move || {
                     let current = provider();
                     let chosen = ai().get(current).model.clone();
@@ -1718,9 +1960,9 @@ fn ai_section(
                         return AiModel::of(current)
                             .enumerate()
                             .map(|(index, model)| {
-                                let mut detail = format!(
-                                    "{} · environ {} par message",
-                                    model.description,
+                                let mut detail = tf!(
+                                    "{} · environ {} par message", "{} · about {} per message",
+                                    model.description.get(),
                                     util::typical_draft_cost(&model),
                                 );
                                 if let Some(limits) = model.limits() {
@@ -1730,7 +1972,10 @@ fn ai_section(
                                     format!("model-{}-{index}", current.as_str()),
                                     chosen == model.id,
                                     model.name.to_string(),
-                                    (model.id == current.default_model()).then_some("recommandé"),
+                                    (model.id == current.default_model()).then_some(t!(
+                                        "recommandé",
+                                        "recommended"
+                                    )),
                                     detail,
                                     move || choose_model(current, model.id.to_string()),
                                 )
@@ -1741,9 +1986,12 @@ fn ai_section(
                     match local_models.get() {
                         Some(Ok(models)) if models.is_empty() => view! {
                             <p class="help small">
-                                "Aucun modèle installé. Dans un terminal, lance par exemple "
+                                {t!(
+                                    "Aucun modèle installé. Dans un terminal, lance par exemple ",
+                                    "No model installed. In a terminal, run for example "
+                                )}
                                 <code>"ollama pull gemma4"</code>
-                                ", puis clique sur « Se connecter »."
+                                {t!(", puis clique sur « Se connecter ».", ", then click “Connect”.")}
                             </p>
                         }
                             .into_any(),
@@ -1755,19 +2003,25 @@ fn ai_section(
                                     "" => String::new(),
                                     parameters => format!("{parameters} · "),
                                 };
-                                let reads = if model.images { "lit les images" } else { "texte seulement" };
+                                let reads = if model.images { t!(
+                                    "lit les images",
+                                    "reads images"
+                                ) } else { t!("texte seulement", "text only") };
                                 model_choice(
                                     format!("model-ollama-{index}"),
                                     chosen == model.name,
                                     current.model_name(&model.name),
                                     None,
-                                    format!("{size}{reads} · gratuit"),
+                                    tf!("{size}{reads} · gratuit", "{size}{reads} · free"),
                                     move || choose_model(AiProvider::Ollama, model.name.clone()),
                                 )
                             })
                             .collect_view()
                             .into_any(),
-                        _ => view! { <p class="help small">"Tes modèles installés apparaîtront ici."</p> }.into_any(),
+                        _ => view! { <p class="help small">{t!(
+                            "Tes modèles installés apparaîtront ici.",
+                            "Your installed models will show up here."
+                        )}</p> }.into_any(),
                     }
                 }}
             </fieldset>
@@ -1815,18 +2069,29 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
     let summary = move || {
         update.with(|update| match update {
             None => String::new(),
-            Some(update) if update.installing => {
-                "Téléchargement et installation en cours : DBB va redémarrer.".to_string()
-            }
+            Some(update) if update.installing => t!(
+                "Téléchargement et installation en cours : DBB va redémarrer.",
+                "Downloading and installing: DBB is about to restart."
+            )
+            .to_string(),
             Some(update) => match &update.available {
-                Some(version) => format!(
+                Some(version) => tf!(
                     "La version {version} est disponible. Tu as la {}.",
+                    "Version {version} is available. You have {}.",
                     update.current
                 ),
                 None if update.checked_at.is_some() => {
-                    format!("DBB est à jour (version {}).", update.current)
+                    tf!(
+                        "DBB est à jour (version {}).",
+                        "DBB is up to date (version {}).",
+                        update.current
+                    )
                 }
-                None => format!("Version {} installée.", update.current),
+                None => tf!(
+                    "Version {} installée.",
+                    "Version {} installed.",
+                    update.current
+                ),
             },
         })
     };
@@ -1843,17 +2108,29 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
         })
     };
     let where_icon = if util::is_mac() {
-        "sur son icône dans la barre des menus"
+        t!(
+            "sur son icône dans la barre des menus",
+            "on its icon in the menu bar"
+        )
     } else {
-        "sur son icône dans la zone de notification"
+        t!(
+            "sur son icône dans la zone de notification",
+            "on its icon in the system tray"
+        )
     };
 
     view! {
         <section class="card" aria-labelledby="updates-title">
             <h2 id="updates-title">"Version"</h2>
             <p class="help">
-                "DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. "
-                "Quand c'est le cas, une pastille orange apparaît " {where_icon} "."
+                {t!(
+                    "DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. ",
+                    "DBB checks for a new version at startup, then every 6 hours. "
+                )}
+                {t!(
+                    "Quand c'est le cas, une pastille orange apparaît ",
+                    "When there is one, an orange dot appears "
+                )} {where_icon} "."
             </p>
             <p class="update-summary" role="status" aria-live="polite">
                 {move || available().then(|| view! { <span class="update-dot" aria-hidden="true"></span> })}
@@ -1864,14 +2141,17 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
                 if available() {
                     view! {
                         <button type="button" class="button primary" disabled=move || busy.get() on:click=install>
-                            "Installer et redémarrer"
+                            {t!("Installer et redémarrer", "Install and restart")}
                         </button>
                     }
                         .into_any()
                 } else {
                     view! {
                         <button type="button" class="button" disabled=move || busy.get() on:click=check>
-                            {move || if busy.get() { "Recherche…" } else { "Rechercher une mise à jour" }}
+                            {move || if busy.get() { t!(
+                                "Recherche…",
+                                "Checking…"
+                            ) } else { t!("Rechercher une mise à jour", "Check for updates") }}
                         </button>
                     }
                         .into_any()
@@ -1884,9 +2164,15 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
 /// Ce qu'un serveur trop ancien ne sait pas garder. Les favoris sont venus après les sources.
 fn kept_here(sync: &SyncStatus) -> Option<&'static str> {
     if sync.sources_unsupported {
-        Some("Les favoris et les sources (fichiers joints aux fiches) restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.")
+        Some(t!(
+            "Les favoris et les sources (fichiers joints aux fiches) restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.",
+            "Favorites and sources (the files attached to notes) stay on this computer: this server is too old to keep them. They'll be sent as soon as it's up to date."
+        ))
     } else if sync.favorites_unsupported {
-        Some("Les favoris restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.")
+        Some(t!(
+            "Les favoris restent sur cet ordinateur : ce serveur est trop ancien pour les garder. Ils partiront dès qu'il sera à jour.",
+            "Favorites stay on this computer: this server is too old to keep them. They'll be sent as soon as it's up to date."
+        ))
     } else {
         None
     }
@@ -1977,16 +2263,19 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                 return String::new();
             };
             if sync.syncing {
-                return "Synchronisation en cours…".to_string();
+                return t!("Synchronisation en cours…", "Syncing…").to_string();
             }
             let mut line = match sync.last_sync {
-                Some(at) => format!("Synchronisé {}", util::relative_time(at)),
-                None => "Pas encore synchronisé".to_string(),
+                Some(at) => tf!("Synchronisé {}", "Synced {}", util::relative_time(at)),
+                None => t!("Pas encore synchronisé", "Not synced yet").to_string(),
             };
             match sync.pending {
                 0 => {}
-                1 => line.push_str(" · 1 fiche à envoyer"),
-                count => line.push_str(&format!(" · {count} fiches à envoyer")),
+                1 => line.push_str(t!(" · 1 fiche à envoyer", " · 1 note to send")),
+                count => line.push_str(&tf!(
+                    " · {count} fiches à envoyer",
+                    " · {count} notes to send"
+                )),
             }
             line
         })
@@ -2000,12 +2289,18 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
 
     view! {
         <section class="card" aria-labelledby="sync-title">
-            <h2 id="sync-title">"Serveur"</h2>
+            <h2 id="sync-title">{t!("Serveur", "Server")}</h2>
             {move || {
                 if connected() {
                     view! {
                         <p class="help">
-                            "Connecté à " <strong>{host}</strong> " avec le compte " <strong>{account}</strong> "."
+                            {t!(
+                                "Connecté à ",
+                                "Connected to "
+                            )} <strong>{host}</strong> {t!(
+                                " avec le compte ",
+                                " with the account "
+                            )} <strong>{account}</strong> "."
                         </p>
                         <p class="sync-line" role="status" aria-live="polite">
                             <span class="sync-dot" class:busy=syncing class:failed=move || sync_error().is_some() aria-hidden="true"></span>
@@ -2016,31 +2311,40 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                             <p class="help">{message}</p>
                         })}
                         <div class="row">
-                            <button type="button" class="button" disabled=syncing on:click=sync_now>"Synchroniser maintenant"</button>
-                            <button type="button" class="button" on:click=disconnect>"Se déconnecter"</button>
+                            <button type="button" class="button" disabled=syncing on:click=sync_now>{t!(
+                                "Synchroniser maintenant",
+                                "Sync now"
+                            )}</button>
+                            <button type="button" class="button" on:click=disconnect>{t!(
+                                "Se déconnecter",
+                                "Sign out"
+                            )}</button>
                         </div>
                     }
                         .into_any()
                 } else {
                     view! {
                         <p class="help">
-                            "Retrouve tes fiches sur tous tes ordinateurs. Ton compte est créé sur le serveur par son administrateur."
+                            {t!(
+                                "Retrouve tes fiches sur tous tes ordinateurs. Ton compte est créé sur le serveur par son administrateur.",
+                                "Find your notes on all your computers. Your account is created on the server by its administrator."
+                            )}
                         </p>
                         <form class="sync-form" on:submit=connect>
-                            <label for="sync-server">"Adresse du serveur"</label>
+                            <label for="sync-server">{t!("Adresse du serveur", "Server address")}</label>
                             <input
                                 id="sync-server"
                                 class="text-input"
                                 type="text"
                                 inputmode="url"
-                                placeholder="https://dbb.exemple.fr"
+                                placeholder=t!("https://dbb.exemple.fr", "https://dbb.example.com")
                                 autocomplete="url"
                                 spellcheck="false"
                                 autocapitalize="none"
                                 prop:value=move || server.get()
                                 on:input=move |event| server.set(event_target_value(&event))
                             />
-                            <label for="sync-username">"Identifiant"</label>
+                            <label for="sync-username">{t!("Identifiant", "Username")}</label>
                             <input
                                 id="sync-username"
                                 class="text-input"
@@ -2051,7 +2355,7 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                                 prop:value=move || username.get()
                                 on:input=move |event| username.set(event_target_value(&event))
                             />
-                            <label for="sync-password">"Mot de passe"</label>
+                            <label for="sync-password">{t!("Mot de passe", "Password")}</label>
                             <input
                                 id="sync-password"
                                 class="text-input"
@@ -2063,13 +2367,22 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                             {move || sync_error().map(|message| view! { <p class="update-error" role="alert">{message}</p> })}
                             <div class="row">
                                 <button type="submit" class="button primary" disabled=move || busy.get()>
-                                    {move || if busy.get() { "Connexion…" } else { "Se connecter" }}
+                                    {move || if busy.get() { t!(
+                                        "Connexion…",
+                                        "Signing in…"
+                                    ) } else { t!("Se connecter", "Sign in") }}
                                 </button>
                             </div>
                         </form>
                         <p class="help small">
-                            "Les fiches de cet ordinateur partiront sur ton compte, et celles de tes autres ordinateurs arriveront ici. "
-                            "Sans connexion, DBB marche comme avant, hors ligne."
+                            {t!(
+                                "Les fiches de cet ordinateur partiront sur ton compte, et celles de tes autres ordinateurs arriveront ici. ",
+                                "The notes on this computer will go to your account, and those on your other computers will come here. "
+                            )}
+                            {t!(
+                                "Sans connexion, DBB marche comme avant, hors ligne.",
+                                "Without an account, DBB works just as before, offline."
+                            )}
                         </p>
                     }
                         .into_any()

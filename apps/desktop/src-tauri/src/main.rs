@@ -9,8 +9,10 @@ mod appearance;
 mod commands;
 mod glass;
 mod kinds;
+mod language;
 mod office;
 mod secrets;
+mod server_messages;
 mod shortcut;
 mod sources;
 mod state;
@@ -82,6 +84,8 @@ fn main() {
             std::fs::create_dir_all(&data_dir)?;
             let store = dbb_store::Store::open(data_dir.join("dbb.sqlite3"))?;
             app.manage(state::AppState::new(store, data_dir));
+            // Avant les fenêtres et le menu, qui s'écrivent dans cette langue.
+            language::start(&app.state::<state::AppState>());
 
             windows::create_palette(app.handle())?;
             shortcut::register_saved(app.handle());
@@ -120,6 +124,7 @@ fn main() {
             commands::get_settings,
             commands::set_shortcut,
             commands::set_autostart,
+            commands::set_language,
             commands::open_data_folder,
             commands::suspend_shortcut,
             commands::resume_shortcut,

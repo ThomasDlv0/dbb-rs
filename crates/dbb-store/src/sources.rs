@@ -4,7 +4,7 @@
 //! rangés à côté par l'app. Comme les fiches, une source modifiée ici est `dirty` jusqu'à ce
 //! que le serveur l'ait reçue, et une suppression reste dans la base pour se synchroniser.
 
-use dbb_types::{SyncSource, SOURCES_PER_ENTRY};
+use dbb_types::{t, SyncSource, SOURCES_PER_ENTRY};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::{now_ms, Error, Result, Store};
@@ -57,7 +57,10 @@ impl Store {
             return Err(Error::NotFound);
         }
         if self.sources(entry_id)?.len() >= SOURCES_PER_ENTRY {
-            return Err(Error::Invalid("50 sources au plus par fiche."));
+            return Err(Error::Invalid(t!(
+                "50 sources au plus par fiche.",
+                "50 sources at most per note."
+            )));
         }
         let now = now_ms();
         let source = SyncSource {
@@ -133,7 +136,10 @@ impl Store {
             params![id, now_ms()],
         )?;
         if changed == 0 {
-            return Err(Error::Invalid("Cette source n'existe plus."));
+            return Err(Error::Invalid(t!(
+                "Cette source n'existe plus.",
+                "This source no longer exists."
+            )));
         }
         Ok(())
     }

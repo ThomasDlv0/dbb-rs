@@ -7,6 +7,7 @@
 //! à jour : avec un seul élément, une seule fenêtre. Avant la 0.4.4, chaque secret avait son
 //! élément ; ils sont repris puis effacés à la première lecture.
 
+use dbb_types::{t, tf};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -88,16 +89,23 @@ impl Vault for Keychain {
 }
 
 fn error(err: keyring::Error) -> String {
-    format!("Trousseau du système inaccessible : {err}")
+    tf!(
+        "Trousseau du système inaccessible : {err}",
+        "The system keychain can't be opened: {err}"
+    )
 }
 
 /// Tous les secrets : lus dans le trousseau la première fois, puis gardés en mémoire.
 /// Le verrou est tenu pendant la lecture : si macOS demande l'autorisation, une seule
 /// fenêtre s'ouvre, même si plusieurs parties de DBB en ont besoin en même temps.
 fn load(vault: &dyn Vault, cache: &Mutex<Option<Secrets>>) -> Result<Secrets, String> {
-    let mut cached = cache
-        .lock()
-        .map_err(|_| "Secrets indisponibles : relance DBB.".to_string())?;
+    let mut cached = cache.lock().map_err(|_| {
+        t!(
+            "Secrets indisponibles : relance DBB.",
+            "Secrets not available: restart DBB."
+        )
+        .to_string()
+    })?;
     if let Some(secrets) = cached.as_ref() {
         return Ok(secrets.clone());
     }

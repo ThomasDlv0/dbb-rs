@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Tes commandes, tes solutions et tes cours, à un raccourci clavier.</strong><br>
-  Une app de bureau en français, pour macOS, Windows et Linux.
+  Une app de bureau en français et en anglais, pour macOS, Windows et Linux.
 </p>
 
 <p align="center">
@@ -142,6 +142,7 @@ Une clé d'API se paie à l'usage, à part des abonnements à Claude ou à ChatG
   | Linux | la transparence des fenêtres, de 0 à 100 % |
 
 - **Le thème**, clair ou sombre, suit celui de ton système.
+- **La langue** aussi, français ou anglais. Tu peux en choisir une dans Réglages → Général. Tes fiches ne sont jamais traduites, et l'IA répond dans la langue où tu lui écris.
 - **L'icône de DBB**, dans la barre des menus ou la zone de notification, ouvre la recherche, une nouvelle fiche ou les Réglages, et permet de lancer DBB à l'ouverture de ta session.
 
 ## Raccourcis clavier
@@ -260,7 +261,13 @@ trunk serve          # l'interface seule dans le navigateur, avec des fiches d'e
 ```
 
 - `cargo tauri dev` utilise les mêmes fiches que ton DBB installé : quitte-le d'abord.
-- `trunk serve` répond sur <http://localhost:1420>. Ajoute `?platform=windows` ou `?platform=linux` à l'adresse pour voir l'allure des autres systèmes.
+- `trunk serve` répond sur <http://localhost:1420>. Ajoute `?platform=windows` ou `?platform=linux` à l'adresse pour voir l'allure des autres systèmes. `?lang=en` affiche l'anglais.
+
+### Écrire un texte de l'app
+
+DBB existe en français et en anglais. Chaque texte est écrit dans les deux langues au même endroit, avec les macros de [`dbb-types`](crates/dbb-types/src/lang.rs) : `t!("Fermer", "Close")`, ou `tf!("{count} fiches", "{count} notes")` quand il contient des valeurs.
+
+Le serveur, lui, répond toujours en français : l'app [traduit ses messages](apps/desktop/src-tauri/src/server_messages.rs), et un test vérifie qu'il n'en manque aucun.
 
 ### Tester
 

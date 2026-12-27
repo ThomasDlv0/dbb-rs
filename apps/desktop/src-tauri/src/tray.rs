@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use dbb_types::{pretty_shortcut, pretty_shortcut_labeled, SHORTCUT_PRESETS};
+use dbb_types::{pretty_shortcut, pretty_shortcut_labeled, t, tf, SHORTCUT_PRESETS};
 use tauri::menu::{
     CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
 };
@@ -25,14 +25,20 @@ const BADGE_ORANGE: [u8; 3] = [0xFF, 0x95, 0x00];
 /// Préfixe des identifiants des raccourcis proposés : `shortcut:Alt+Space`…
 const PRESET_PREFIX: &str = "shortcut:";
 
-/// Les éléments du menu qui changent avec l'état de l'app.
+/// Les éléments du menu : leurs textes changent avec la langue, et certains avec l'état de
+/// l'app.
 pub struct TrayMenu {
     menu: Menu<Wry>,
     search: MenuItem<Wry>,
+    new_entry: MenuItem<Wry>,
+    shortcut_menu: Submenu<Wry>,
     presets: Vec<(&'static str, CheckMenuItem<Wry>)>,
     custom: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
+    settings: MenuItem<Wry>,
     info: MenuItem<Wry>,
+    data_folder: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
     /// « Installer la mise à jour… », placé en tête du menu quand il y en a une.
     update: MenuItem<Wry>,
     update_separator: PredefinedMenuItem<Wry>,
@@ -56,33 +62,42 @@ impl From<Option<String>> for UpdateBadge {
     }
 }
 
+/// Le texte d'un élément du menu, dans la langue de l'app.
+fn text(id: &str) -> String {
+    let text = match id {
+        "search" => t!("Rechercher…", "Search…"),
+        "new" => t!("Nouvelle fiche", "New note"),
+        "shortcuts" => t!("Raccourci clavier", "Keyboard shortcut"),
+        "shortcut-custom" => t!("Personnaliser…", "Customize…"),
+        "autostart" => t!("Lancer à l'ouverture de session", "Open at login"),
+        "settings" => t!("Réglages…", "Settings…"),
+        "data-folder" => t!("Afficher la base de fiches", "Show the notes database"),
+        "quit" => t!("Quitter DBB", "Quit DBB"),
+        "update" => t!("Installer la mise à jour…", "Install the update…"),
+        other => {
+            return other
+                .strip_prefix(PRESET_PREFIX)
+                .map_or_else(|| "DBB".into(), |shortcut| pretty_shortcut(shortcut, MAC));
+        }
+    };
+    text.to_string()
+}
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let search = MenuItem::with_id(app, "search", "Rechercher…", true, None::<&str>)?;
-    let new_entry = MenuItem::with_id(app, "new", "Nouvelle fiche", true, None::<&str>)?;
+    let item = |id: &str| MenuItem::with_id(app, id, text(id), true, None::<&str>);
+    let check_item =
+        |id: &str| CheckMenuItem::with_id(app, id, text(id), true, false, None::<&str>);
+    let search = item("search")?;
+    let new_entry = item("new")?;
 
     // Sous-menu « Raccourci clavier » : les raccourcis proposés, puis un choix libre.
     let presets = SHORTCUT_PRESETS
         .iter()
         .map(|accelerator| {
-            CheckMenuItem::with_id(
-                app,
-                format!("{PRESET_PREFIX}{accelerator}"),
-                pretty_shortcut(accelerator, MAC),
-                true,
-                false,
-                None::<&str>,
-            )
-            .map(|item| (*accelerator, item))
+            check_item(&format!("{PRESET_PREFIX}{accelerator}")).map(|item| (*accelerator, item))
         })
         .collect::<tauri::Result<Vec<_>>>()?;
-    let custom = CheckMenuItem::with_id(
-        app,
-        "shortcut-custom",
-        "Personnaliser…",
-        true,
-        false,
-        None::<&str>,
-    )?;
+    let custom = check_item("shortcut-custom")?;
     let shortcut_separator = PredefinedMenuItem::separator(app)?;
     let mut shortcut_items: Vec<&dyn IsMenuItem<Wry>> = presets
         .iter()
@@ -90,33 +105,15 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .collect();
     shortcut_items.push(&shortcut_separator);
     shortcut_items.push(&custom);
-    let shortcut_menu = Submenu::with_items(app, "Raccourci clavier", true, &shortcut_items)?;
+    let shortcut_menu =
+        Submenu::with_id_and_items(app, "shortcuts", text("shortcuts"), true, &shortcut_items)?;
 
-    let autostart = CheckMenuItem::with_id(
-        app,
-        "autostart",
-        "Lancer à l'ouverture de session",
-        true,
-        false,
-        None::<&str>,
-    )?;
-    let settings = MenuItem::with_id(app, "settings", "Réglages…", true, None::<&str>)?;
-    let info = MenuItem::with_id(app, "info", "DBB", false, None::<&str>)?;
-    let data_folder = MenuItem::with_id(
-        app,
-        "data-folder",
-        "Afficher la base de fiches",
-        true,
-        None::<&str>,
-    )?;
-    let quit = MenuItem::with_id(app, "quit", "Quitter DBB", true, None::<&str>)?;
-    let update = MenuItem::with_id(
-        app,
-        "update",
-        "Installer la mise à jour…",
-        true,
-        None::<&str>,
-    )?;
+    let autostart = check_item("autostart")?;
+    let settings = item("settings")?;
+    let info = MenuItem::with_id(app, "info", text("info"), false, None::<&str>)?;
+    let data_folder = item("data-folder")?;
+    let quit = item("quit")?;
+    let update = item("update")?;
     let update_separator = PredefinedMenuItem::separator(app)?;
     let separators = [
         PredefinedMenuItem::separator(app)?,
@@ -160,16 +157,44 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayMenu {
         menu,
         search,
+        new_entry,
+        shortcut_menu,
         presets,
         custom,
         autostart,
+        settings,
         info,
+        data_folder,
+        quit,
         update,
         update_separator,
         update_shown: AtomicBool::new(false),
     });
     refresh(app);
     Ok(())
+}
+
+/// La langue a changé : le menu est réécrit.
+pub fn translate(app: &AppHandle) {
+    let Some(menu) = app.try_state::<TrayMenu>() else {
+        return;
+    };
+    for item in [
+        &menu.search,
+        &menu.new_entry,
+        &menu.settings,
+        &menu.data_folder,
+        &menu.quit,
+    ] {
+        let _ = item.set_text(text(item.id().as_ref()));
+    }
+    let _ = menu.shortcut_menu.set_text(text("shortcuts"));
+    let _ = menu.autostart.set_text(text("autostart"));
+    for (_, item) in &menu.presets {
+        let _ = item.set_text(text(item.id().as_ref()));
+    }
+    refresh(app);
+    show_update(app, updater::badge(app));
 }
 
 fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
@@ -247,10 +272,11 @@ pub fn refresh(app: &AppHandle) {
     let _ = menu.custom.set_checked(!is_preset);
     let label = shortcut::label(&state);
     let _ = menu.custom.set_text(if is_preset {
-        "Personnaliser…".to_string()
+        text("shortcut-custom")
     } else {
-        format!(
+        tf!(
             "Autre : {}…",
+            "Other: {}…",
             pretty_shortcut_labeled(&current, label.as_deref(), MAC)
         )
     });
@@ -280,9 +306,9 @@ pub fn refresh(app: &AppHandle) {
 
 pub fn entries_label(count: i64) -> String {
     match count {
-        0 => "Aucune fiche".to_string(),
-        1 => "1 fiche".to_string(),
-        count => format!("{count} fiches"),
+        0 => t!("Aucune fiche", "No notes").to_string(),
+        1 => t!("1 fiche", "1 note").to_string(),
+        count => tf!("{count} fiches", "{count} notes"),
     }
 }
 
@@ -302,18 +328,29 @@ pub fn show_update(app: &AppHandle, badge: UpdateBadge) {
             }
         }
         UpdateBadge::Available(version) => {
-            let _ = menu
-                .update
-                .set_text(format!("Installer la mise à jour {version}…"));
+            let _ = menu.update.set_text(tf!(
+                "Installer la mise à jour {version}…",
+                "Install update {version}…"
+            ));
             let _ = menu.update.set_enabled(true);
             if let Some(tray) = &tray {
-                let _ = tray.set_tooltip(Some(format!("DBB : version {version} disponible")));
+                let _ = tray.set_tooltip(Some(tf!(
+                    "DBB : version {version} disponible",
+                    "DBB: version {version} available"
+                )));
             }
         }
         UpdateBadge::Installing(percent) => {
             let _ = menu.update.set_text(match percent {
-                Some(percent) => format!("Téléchargement de la mise à jour… {percent}\u{202f}%"),
-                None => "Téléchargement de la mise à jour…".to_string(),
+                Some(percent) => tf!(
+                    "Téléchargement de la mise à jour… {percent}\u{202f}%",
+                    "Downloading the update… {percent}%"
+                ),
+                None => t!(
+                    "Téléchargement de la mise à jour…",
+                    "Downloading the update…"
+                )
+                .to_string(),
             });
             let _ = menu.update.set_enabled(false);
         }

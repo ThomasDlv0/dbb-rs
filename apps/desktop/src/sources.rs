@@ -4,7 +4,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use dbb_types::{extension, launches_code, readable_size, Source, SourceKind, SOURCE_MAX_BYTES};
+use dbb_types::{
+    extension, launches_code, readable_size, t, tf, Source, SourceKind, SOURCE_MAX_BYTES,
+};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -48,11 +50,12 @@ thread_local! {
 pub fn hold(file: &web_sys::File) -> Result<Source, String> {
     let size = file.size().max(0.0) as u64;
     if size == 0 {
-        return Err(format!("« {} » est vide.", file.name()));
+        return Err(tf!("« {} » est vide.", "“{}” is empty.", file.name()));
     }
     if size > SOURCE_MAX_BYTES {
-        return Err(format!(
+        return Err(tf!(
             "« {} » est trop gros : {} au plus par fichier.",
+            "“{}” is too big: {} at most per file.",
             file.name(),
             readable_size(SOURCE_MAX_BYTES)
         ));
@@ -80,7 +83,7 @@ pub fn release(id: &str) {
 fn badge(name: &str) -> String {
     let extension = extension(name).to_uppercase();
     match extension.as_str() {
-        "" => "FICHIER".into(),
+        "" => t!("FICHIER", "FILE").into(),
         "JPEG" => "JPG".into(),
         "MARKDOWN" => "MD".into(),
         _ => extension.chars().take(4).collect(),
@@ -118,9 +121,12 @@ pub fn SourceStrip(
         let title = if source.here {
             format!("{name} · {size}")
         } else {
-            format!("{name} · {size} · pas sur cet ordinateur")
+            tf!(
+                "{name} · {size} · pas sur cet ordinateur",
+                "{name} · {size} · not on this computer"
+            )
         };
-        let remove_label = format!("Retirer {name}");
+        let remove_label = tf!("Retirer {name}", "Remove {name}");
         view! {
             <li class="source-chip" class:current=current class:away=!source.here>
                 <button
@@ -144,7 +150,10 @@ pub fn SourceStrip(
                         class="source-remove"
                         class:asked=asked
                         title=remove_label.clone()
-                        aria-label=move || if asked() { "Confirmer le retrait".to_string() } else { remove_label.clone() }
+                        aria-label=move || if asked() { t!(
+                            "Confirmer le retrait",
+                            "Confirm removal"
+                        ).to_string() } else { remove_label.clone() }
                         on:click=move |_| {
                             if asked() {
                                 confirming.set(None);
@@ -155,14 +164,14 @@ pub fn SourceStrip(
                             }
                         }
                     >
-                        {move || if asked() { "Retirer ?" } else { "×" }}
+                        {move || if asked() { t!("Retirer ?", "Remove?") } else { "×" }}
                     </button>
                 })}
             </li>
         }
     };
     view! {
-        <div class="source-strip" role="group" aria-label="Sources de la fiche">
+        <div class="source-strip" role="group" aria-label=t!("Sources de la fiche", "Sources of the note")>
             <svg class="source-clip" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m21 11.5-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.6-8.6a3.7 3.7 0 0 1 5.3 5.3l-8.6 8.5a1.9 1.9 0 0 1-2.7-2.6l8-7.9" />
             </svg>
@@ -171,7 +180,10 @@ pub fn SourceStrip(
             </ul>
             {editing.map(|editing| view! {
                 {move || list.with(Vec::is_empty).then(|| view! {
-                    <span class="source-hint">"Glisse ici un PDF, une image, un Word…"</span>
+                    <span class="source-hint">{t!(
+                        "Glisse ici un PDF, une image, un Word…",
+                        "Drop a PDF, an image, a Word file here…"
+                    )}</span>
                 })}
                 <input
                     type="file"
@@ -195,7 +207,10 @@ pub fn SourceStrip(
                         }
                     }
                 >
-                    {move || if editing.adding.get() == 0 { "Joindre" } else { "Ajout…" }}
+                    {move || if editing.adding.get() == 0 { t!(
+                        "Joindre",
+                        "Attach"
+                    ) } else { t!("Ajout…", "Adding…") }}
                 </button>
             })}
         </div>
@@ -291,9 +306,9 @@ pub fn SourceViewer(
     };
     let several = move || list.with(|list| list.len() > 1);
     let folder_label = match util::platform() {
-        "mac" => "Afficher dans le Finder",
-        "windows" => "Afficher dans l'Explorateur",
-        _ => "Afficher dans le dossier",
+        "mac" => t!("Afficher dans le Finder", "Show in Finder"),
+        "windows" => t!("Afficher dans l'Explorateur", "Show in File Explorer"),
+        _ => t!("Afficher dans le dossier", "Show in its folder"),
     };
 
     view! {
@@ -301,15 +316,31 @@ pub fn SourceViewer(
             class="source-viewer"
             role="dialog"
             aria-label=move || source.with(|source| {
-                source.as_ref().map(|source| format!("Aperçu de {}", source.name)).unwrap_or_default()
+                source.as_ref().map(|source| tf!(
+                    "Aperçu de {}",
+                    "Preview of {}",
+                    source.name
+                )).unwrap_or_default()
             })
         >
             <header class="source-viewer-head">
                 {move || several().then(|| view! {
-                    <button type="button" class="icon-button small" aria-label="Source précédente" title="Source précédente (←)" on:click=move |_| step(list, viewed, -1)>
+                    <button type="button" class="icon-button small" aria-label=t!(
+                        "Source précédente",
+                        "Previous source"
+                    ) title=t!(
+                        "Source précédente (←)",
+                        "Previous source (←)"
+                    ) on:click=move |_| step(list, viewed, -1)>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
                     </button>
-                    <button type="button" class="icon-button small" aria-label="Source suivante" title="Source suivante (→)" on:click=move |_| step(list, viewed, 1)>
+                    <button type="button" class="icon-button small" aria-label=t!(
+                        "Source suivante",
+                        "Next source"
+                    ) title=t!(
+                        "Source suivante (→)",
+                        "Next source (→)"
+                    ) on:click=move |_| step(list, viewed, 1)>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
                     </button>
                 })}
@@ -321,7 +352,10 @@ pub fn SourceViewer(
                         <button type="button" class="button small" on:click=move |_| act(false)>{folder_label}</button>
                         // Un programme n'est jamais lancé depuis une fiche : on le montre seulement.
                         {(!launches_code(&source.name)).then(|| view! {
-                            <button type="button" class="button small primary" on:click=move |_| act(true)>"Ouvrir"</button>
+                            <button type="button" class="button small primary" on:click=move |_| act(true)>{t!(
+                                "Ouvrir",
+                                "Open"
+                            )}</button>
                         })}
                     </span>
                 })}
@@ -329,8 +363,8 @@ pub fn SourceViewer(
                     type="button"
                     node_ref=close_ref
                     class="icon-button small"
-                    aria-label="Fermer l'aperçu"
-                    title="Fermer l'aperçu (Échap)"
+                    aria-label=t!("Fermer l'aperçu", "Close the preview")
+                    title=t!("Fermer l'aperçu (Échap)", "Close the preview (Esc)")
                     on:click=move |_| viewed.set(None)
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -339,26 +373,38 @@ pub fn SourceViewer(
             {move || error.get().map(|message| view! { <p class="error-banner" role="alert">{message}</p> })}
             <div class="source-viewer-body" aria-live="polite">
                 {move || match shown.get() {
-                    Shown::Loading => view! { <p class="source-message">"Ouverture…"</p> }.into_any(),
+                    Shown::Loading => view! { <p class="source-message">{t!(
+                        "Ouverture…",
+                        "Opening…"
+                    )}</p> }.into_any(),
                     Shown::Image(url) => view! {
                         <button
                             type="button"
                             class="source-image"
                             class:zoomed=move || zoomed.get()
-                            title=move || if zoomed.get() { "Voir l'image entière" } else { "Voir en taille réelle" }
+                            title=move || if zoomed.get() { t!(
+                                "Voir l'image entière",
+                                "See the whole image"
+                            ) } else { t!("Voir en taille réelle", "See at actual size") }
                             on:click=move |_| zoomed.update(|zoomed| *zoomed = !*zoomed)
                         >
                             <img
                                 src=url
                                 alt=move || source.with(|source| source.as_ref().map(|source| source.name.clone()))
                                 on:error=move |_| shown.set(Shown::Nothing(
-                                    "Cet ordinateur ne sait pas afficher ce format d'image ici.".into(),
+                                    t!(
+                                        "Cet ordinateur ne sait pas afficher ce format d'image ici.",
+                                        "This computer can't show this image format here."
+                                    ).into(),
                                 ))
                             />
                         </button>
                     }
                         .into_any(),
-                    Shown::Pdf(url) => view! { <iframe class="source-pdf" title="Document PDF" src=url></iframe> }.into_any(),
+                    Shown::Pdf(url) => view! { <iframe class="source-pdf" title=t!(
+                        "Document PDF",
+                        "PDF document"
+                    ) src=url></iframe> }.into_any(),
                     Shown::Markdown(html) => view! { <div class="markdown source-document" inner_html=html on:click=open_links></div> }.into_any(),
                     Shown::Text(html) => view! { <pre class="source-text" inner_html=html></pre> }.into_any(),
                     Shown::Nothing(message) => view! { <p class="source-message">{message}</p> }.into_any(),
@@ -403,7 +449,11 @@ async fn load(source: &Source) -> Shown {
     // La vue web de Linux n'a pas de lecteur de PDF.
     if kind == SourceKind::Other || (kind == SourceKind::Pdf && util::platform() == "linux") {
         return Shown::Nothing(
-            "Pas d'aperçu pour ce genre de fichier : ouvre-le avec son app.".into(),
+            t!(
+                "Pas d'aperçu pour ce genre de fichier : ouvre-le avec son app.",
+                "No preview for this kind of file: open it with its app."
+            )
+            .into(),
         );
     }
     let result = match kind {

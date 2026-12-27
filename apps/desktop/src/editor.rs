@@ -6,8 +6,9 @@
 use std::time::Duration;
 
 use dbb_types::{
-    parse_tags, readable_size, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole,
-    AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, Source, TerminalOpened,
+    parse_tags, readable_size, t, tf, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest,
+    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, Source,
+    TerminalOpened, Text,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -19,7 +20,7 @@ use crate::markdown::{self, ClickAction};
 use crate::provider_menu::provider_menu;
 use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
 use crate::sparkle::sparkle;
-use crate::{api, attachments, diff, util};
+use crate::{api, attachments, diff, language, util};
 
 /// Largeur du panneau IA : par défaut, minimale et maximale, en pixels.
 const PANEL_DEFAULT: f64 = 380.0;
@@ -208,7 +209,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     tags.set(entry.tags.join(", "));
                     body.set(entry.body);
                 }
-                Ok(None) => status.set(Some(Status::error("Cette fiche n'existe plus."))),
+                Ok(None) => status.set(Some(Status::error(t!(
+                    "Cette fiche n'existe plus.",
+                    "This note no longer exists."
+                )))),
                 Err(err) => status.set(Some(Status::error(err))),
             }
             loading.set(false);
@@ -338,6 +342,26 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         remove: Callback::new(remove_source),
         adding,
     };
+    // La langue a changé dans les Réglages : la fiche se rouvre dans la nouvelle. Pas si on y
+    // perdait quelque chose : elle garde alors l'ancienne jusqu'à sa fermeture.
+    api::on_language_changed(move |params| {
+        let in_use = dirty.get_untracked()
+            || saving.get_untracked()
+            || adding.get_untracked() > 0
+            || ai_busy.get_untracked()
+            || !ai_messages.with_untracked(Vec::is_empty)
+            || !ai_prompt.with_untracked(String::is_empty)
+            || !ai_files.with_untracked(Vec::is_empty);
+        if in_use {
+            return;
+        }
+        let encode = |text: &str| String::from(js_sys::encode_uri_component(text));
+        let shown = match entry_id.get_untracked() {
+            Some(id) => format!("id={}", encode(&id)),
+            None => format!("title={}", encode(&title_text.get_untracked())),
+        };
+        language::reload_at(&format!("/editor?{shown}&{params}"));
+    });
     // Une capture d'écran ou un fichier collé dans le texte devient une source.
     let on_paste_source = move |event: ev::ClipboardEvent| {
         let Some(data) = event.clipboard_data() else {
@@ -396,7 +420,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     } else if close_after {
                         let _ = api::close_window().await;
                     } else {
-                        show_status(Status::ok("Fiche enregistrée"));
+                        show_status(Status::ok(t!("Fiche enregistrée", "Note saved")));
                     }
                 }
                 Err(err) => show_status(Status::error(err)),
@@ -428,7 +452,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         if dirty.get_untracked() && !confirm_close.get_untracked() {
             confirm_close.set(true);
             show_status(Status::error(
-                "Modifications non enregistrées. Appuie encore sur Échap pour fermer sans enregistrer.",
+                t!(
+                    "Modifications non enregistrées. Appuie encore sur Échap pour fermer sans enregistrer.",
+                    "Unsaved changes. Press Esc again to close without saving."
+                ),
             ));
             return;
         }
@@ -568,8 +595,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }
             match api::ai_chat(&request).await {
                 Ok(reply) => {
-                    let (model, by) = if reply.model == "démo" {
-                        ("Mode démo".to_string(), "le mode démo".to_string())
+                    let (model, by) = if reply.model == api::DEMO_MODEL {
+                        (
+                            t!("Mode démo", "Demo mode").to_string(),
+                            t!("le mode démo", "demo mode").to_string(),
+                        )
                     } else {
                         let name = reply.provider.model_name(&reply.model);
                         (name.clone(), name)
@@ -577,7 +607,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     let cost = if reply.provider.uses_key() {
                         util::format_cost(reply.cost_usd)
                     } else {
-                        "gratuit".to_string()
+                        t!("gratuit", "free").to_string()
                     };
                     let changed = reply.entry.is_some();
                     if let Some(entry) = reply.entry {
@@ -593,7 +623,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         mark_dirty();
                         preview.set(false);
                         status.set(None);
-                        ai_summary.set(Some(format!("Fiche modifiée par {by}")));
+                        ai_summary.set(Some(tf!("Fiche modifiée par {by}", "Note edited by {by}")));
                         // Les lignes écrites par l'IA s'illuminent un instant.
                         ai_flash.set(false);
                         request_animation_frame(move || ai_flash.set(true));
@@ -794,7 +824,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             mark_dirty();
         }
         accept_ai();
-        show_status(Status::ok("Modifications de l'IA annulées"));
+        show_status(Status::ok(t!(
+            "Modifications de l'IA annulées",
+            "AI changes undone"
+        )));
     };
 
     // Lignes écrites par l'IA, recalculées à chaque frappe tant qu'on ne les a pas gardées.
@@ -950,7 +983,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             if let Some(code) = code {
                 spawn_local(async move {
                     match api::copy_text(&code).await {
-                        Ok(()) => show_status(Status::ok("Copié dans le presse-papiers")),
+                        Ok(()) => show_status(Status::ok(t!(
+                            "Copié dans le presse-papiers",
+                            "Copied to the clipboard"
+                        ))),
                         Err(err) => show_status(Status::error(err)),
                     }
                 });
@@ -967,12 +1003,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             if let Some(command) = command {
                 spawn_local(async move {
                     let status = match api::open_terminal(&command).await {
-                        Ok(TerminalOpened::Typed) => {
-                            Status::ok("Commande écrite dans le terminal : Entrée pour la lancer")
-                        }
-                        Ok(TerminalOpened::Copied) => {
-                            Status::ok("Terminal ouvert : colle la commande")
-                        }
+                        Ok(TerminalOpened::Typed) => Status::ok(t!(
+                            "Commande écrite dans le terminal : Entrée pour la lancer",
+                            "Command typed in the terminal: press Enter to run it"
+                        )),
+                        Ok(TerminalOpened::Copied) => Status::ok(t!(
+                            "Terminal ouvert : colle la commande",
+                            "Terminal open: paste the command"
+                        )),
                         Err(err) => Status::error(err),
                     };
                     show_status(status);
@@ -1028,9 +1066,15 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 <div class="drop-hint" aria-hidden="true">
                     <p>
                         {move || if dropping_on_ai.get() {
-                            "Dépose tes fichiers : ils seront joints à la conversation avec l'IA"
+                            t!(
+                                "Dépose tes fichiers : ils seront joints à la conversation avec l'IA",
+                                "Drop your files: they'll be attached to the conversation with the AI"
+                            )
                         } else {
-                            "Dépose tes fichiers : ils seront ajoutés aux sources de la fiche"
+                            t!(
+                                "Dépose tes fichiers : ils seront ajoutés aux sources de la fiche",
+                                "Drop your files: they'll be added to the note's sources"
+                            )
                         }}
                     </p>
                 </div>
@@ -1040,16 +1084,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             // panneau qui flottent, comme la barre de recherche.
             <div class="glass-capsule" data-glass="top-stretch" data-tauri-drag-region></div>
             <div class="glass-panel" data-glass="fill" aria-hidden="true"></div>
-            {(!api::in_app()).then(|| view! { <p class="demo-banner">"Mode démo : rien n'est enregistré."</p> })}
+            {(!api::in_app()).then(|| view! { <p class="demo-banner">{t!(
+                "Mode démo : rien n'est enregistré.",
+                "Demo mode: nothing is saved."
+            )}</p> })}
             <header class="editor-head">
-                <label for="title" class="sr-only">"Titre de la fiche"</label>
+                <label for="title" class="sr-only">{t!("Titre de la fiche", "Note title")}</label>
                 <input
                     id="title"
                     node_ref=title_ref
                     class="title-input"
                     class:ai-touched=title_touched
                     type="text"
-                    placeholder="Titre de la fiche"
+                    placeholder=t!("Titre de la fiche", "Note title")
                     autocomplete="off"
                     prop:value=move || title_text.get()
                     on:input=move |event| {
@@ -1059,7 +1106,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 />
                 <div class="editor-meta">
                     <fieldset class="segmented">
-                        <legend class="sr-only">"Type de fiche"</legend>
+                        <legend class="sr-only">{t!("Type de fiche", "Note type")}</legend>
                         <For each=move || kinds.with(Kinds::ordered) key=|option| *option let:option>
                             <button
                                 type="button"
@@ -1078,7 +1125,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                             id="tags"
                             class:ai-touched=tags_touched
                             type="text"
-                            placeholder="docker, réseau, linux"
+                            placeholder=t!("docker, réseau, linux", "docker, network, linux")
                             autocomplete="off"
                             prop:value=move || tags.get()
                             on:input=move |event| {
@@ -1091,7 +1138,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             </header>
 
             <div class="editor-toolbar">
-                <div class="segmented small" role="group" aria-label="Mode d'affichage">
+                <div class="segmented small" role="group" aria-label=t!("Mode d'affichage", "Display mode")>
                     <button
                         type="button"
                         class="segment"
@@ -1099,7 +1146,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         aria-pressed=move || (!preview.get()).to_string()
                         on:click=move |_| preview.set(false)
                     >
-                        "Écrire"
+                        {t!("Écrire", "Write")}
                     </button>
                     <button
                         type="button"
@@ -1108,10 +1155,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         aria-pressed=move || preview.get().to_string()
                         on:click=move |_| preview.set(true)
                     >
-                        "Aperçu"
+                        {t!("Aperçu", "Preview")}
                     </button>
                 </div>
-                <p class="hint">"Markdown : ## Titre · **gras** · `code` · ```bloc de code``` · - liste"</p>
+                <p class="hint">{t!(
+                    "Markdown : ## Titre · **gras** · `code` · ```bloc de code``` · - liste",
+                    "Markdown: ## Heading · **bold** · `code` · ```code block``` · - list"
+                )}</p>
                 <button
                     type="button"
                     node_ref=toggle_ref
@@ -1120,11 +1170,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     class:busy=move || ai_busy.get()
                     aria-expanded=move || ai_open.get().to_string()
                     aria-controls="ai-panel"
-                    title=format!("Assistant IA ({mod_key} J)")
+                    title=tf!("Assistant IA ({mod_key} J)", "AI assistant ({mod_key} J)")
                     on:click=move |_| toggle_ai()
                 >
                     {sparkle("", ai_busy)}
-                    <span>"IA"</span>
+                    <span>{t!("IA", "AI")}</span>
                     <kbd>{mod_key}" J"</kbd>
                 </button>
             </div>
@@ -1167,7 +1217,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                                         node_ref=body_ref
                                         class="body-input"
                                         class:with-backdrop=move || changed.with(Option::is_some)
-                                        aria-label="Contenu de la fiche, en Markdown"
+                                        aria-label=t!(
+                                            "Contenu de la fiche, en Markdown",
+                                            "Note content, in Markdown"
+                                        )
                                         spellcheck="false"
                                         prop:value=move || body.get()
                                         on:scroll=move |_| sync_backdrop()
@@ -1193,12 +1246,15 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     class="ai-splitter"
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label="Largeur de l'assistant IA"
+                    aria-label=t!("Largeur de l'assistant IA", "Width of the AI assistant")
                     aria-controls="ai-panel"
                     aria-valuemin=PANEL_MIN
                     aria-valuemax=PANEL_MAX
                     aria-valuenow=move || panel_width.get().round()
-                    title="Faire glisser pour régler la largeur (double-clic : largeur par défaut)"
+                    title=t!(
+                        "Faire glisser pour régler la largeur (double-clic : largeur par défaut)",
+                        "Drag to set the width (double-click: default width)"
+                    )
                     tabindex=move || if ai_open.get() { "0" } else { "-1" }
                     on:pointerdown=on_split_down
                     on:pointermove=on_split_move
@@ -1213,7 +1269,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     node_ref=panel_ref
                     class="ai-panel"
                     class:busy=move || ai_busy.get()
-                    aria-label="Assistant IA"
+                    aria-label=t!("Assistant IA", "AI assistant")
                     aria-hidden=move || (!ai_open.get()).to_string()
                     inert=move || !ai_open.get()
                 >
@@ -1227,9 +1283,18 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     Some(summary) => view! {
                         <div class="ai-review" role="status">
                             <span class="ai-review-mark" aria-hidden="true"></span>
-                            <span class="ai-review-text">{summary}" · ajouts surlignés"</span>
-                            <button type="button" class="button small" on:click=move |_| undo_ai()>"Annuler"</button>
-                            <button type="button" class="button small" on:click=move |_| accept_ai()>"Garder"</button>
+                            <span class="ai-review-text">{summary}{t!(
+                                " · ajouts surlignés",
+                                " · additions highlighted"
+                            )}</span>
+                            <button type="button" class="button small" on:click=move |_| undo_ai()>{t!(
+                                "Annuler",
+                                "Undo"
+                            )}</button>
+                            <button type="button" class="button small" on:click=move |_| accept_ai()>{t!(
+                                "Garder",
+                                "Keep"
+                            )}</button>
                         </div>
                     }
                         .into_any(),
@@ -1244,13 +1309,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     {move || {
                         entry_id.get().is_some().then(|| view! {
                             <button type="button" class="button danger" on:click=move |_| delete()>
-                                {move || if confirm_delete.get() { "Confirmer la suppression" } else { "Supprimer" }}
+                                {move || if confirm_delete.get() { t!(
+                                    "Confirmer la suppression",
+                                    "Confirm deletion"
+                                ) } else { t!("Supprimer", "Delete") }}
                             </button>
                         })
                     }}
-                    <button type="button" class="button" on:click=move |_| close()>"Fermer"</button>
+                    <button type="button" class="button" on:click=move |_| close()>{t!(
+                        "Fermer",
+                        "Close"
+                    )}</button>
                     <button type="button" class="button primary" disabled=move || saving.get() on:click=move |_| save(false)>
-                        "Enregistrer" <kbd>{mod_key}" S"</kbd>
+                        {t!("Enregistrer", "Save")} <kbd>{mod_key}" S"</kbd>
                     </button>
                 </div>
             </footer>
@@ -1293,48 +1364,63 @@ struct AiActions<Send, Retry, Create, Open, Reset, Switch, Close, Attach, Remove
 
 /// Une suggestion du panneau vide : envoyée telle quelle, ou à compléter.
 struct Suggestion {
-    label: &'static str,
-    text: &'static str,
+    label: Text,
+    text: Text,
     send: bool,
 }
 
 const SUGGESTIONS_FOR_ENTRY: [Suggestion; 4] = [
     Suggestion {
-        label: "Ajoute la cause",
-        text: "Ajoute la cause du problème.",
+        label: Text::new("Ajoute la cause", "Add the cause"),
+        text: Text::new(
+            "Ajoute la cause du problème.",
+            "Add the cause of the problem.",
+        ),
         send: true,
     },
     Suggestion {
-        label: "Rends-la plus courte",
-        text: "Rends la fiche plus courte, sans perdre d'information utile.",
+        label: Text::new("Rends-la plus courte", "Make it shorter"),
+        text: Text::new(
+            "Rends la fiche plus courte, sans perdre d'information utile.",
+            "Make the note shorter, without losing useful information.",
+        ),
         send: true,
     },
     Suggestion {
-        label: "Corrige les fautes",
-        text: "Corrige les fautes d'orthographe et de grammaire.",
+        label: Text::new("Corrige les fautes", "Fix the typos"),
+        text: Text::new(
+            "Corrige les fautes d'orthographe et de grammaire.",
+            "Fix the spelling and grammar mistakes.",
+        ),
         send: true,
     },
     Suggestion {
-        label: "Explique les commandes",
-        text: "Explique en une phrase ce que fait chaque commande de la fiche.",
+        label: Text::new("Explique les commandes", "Explain the commands"),
+        text: Text::new(
+            "Explique en une phrase ce que fait chaque commande de la fiche.",
+            "Explain in one sentence what each command in the note does.",
+        ),
         send: true,
     },
 ];
 
 const SUGGESTIONS_FOR_BLANK: [Suggestion; 3] = [
     Suggestion {
-        label: "Un message d'erreur…",
-        text: "Voici le message d'erreur : ",
+        label: Text::new("Un message d'erreur…", "An error message…"),
+        text: Text::new(
+            "Voici le message d'erreur : ",
+            "Here is the error message: ",
+        ),
         send: false,
     },
     Suggestion {
-        label: "Une commande…",
-        text: "Une fiche pour la commande ",
+        label: Text::new("Une commande…", "A command…"),
+        text: Text::new("Une fiche pour la commande ", "A note for the command "),
         send: false,
     },
     Suggestion {
-        label: "Un cours à résumer…",
-        text: "Résume ce cours : ",
+        label: Text::new("Un cours à résumer…", "A lesson to summarize…"),
+        text: Text::new("Résume ce cours : ", "Summarize this lesson: "),
         send: false,
     },
 ];
@@ -1412,7 +1498,7 @@ fn ai_panel(
                         format!("{} · ≈ {}", model.name, util::typical_draft_cost(&model))
                     }
                     None if id.is_empty() => String::new(),
-                    None => format!("{} · gratuit", provider.model_name(id)),
+                    None => tf!("{} · gratuit", "{} · free", provider.model_name(id)),
                 }
             })
             .unwrap_or_default()
@@ -1429,18 +1515,28 @@ fn ai_panel(
     let note = move || {
         let ai = settings.get().unwrap_or_default();
         match ai.provider {
-            AiProvider::Ollama if ai.ollama_is_local() => {
-                "Traité sur ton ordinateur : rien ne part sur internet.".to_string()
-            }
-            AiProvider::Ollama => format!("Envoyé à ton serveur Ollama ({}).", ai.ollama_url),
+            AiProvider::Ollama if ai.ollama_is_local() => t!(
+                "Traité sur ton ordinateur : rien ne part sur internet.",
+                "Processed on your computer: nothing is sent over the internet."
+            )
+            .to_string(),
+            AiProvider::Ollama => tf!(
+                "Envoyé à ton serveur Ollama ({}).",
+                "Sent to your Ollama server ({}).",
+                ai.ollama_url
+            ),
             provider => {
                 let with = if from_scratch.get() {
-                    ", avec un aperçu de tes fiches les plus proches"
+                    t!(
+                        ", avec un aperçu de tes fiches les plus proches",
+                        ", with a glimpse of your most similar notes"
+                    )
                 } else {
                     ""
                 };
-                format!(
+                tf!(
                     "Envoyé à {}{with} : n'y mets pas de secrets.",
+                    "Sent to {}{with}: don't include any secrets.",
                     provider.company()
                 )
             }
@@ -1453,11 +1549,20 @@ fn ai_panel(
     };
     let placeholder = move || {
         if !messages.with(Vec::is_empty) {
-            "Réponds, ou demande une autre modification…"
+            t!(
+                "Réponds, ou demande une autre modification…",
+                "Reply, or ask for another change…"
+            )
         } else if content_present.get() {
-            "Dis ce qu'il faut changer, ou pose une question…"
+            t!(
+                "Dis ce qu'il faut changer, ou pose une question…",
+                "Say what to change, or ask a question…"
+            )
         } else {
-            "Colle tes notes ou un message d'erreur, ou décris la fiche…"
+            t!(
+                "Colle tes notes ou un message d'erreur, ou décris la fiche…",
+                "Paste your notes or an error message, or describe the note…"
+            )
         }
     };
     // Le champ vide a la hauteur de son texte d'invite, qui dépend de la largeur du panneau.
@@ -1471,9 +1576,12 @@ fn ai_panel(
         });
     });
     let keys_hint = if util::is_mac() {
-        "↵ envoyer · ⇧↵ nouvelle ligne"
+        t!("↵ envoyer · ⇧↵ nouvelle ligne", "↵ send · ⇧↵ new line")
     } else {
-        "Entrée : envoyer · Maj+Entrée : nouvelle ligne"
+        t!(
+            "Entrée : envoyer · Maj+Entrée : nouvelle ligne",
+            "Enter: send · Shift+Enter: new line"
+        )
     };
     let on_key_down = move |event: ev::KeyboardEvent| {
         let plain_enter = event.key() == "Enter"
@@ -1486,7 +1594,7 @@ fn ai_panel(
         }
     };
     let use_suggestion = move |suggestion: &'static Suggestion| {
-        prompt.set(suggestion.text.to_string());
+        prompt.set(suggestion.text.get().to_string());
         if suggestion.send {
             send();
             return;
@@ -1495,7 +1603,7 @@ fn ai_panel(
         request_animation_frame(move || {
             if let Some(area) = prompt_ref.get_untracked() {
                 fit_height(&area);
-                let end = suggestion.text.encode_utf16().count() as u32;
+                let end = suggestion.text.get().encode_utf16().count() as u32;
                 let _ = area.focus();
                 let _ = area.set_selection_range(end, end);
             }
@@ -1512,8 +1620,8 @@ fn ai_panel(
                 <button
                     type="button"
                     class="icon-button small"
-                    title="Nouvelle conversation"
-                    aria-label="Nouvelle conversation"
+                    title=t!("Nouvelle conversation", "New conversation")
+                    aria-label=t!("Nouvelle conversation", "New conversation")
                     disabled=move || busy.get() || messages.with(Vec::is_empty)
                     on:click=move |_| new_conversation()
                 >
@@ -1525,8 +1633,8 @@ fn ai_panel(
                 <button
                     type="button"
                     class="icon-button small"
-                    title=format!("Fermer ({mod_key} J)")
-                    aria-label="Fermer l'assistant"
+                    title=tf!("Fermer ({mod_key} J)", "Close ({mod_key} J)")
+                    aria-label=t!("Fermer l'assistant", "Close the assistant")
                     on:click=move |_| close()
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1537,7 +1645,10 @@ fn ai_panel(
         </header>
         <div class="ai-subhead">
             {provider_menu(settings, busy, to_set_up, switch_provider)}
-            <span class="ai-model" title="Modèle choisi dans les Réglages, et coût estimé d'un message">{model_line}</span>
+            <span class="ai-model" title=t!(
+                "Modèle choisi dans les Réglages, et coût estimé d'un message",
+                "The model chosen in Settings, and the estimated cost of a message"
+            )>{model_line}</span>
         </div>
         <div class="ai-progress" aria-hidden="true"></div>
         {move || {
@@ -1545,11 +1656,21 @@ fn ai_panel(
             to_set_up(current).then(|| view! {
                 <p class="ai-warning">
                     {if current.uses_key() {
-                        format!("Ajoute ta clé d'API {} dans les Réglages.", current.label())
+                        tf!(
+                            "Ajoute ta clé d'API {} dans les Réglages.",
+                            "Add your {} API key in Settings.",
+                            current.label()
+                        )
                     } else {
-                        "Choisis un modèle Ollama dans les Réglages.".to_string()
+                        t!(
+                            "Choisis un modèle Ollama dans les Réglages.",
+                            "Choose an Ollama model in Settings."
+                        ).to_string()
                     }}
-                    <button type="button" class="button small" on:click=open_settings>"Réglages"</button>
+                    <button type="button" class="button small" on:click=open_settings>{t!(
+                        "Réglages",
+                        "Settings"
+                    )}</button>
                 </p>
             })
         }}
@@ -1566,10 +1687,16 @@ fn ai_panel(
                         <div class="ai-empty">
                             {sparkle("ai-empty-icon", busy)}
                             <p class="ai-empty-title">
-                                {if filled { "Que faut-il changer ?" } else { "Que veux-tu noter ?" }}
+                                {if filled { t!(
+                                    "Que faut-il changer ?",
+                                    "What should change?"
+                                ) } else { t!("Que veux-tu noter ?", "What do you want to note down?") }}
                             </p>
                             <p class="ai-empty-text">
-                                "L'IA lit la fiche et garde le fil de la conversation tant qu'elle est ouverte. Ce qu'elle modifie est surligné."
+                                {t!(
+                                    "L'IA lit la fiche et garde le fil de la conversation tant qu'elle est ouverte. Ce qu'elle modifie est surligné.",
+                                    "The AI reads the note and follows the conversation as long as the note is open. What it changes is highlighted."
+                                )}
                             </p>
                             <div class="ai-suggestions">
                                 {suggestions
@@ -1582,7 +1709,7 @@ fn ai_panel(
                                                 disabled=move || busy.get()
                                                 on:click=move |_| use_suggestion(suggestion)
                                             >
-                                                {suggestion.label}
+                                                {suggestion.label.get()}
                                             </button>
                                         }
                                     })
@@ -1602,7 +1729,7 @@ fn ai_panel(
             {move || {
                 busy.get().then(|| view! {
                     <div class="ai-msg assistant ai-typing" role="status">
-                        <span class="sr-only">"L'IA écrit…"</span>
+                        <span class="sr-only">{t!("L'IA écrit…", "The AI is writing…")}</span>
                         <i></i><i></i><i></i>
                     </div>
                 })
@@ -1613,7 +1740,10 @@ fn ai_panel(
             {move || {
                 let pending = files.get();
                 (!pending.is_empty()).then(|| view! {
-                    <ul class="ai-files" aria-label="Fichiers joints au prochain message">
+                    <ul class="ai-files" aria-label=t!(
+                        "Fichiers joints au prochain message",
+                        "Files attached to the next message"
+                    )>
                         {pending
                             .into_iter()
                             .enumerate()
@@ -1626,8 +1756,11 @@ fn ai_panel(
             <button
                 type="button"
                 class="ai-attach"
-                aria-label="Joindre des fichiers"
-                title="Joindre une image, un PDF ou un fichier texte (ou glisse-les sur la fenêtre)"
+                aria-label=t!("Joindre des fichiers", "Attach files")
+                title=t!(
+                    "Joindre une image, un PDF ou un fichier texte (ou glisse-les sur la fenêtre)",
+                    "Attach an image, a PDF or a text file (or drag them onto the window)"
+                )
                 disabled=move || busy.get()
                 on:click=move |_| {
                     if let Some(input) = file_ref.get_untracked() {
@@ -1649,7 +1782,7 @@ fn ai_panel(
                 node_ref=file_ref
                 on:change=move |event| attach(attachments::take_input_files(&event))
             />
-            <label for="ai-prompt" class="sr-only">"Message pour l'IA"</label>
+            <label for="ai-prompt" class="sr-only">{t!("Message pour l'IA", "Message to the AI")}</label>
             <textarea
                 id="ai-prompt"
                 node_ref=prompt_ref
@@ -1670,8 +1803,8 @@ fn ai_panel(
             <button
                 type="button"
                 class="ai-send"
-                aria-label="Envoyer"
-                title="Envoyer"
+                aria-label=t!("Envoyer", "Send")
+                title=t!("Envoyer", "Send")
                 disabled=move || {
                     busy.get() || (prompt.with(|text| text.trim().is_empty()) && files.with(Vec::is_empty))
                 }
@@ -1712,15 +1845,15 @@ fn chat_bubble(
     let from_user = role == AiRole::User;
     let text = match &existing {
         // Son titre est montré juste dessous.
-        Some(_) => "Tu as déjà cette fiche :".to_string(),
+        Some(_) => t!("Tu as déjà cette fiche :", "You already have this note:").to_string(),
         None if from_user => shortened(&text),
         None => text,
     };
     view! {
         <div class="ai-msg" class:user=from_user class:assistant=!from_user class:error=error>
-            <span class="sr-only">{if from_user { "Toi : " } else { "IA : " }}</span>
+            <span class="sr-only">{if from_user { t!("Toi : ", "You: ") } else { t!("IA : ", "AI: ") }}</span>
             {(!files.is_empty()).then(|| view! {
-                <ul class="ai-files" aria-label="Fichiers joints">
+                <ul class="ai-files" aria-label=t!("Fichiers joints", "Attached files")>
                     {files.into_iter().map(|file| attachment_chip(file, None, |_| {})).collect_view()}
                 </ul>
             })}
@@ -1728,12 +1861,18 @@ fn chat_bubble(
             {existing.map(|known| existing_entry(known, kinds, create_anyway, open_existing))}
             {meta.map(|meta| view! {
                 <p class="ai-msg-meta">
-                    {changed.then(|| view! { <span class="ai-changed">"Fiche modifiée"</span> " · " })}
+                    {changed.then(|| view! { <span class="ai-changed">{t!(
+                        "Fiche modifiée",
+                        "Note edited"
+                    )}</span> " · " })}
                     {meta}
                 </p>
             })}
             {error.then(|| view! {
-                <button type="button" class="link-button" on:click=move |_| retry()>"Réessayer"</button>
+                <button type="button" class="link-button" on:click=move |_| retry()>{t!(
+                    "Réessayer",
+                    "Try again"
+                )}</button>
             })}
         </div>
     }
@@ -1761,10 +1900,10 @@ fn existing_entry(
         </p>
         <div class="ai-existing-actions">
             <button type="button" class="button small primary" on:click=move |_| open_existing(id.clone())>
-                "Ouvrir la fiche"
+                {t!("Ouvrir la fiche", "Open the note")}
             </button>
             <button type="button" class="button small ai-create-anyway" on:click=move |_| create_anyway()>
-                "Créer quand même"
+                {t!("Créer quand même", "Create it anyway")}
             </button>
         </div>
     }
@@ -1785,7 +1924,7 @@ fn attachment_chip(
     };
     let size = readable_size(file.size);
     let name = file.name;
-    let remove_label = format!("Retirer {name}");
+    let remove_label = tf!("Retirer {name}", "Remove {name}");
     view! {
         <li class="ai-file">
             {match preview {
@@ -1799,7 +1938,7 @@ fn attachment_chip(
                     type="button"
                     class="ai-file-remove"
                     aria-label=remove_label
-                    title="Retirer"
+                    title=t!("Retirer", "Remove")
                     on:click=move |_| remove(index)
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1859,11 +1998,15 @@ mod tests {
 
     #[test]
     fn suggestions_either_send_or_wait_for_more_text() {
-        assert!(SUGGESTIONS_FOR_ENTRY
-            .iter()
-            .all(|s| s.send && s.text.ends_with('.')));
-        assert!(SUGGESTIONS_FOR_BLANK
-            .iter()
-            .all(|s| !s.send && s.text.ends_with(' ')));
+        for lang in dbb_types::Lang::ALL {
+            dbb_types::with_lang(lang, || {
+                assert!(SUGGESTIONS_FOR_ENTRY
+                    .iter()
+                    .all(|s| s.send && s.text.get().ends_with('.')));
+                assert!(SUGGESTIONS_FOR_BLANK
+                    .iter()
+                    .all(|s| !s.send && s.text.get().ends_with(' ')));
+            });
+        }
     }
 }

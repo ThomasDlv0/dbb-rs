@@ -22,8 +22,8 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
-    "shortDescription": "Tes notes et tes solutions, à un raccourci clavier",
-    "longDescription": "DBB range tes notes de cours, tes fiches problème → solution et tes commandes. Un raccourci clavier ouvre une barre de recherche pour les retrouver en une seconde.",
+    "shortDescription": "Your notes and fixes, one keyboard shortcut away",
+    "longDescription": "DBB keeps your course notes, your problem → fix notes and your commands. A keyboard shortcut opens a search bar that finds them in a second.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -32,7 +32,21 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "languages/en.strings",
+        "Resources/fr.lproj/InfoPlist.strings": "languages/fr.strings"
+      }
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English", "French"]
+      }
+    },
+    "linux": {
+      "deb": {
+        "desktopTemplate": "languages/dbb.desktop"
+      }
     }
   },
   "plugins": {

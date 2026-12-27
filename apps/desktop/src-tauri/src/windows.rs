@@ -4,6 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use dbb_types::{lang, t};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
@@ -16,6 +17,8 @@ pub const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
 /// Début du nom des fenêtres qui montrent une fiche.
 const EDITOR_PREFIX: &str = "editor-";
+/// Début du nom de celles qui en créent une.
+const NEW_EDITOR_PREFIX: &str = "editor-new-";
 
 /// Événement envoyé à l'interface chaque fois que la barre de recherche s'affiche :
 /// elle remet alors le curseur dans le champ et actualise les résultats.
@@ -35,19 +38,50 @@ const PALETTE_LARGE_HEIGHT: f64 = 860.0;
 /// Place gardée sous la barre agrandie, pour le Dock ou la barre des tâches.
 const PALETTE_BOTTOM_MARGIN: f64 = 96.0;
 
+/// Ce que chaque page doit savoir avant de s'afficher, dans son adresse : sa langue et son
+/// apparence.
+pub fn page_params(app: &AppHandle) -> String {
+    let language = format!("lang={}", lang().as_str());
+    match appearance::url_params(app) {
+        Some(look) => format!("{language}&{look}"),
+        None => language,
+    }
+}
+
+/// Le titre d'une fenêtre. Sur Mac, il est caché.
+fn title_of(label: &str) -> &'static str {
+    if label == SETTINGS {
+        t!("Réglages — DBB", "Settings — DBB")
+    } else if label.starts_with(NEW_EDITOR_PREFIX) {
+        t!("Nouvelle fiche — DBB", "New note — DBB")
+    } else if label.starts_with(EDITOR_PREFIX) {
+        t!("Fiche — DBB", "Note — DBB")
+    } else {
+        "DBB"
+    }
+}
+
+/// La langue a changé : les titres des fenêtres ouvertes suivent. Pas sur Mac : ils y sont
+/// cachés, et en changer un remet les boutons de la fenêtre dans son coin.
+pub fn translate(app: &AppHandle) {
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    for (label, window) in app.webview_windows() {
+        let _ = window.set_title(title_of(&label));
+    }
+}
+
 /// Crée la barre de recherche, cachée.
 pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
-    let url = match appearance::url_params(app) {
-        Some(params) => format!("index.html#/palette?{params}"),
-        None => "index.html#/palette".to_string(),
-    };
+    let url = format!("index.html#/palette?{}", page_params(app));
     #[cfg(debug_assertions)]
     eprintln!(
         "[dbb] barre de recherche : {url} (vrai verre : {})",
         glass::available()
     );
     let builder = WebviewWindowBuilder::new(app, PALETTE, WebviewUrl::App(url.into()))
-        .title("DBB")
+        .title(title_of(PALETTE))
         .inner_size(PALETTE_SIZE.0, PALETTE_SIZE.1)
         .resizable(false)
         .decorations(false)
@@ -156,7 +190,7 @@ pub fn open_editor(
 ) -> tauri::Result<()> {
     let label = match &id {
         Some(id) => format!("{EDITOR_PREFIX}{}", label_part(id)),
-        None => format!("{EDITOR_PREFIX}new-{}", now_ms()),
+        None => format!("{NEW_EDITOR_PREFIX}{}", now_ms()),
     };
     if let Some(window) = app.get_webview_window(&label) {
         return bring_to_front(&window);
@@ -173,21 +207,11 @@ pub fn open_editor(
     {
         params.push(format!("title={}", encode_component(title)));
     }
-    if let Some(param) = appearance::url_params(app) {
-        params.push(param);
-    }
-    let mut url = String::from("index.html#/editor");
-    if !params.is_empty() {
-        url.push('?');
-        url.push_str(&params.join("&"));
-    }
+    params.push(page_params(app));
+    let url = format!("index.html#/editor?{}", params.join("&"));
 
-    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
-        .title(if id.is_some() {
-            "Fiche — DBB"
-        } else {
-            "Nouvelle fiche — DBB"
-        })
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
+        .title(title_of(&label))
         .inner_size(1080.0, 740.0)
         .min_inner_size(680.0, 460.0)
         // Les fichiers glissés sur la fiche vont à la page, qui les joint à la conversation
@@ -228,14 +252,8 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> ta
     if let Some(tab) = tab {
         params.push(format!("tab={}", encode_component(tab)));
     }
-    if let Some(param) = appearance::url_params(app) {
-        params.push(param);
-    }
-    let url = if params.is_empty() {
-        "index.html#/settings".to_string()
-    } else {
-        format!("index.html#/settings?{}", params.join("&"))
-    };
+    params.push(page_params(app));
+    let url = format!("index.html#/settings?{}", params.join("&"));
     // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres.
     // Ailleurs, la ligne des six rubriques (et, sur Mac, les boutons de la fenêtre) tient dans
     // 780 points ; plus étroite, la fenêtre ne garde que leurs icônes.
@@ -245,7 +263,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> ta
         (780.0, 560.0)
     };
     let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
-        .title("Réglages — DBB")
+        .title(title_of(SETTINGS))
         .inner_size(width, 640.0)
         .min_inner_size(min_width, 440.0)
         .center();
@@ -396,6 +414,16 @@ mod tests {
             "Erreur%20502%20%26%20co"
         );
         assert_eq!(encode_component("é"), "%C3%A9");
+    }
+
+    #[test]
+    fn each_window_has_its_title() {
+        assert_eq!(title_of("editor-new-1766700000000"), "Nouvelle fiche — DBB");
+        assert_eq!(title_of("editor-0193-ab"), "Fiche — DBB");
+        let english = |label| dbb_types::with_lang(dbb_types::Lang::En, || title_of(label));
+        assert_eq!(english(SETTINGS), "Settings — DBB");
+        assert_eq!(english("editor-new-1766700000000"), "New note — DBB");
+        assert_eq!(english(PALETTE), "DBB");
     }
 
     #[test]

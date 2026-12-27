@@ -9,7 +9,7 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::UpdateStatus;
+use dbb_types::{t, tf, UpdateStatus};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -107,9 +107,13 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
             Err(err) => {
                 eprintln!("DBB : vérification des mises à jour impossible : {err}");
                 inner.status.error = Some(
-                    "Impossible de vérifier les mises à jour : pas de connexion, ou GitHub ne \
-                     répond pas. Nouvel essai dans quelques minutes."
-                        .to_string(),
+                    t!(
+                        "Impossible de vérifier les mises à jour : pas de connexion, ou GitHub ne \
+                     répond pas. Nouvel essai dans quelques minutes.",
+                        "Couldn't check for updates: no connection, or GitHub isn't \
+                     responding. Trying again in a few minutes."
+                    )
+                    .to_string(),
                 );
             }
         }
@@ -120,6 +124,24 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
     status(app)
 }
 
+/// Ce que l'icône du menu doit montrer en ce moment.
+pub fn badge(app: &AppHandle) -> UpdateBadge {
+    let status = status(app);
+    if status.installing {
+        UpdateBadge::Installing(None)
+    } else {
+        UpdateBadge::from(status.available)
+    }
+}
+
+/// Cherche de nouveau si la dernière vérification a échoué.
+pub fn retry(app: &AppHandle) {
+    if status(app).error.is_some() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { check(&app).await });
+    }
+}
+
 /// Télécharge et installe la mise à jour trouvée, puis relance DBB. Ne revient qu'en cas
 /// d'erreur.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
@@ -127,10 +149,14 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         let updates = app.state::<Updates>();
         let mut inner = updates.lock();
         if inner.status.installing {
-            return Err("La mise à jour est déjà en cours d'installation.".to_string());
+            return Err(t!(
+                "La mise à jour est déjà en cours d'installation.",
+                "The update is already being installed."
+            )
+            .to_string());
         }
         let Some(update) = inner.pending.take() else {
-            return Err("Aucune mise à jour à installer.".to_string());
+            return Err(t!("Aucune mise à jour à installer.", "No update to install.").to_string());
         };
         inner.status.installing = true;
         inner.status.error = None;
@@ -161,7 +187,10 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         // Sous Windows, l'installeur ferme DBB lui-même avant d'arriver ici.
         Ok(()) => app.restart(),
         Err(err) => {
-            let message = format!("L'installation de la mise à jour a échoué : {err}");
+            let message = tf!(
+                "L'installation de la mise à jour a échoué : {err}",
+                "The update couldn't be installed: {err}"
+            );
             eprintln!("DBB : {message}");
             let version = update.version.clone();
             {
