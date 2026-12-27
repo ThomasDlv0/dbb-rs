@@ -769,21 +769,57 @@
 
     <footer class="field site-footer">
       <div class="container">
-        <div class="app-shape" aria-hidden="true"><i></i><i></i></div>
-        <p class="closing">Appuie, tape, <mark>c’est copié.</mark></p>
-        <a class="button" href="#installer">Télécharger DBB</a>
-        <ul>
-          <li><a href="installer.html">Installer l’app</a></li>
-          <li><a href="serveur.html">Installer le serveur</a></li>
-          <li><a href="https://github.com/ThomasDlv0/dbb-rs">Le code sur GitHub</a></li>
-          <li>
-            <a href="https://github.com/ThomasDlv0/dbb-rs/releases">Toutes les versions</a>
-          </li>
-          <li>
-            <a href="https://github.com/ThomasDlv0/dbb-rs/issues">Signaler un problème</a>
-          </li>
-          <li><a href="../index.html" lang="en" hreflang="en">English</a></li>
-        </ul>
+        <div class="footer-call">
+          <p class="closing">Appuie, tape, <mark>c’est copié.</mark></p>
+          <a class="button" href="#installer">Télécharger DBB</a>
+        </div>
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="#haut">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <path
+                  class="brand-tile"
+                  d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+                />
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>Tes commandes, tes solutions et tes cours, à un raccourci clavier.</p>
+          </div>
+          <nav aria-labelledby="pied-doc">
+            <h2 id="pied-doc">Documentation</h2>
+            <ul>
+              <li><a href="installer.html">Installer l’app</a></li>
+              <li><a href="installer.html#raccourcis">Raccourcis clavier</a></li>
+              <li><a href="serveur.html">Installer le serveur</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="pied-github">
+            <h2 id="pied-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">Le code</a></li>
+              <li>
+                <a href="https://github.com/ThomasDlv0/dbb-rs/releases">Toutes les versions</a>
+              </li>
+              <li>
+                <a href="https://github.com/ThomasDlv0/dbb-rs/issues">Signaler un problème</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <p>DBB est gratuit, et son code est public.</p>
+          <nav class="language-choice" aria-label="Langue">
+            <a href="../index.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="index.html" lang="fr" hreflang="fr" aria-current="true"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+          </nav>
+        </div>
       </div>
     </footer>
   </body>
