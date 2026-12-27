@@ -429,6 +429,64 @@ mod tests {
         );
     }
 
+    /// Avec ou sans recherche, l'extrait se lit pareil. Les passages trouvés sont écrits ici entre
+    /// crochets.
+    #[test]
+    fn snippets_read_the_same_with_and_without_a_query() {
+        let store = store();
+        store
+            .save(new_entry(
+                EntryKind::Fix,
+                "Port 80 déjà pris",
+                "## Cause\n\n- Apache tourne encore\n- il occupe le port\n\n## Solution\n\n\
+                 ```bash\nsudo lsof -i :80\nsudo systemctl disable --now apache2\n\
+                 sudo systemctl restart nginx\n```\n",
+                &[],
+            ))
+            .unwrap();
+        for (query, expected) in [
+            (
+                "",
+                "Cause · Apache tourne encore · il occupe le port · Solution · sudo lsof -i :80 · \
+                 sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
+            ),
+            // Dans un titre, dans une liste, juste après le début d'un bloc de code.
+            (
+                "solution",
+                "Cause · Apache tourne encore · il occupe le port · [Solution] · sudo lsof -i :80…",
+            ),
+            (
+                "occupe",
+                "Cause · Apache tourne encore · il [occupe] le port · Solution · sudo lsof -i :80…",
+            ),
+            (
+                "sudo",
+                "Cause · Apache tourne encore · il occupe le port · Solution · [sudo] lsof -i :80…",
+            ),
+            // Coupé entre les ``` et le langage du bloc.
+            (
+                "nginx",
+                "…sudo lsof -i :80 · sudo systemctl disable --now apache2 · \
+                 sudo systemctl restart [nginx]",
+            ),
+            // Un passage sur deux lignes, dont celle du langage.
+            (
+                "bash/sudo",
+                "Cause · Apache tourne encore · il occupe le port · Solution · [sudo] lsof -i :80…",
+            ),
+            (
+                "solution/bash",
+                "Cause · Apache tourne encore · il occupe le port · [Solution] · sudo lsof -i :80…",
+            ),
+        ] {
+            let snippet = store.search(query, 10).unwrap()[0]
+                .snippet
+                .replace(HIGHLIGHT_START, "[")
+                .replace(HIGHLIGHT_END, "]");
+            assert_eq!(snippet, expected, "« {query} »");
+        }
+    }
+
     #[test]
     fn deleted_entries_are_hidden() {
         let store = store();
