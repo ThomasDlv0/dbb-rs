@@ -55,11 +55,11 @@ Appuie sur <kbd>⌥ Espace</kbd> (<kbd>Alt+Espace</kbd> sous Windows et Linux) 
 
 ### Régler DBB à ton goût
 
-![Les Réglages de DBB : le type « Note de cours » devient « Fiche de révision », puis le verre passe en transparent, visible sur la barre de recherche](docs/demos/reglages.gif)
+![Les Réglages de DBB : le type « Note de cours » devient « Fiche de révision », puis la recherche montre le nouveau nom](docs/demos/reglages.gif)
 
 Renomme les types de fiche : ici, « Note de cours » devient « Fiche de révision », et la recherche suit. Le verre de macOS se règle aussi, dépoli ou transparent.
 
-<sub>Démos enregistrées sur macOS avec des fiches d'exemple, dans une version un peu plus ancienne : depuis, les favoris, le bouton « Terminal » et d'autres IA sont arrivés. La frappe y est parfois accélérée ; les réponses de l'IA, non.</sub>
+<sub>Démos jouées par l'interface de l'app elle-même, avec des fiches d'exemple. La frappe y est accélérée, et la réponse de l'IA est un exemple.</sub>
 
 ## Installer DBB
 
@@ -311,9 +311,9 @@ La clé privée qui signe les mises à jour n'est pas dans le dépôt. Elle est 
 
 ### Refaire les démos
 
-Les GIF de ce README, dans [`docs/demos`](docs/demos), viennent d'une copie de DBB qui a son propre dossier de fiches, `io.github.thomasdlv0.dbb.demo`. Les tiennes n'y apparaissent jamais. Ceux du README anglais, dans [`docs/demos/en`](docs/demos/en), jouent l'interface seule dans un navigateur, avec des fiches d'exemple et la vraie recherche.
+Les GIF de [`docs/demos`](docs/demos) jouent l'interface seule dans un navigateur, avec des fiches d'exemple et la vraie recherche. Ceux du README anglais sont dans [`docs/demos/en`](docs/demos/en).
 
-Pour la copie, depuis `apps/desktop` :
+Pour filmer l'app elle-même, avec le verre de macOS par exemple, utilise une copie de DBB qui a son propre dossier de fiches, `io.github.thomasdlv0.dbb.demo` : les tiennes n'y apparaissent jamais. Depuis `apps/desktop` :
 
 ```bash
 cargo tauri build --debug --bundles app --config '{"identifier":"io.github.thomasdlv0.dbb.demo","productName":"DBB Demo"}'

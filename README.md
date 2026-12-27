@@ -311,9 +311,9 @@ The private key that signs the updates isn't in the repository. It's in the GitH
 
 ### Redo the demos
 
-The GIFs of this README, in [`docs/demos/en`](docs/demos/en), play the interface alone in a browser, with sample notes and the app's real search.
+The GIFs in [`docs/demos/en`](docs/demos/en) play the interface alone in a browser, with sample notes and the app's real search. Those of the French README are in [`docs/demos`](docs/demos).
 
-Those of the French README, in [`docs/demos`](docs/demos), come from a copy of DBB that has its own folder of notes, `io.github.thomasdlv0.dbb.demo`. Yours never appear in them. From `apps/desktop`:
+To film the app itself, with the glass of macOS for example, use a copy of DBB that has its own folder of notes, `io.github.thomasdlv0.dbb.demo`: yours never appear in it. From `apps/desktop`:
 
 ```bash
 cargo tauri build --debug --bundles app --config '{"identifier":"io.github.thomasdlv0.dbb.demo","productName":"DBB Demo"}'
