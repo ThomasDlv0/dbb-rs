@@ -327,3 +327,9 @@ Quatre précautions :
 - N'installe pas de mise à jour, elle remplacerait la copie par le vrai DBB. Pour l'empêcher, donne-lui une clé jetable dans `plugins.updater.pubkey`, créée avec `cargo tauri signer generate`.
 
 Les GIF sont faits avec [gifski](https://gif.ski).
+
+## Licence
+
+DBB est open source, sous [licence MIT](LICENSE). Tu peux utiliser, modifier et partager son code, même dans un produit payant, à condition de garder la mention de copyright et le texte de la licence.
+
+Elle ne couvre pas deux choses : les logos des IA, qui appartiennent à leurs marques ([détails](apps/desktop/src/logos.rs)), et la police du site, [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), sous [SIL Open Font License](site/fonts/OFL.txt).

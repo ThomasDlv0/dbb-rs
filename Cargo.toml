@@ -16,6 +16,7 @@ version = "0.6.0"
 edition = "2021"
 rust-version = "1.85"
 repository = "https://github.com/ThomasDlv0/dbb-rs"
+license = "MIT"
 
 [workspace.dependencies]
 dbb-types = { path = "crates/dbb-types" }
