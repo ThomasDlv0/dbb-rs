@@ -1,246 +1,255 @@
 <p align="center">
-  <img src="assets/icon.svg" width="130" alt="Le logo de DBB : une barre de recherche et son panneau">
+  <img src="assets/icon.svg" width="130" alt="DBB's logo: a search bar and its panel">
 </p>
 
 <h1 align="center">DBB</h1>
 
 <p align="center">
-  <strong>Tes commandes, tes solutions et tes cours, à un raccourci clavier.</strong><br>
-  Une app de bureau en français et en anglais, pour macOS, Windows et Linux.
+  <strong>Your commands, your fixes and your course notes, one keyboard shortcut away.</strong><br>
+  A desktop app in English and French, for macOS, Windows and Linux.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest"><strong>Télécharger</strong></a> ·
-  <a href="#en-images">Démos</a> ·
-  <a href="#ce-que-dbb-sait-faire">Fonctions</a> ·
-  <a href="#raccourcis-clavier">Raccourcis</a> ·
-  <a href="#tes-données">Tes données</a> ·
-  <a href="#pour-les-développeurs">Développer</a>
+  <img src="site/images/flag-en.svg" width="20" align="absmiddle" alt=""> <strong>English</strong>
+  &nbsp;·&nbsp;
+  <a href="README.fr.md"><img src="site/images/flag-fr.svg" width="20" align="absmiddle" alt=""> Français</a>
 </p>
 
-DBB garde ce que tu finis toujours par rechercher : une commande, un problème et sa solution, une note de cours. Chacune est une **fiche**.
+<p align="center">
+  <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://thomasdlv0.github.io/dbb-rs/">Website</a> ·
+  <a href="#see-it-in-action">Demos</a> ·
+  <a href="#what-dbb-can-do">Features</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#your-data">Your data</a> ·
+  <a href="#for-developers">Develop</a>
+</p>
 
-Appuie sur <kbd>⌥ Espace</kbd> (<kbd>Alt+Espace</kbd> sous Windows et Linux) : une barre de recherche s'ouvre par-dessus l'app où tu es. Tape quelques lettres, la fiche apparaît, et <kbd>Entrée</kbd> copie la commande.
+DBB keeps what you always end up looking for again: a command, a problem and its fix, a course note. Each one is a **note**.
 
-- **Tes fiches restent chez toi.** Elles sont sur ton ordinateur, et DBB marche sans internet ni compte.
-- **Une IA peut les rédiger avec toi**, en ligne ou directement sur ton ordinateur. C'est facultatif.
-- **Tes ordinateurs peuvent partager les mêmes fiches**, avec ton propre serveur. C'est facultatif aussi.
+Press <kbd>⌥ Space</kbd> (<kbd>Alt+Space</kbd> on Windows and Linux): a search bar opens on top of the app you're in. Type a few letters, the note appears, and <kbd>Enter</kbd> copies the command.
 
-## En images
+- **Your notes stay with you.** They're on your computer, and DBB works with no internet and no account.
+- **An AI can write them with you**, online or right on your computer. It's optional.
+- **Your computers can share the same notes**, with a server of your own. That's optional too.
 
-### Retrouver une commande en quelques lettres
+## See it in action
 
-![La barre de recherche de DBB : on tape « cert », la fiche « Renouveler un certificat Let's Encrypt » s'affiche avec son aperçu, puis Entrée copie la commande](docs/demos/recherche.gif)
+### Find a command in a few letters
 
-« cert » trouve « certificat » et « certbot ». L'aperçu montre la fiche, et <kbd>Entrée</kbd> copie son premier bloc de code, prêt à coller dans le terminal.
+![DBB's search bar: typing “cert” shows the note “Renew a Let's Encrypt certificate” with its preview, then Enter copies the command](docs/demos/en/search.gif)
 
-### Écrire une fiche
+“cert” finds “certificate” and “certbot”. The preview shows the note, and <kbd>Enter</kbd> copies its first code block, ready to paste into the terminal.
 
-![L'éditeur de DBB : une nouvelle fiche de type Commande, avec son titre, un bloc de code, l'aperçu Markdown, puis l'enregistrement](docs/demos/editeur.gif)
+### Write a note
 
-<kbd>⌘ N</kbd> ouvre une nouvelle fiche. Choisis son type, et un modèle se remplit. Tu écris en Markdown, <kbd>⌘ P</kbd> montre l'aperçu et <kbd>⌘ S</kbd> enregistre.
+![DBB's editor: a new note of the Command type, with its title, a code block, the Markdown preview, then saving](docs/demos/en/editor.gif)
 
-### Laisser l'IA compléter une fiche
+<kbd>⌘ N</kbd> opens a new note. Choose its type, and a template fills in. You write in Markdown, <kbd>⌘ P</kbd> shows the preview and <kbd>⌘ S</kbd> saves.
 
-![L'assistant IA de DBB : on lui donne la cause d'une erreur SSH, il ajoute une section Cause à la fiche, ses ajouts sont surlignés, puis on les garde](docs/demos/assistant-ia.gif)
+### Let the AI complete a note
 
-<kbd>⌘ J</kbd> ouvre la conversation avec l'IA. Donne-lui une erreur, des notes en vrac ou une consigne : elle modifie la fiche, et ce qu'elle a écrit reste surligné jusqu'à ce que tu le gardes ou l'annules.
+![DBB's AI assistant: given the cause of an SSH error, it adds a Cause section to the note, its additions are highlighted, then they are kept](docs/demos/en/assistant.gif)
 
-### Régler DBB à ton goût
+<kbd>⌘ J</kbd> opens the conversation with the AI. Give it an error, rough notes or an instruction: it edits the note, and what it wrote stays highlighted until you keep it or undo it.
 
-![Les Réglages de DBB : le type « Note de cours » devient « Fiche de révision », puis le verre passe en transparent, visible sur la barre de recherche](docs/demos/reglages.gif)
+### Set DBB up your way
 
-Renomme les types de fiche : ici, « Note de cours » devient « Fiche de révision », et la recherche suit. Le verre de macOS se règle aussi, dépoli ou transparent.
+![DBB's settings: the “Course note” type becomes “Study sheet”, then the search shows the new name](docs/demos/en/settings.gif)
 
-<sub>Démos enregistrées sur macOS avec des fiches d'exemple, dans une version un peu plus ancienne : depuis, les favoris, le bouton « Terminal » et d'autres IA sont arrivés. La frappe y est parfois accélérée ; les réponses de l'IA, non.</sub>
+Rename the note types: here, “Course note” becomes “Study sheet”, and the search follows. On macOS 26 and later, the glass of the windows can be adjusted too, frosted or clear.
 
-## Installer DBB
+<sub>Demos played by the app's own interface, with sample notes. Typing is sped up, and the AI's reply is an example.</sub>
 
-Télécharge le fichier de ton système dans la [dernière version](https://github.com/ThomasDlv0/dbb-rs/releases/latest) :
+## Install DBB
 
-| Système | Fichier |
+Download the file for your system from the [latest version](https://github.com/ThomasDlv0/dbb-rs/releases/latest):
+
+| System | File |
 | --- | --- |
-| **Mac**, Apple Silicon ou Intel (macOS 11 et plus) | `DBB_…_universal.dmg` : ouvre-le et glisse DBB dans Applications |
-| **Windows** | `DBB_…_x64-setup.exe` : lance-le |
-| **Linux** | `DBB_…_amd64.AppImage` : rends-le exécutable, puis lance-le |
+| **Mac**, Apple silicon or Intel (macOS 11 or later) | `DBB_…_universal.dmg`: open it and drag DBB into Applications |
+| **Windows** | `DBB_…_x64-setup.exe`: run it |
+| **Linux** | `DBB_…_amd64.AppImage`: make it executable, then run it |
 
-Pour Debian et Ubuntu, il y a aussi un `.deb`. L'AppImage est préférable : elle suit plus simplement les mises à jour automatiques.
+For Debian and Ubuntu, there's also a `.deb`. The AppImage is the better choice: automatic updates are simpler with it.
 
-### Au premier lancement
+### The first time you open it
 
-Ton système va se méfier, car DBB n'est pas signé par un éditeur reconnu : il faudrait un compte payant chez Apple et un certificat pour Windows. À faire une seule fois :
+Your system will be wary, because DBB isn't signed by a recognized publisher: that takes a paid Apple account, and a certificate for Windows. You only do this once:
 
-- **Mac** : ferme le message, ouvre Réglages Système → Confidentialité et sécurité, puis clique tout en bas sur « Ouvrir quand même ». Ou, dans le Terminal : `xattr -dr com.apple.quarantine /Applications/DBB.app`.
-- **Windows** : clique sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- **Mac**: close the message, open System Settings → Privacy & Security, then click “Open Anyway” at the very bottom. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/DBB.app`.
+- **Windows**: click “More info”, then “Run anyway”.
 
-### Les mises à jour
+[The installation guide](https://thomasdlv0.github.io/dbb-rs/install.html) covers every step, system by system.
 
-DBB cherche une nouvelle version au démarrage, puis toutes les 6 heures. Quand il y en a une, une **pastille orange** apparaît sur son icône, dans la barre des menus sur Mac et dans la zone de notification ailleurs. Clique sur l'icône, puis sur « Installer la mise à jour… » : DBB la télécharge, l'installe et redémarre.
+### Updates
 
-Chaque version est signée : l'app refuse un fichier qui n'a pas été publié par le projet.
+DBB looks for a new version at startup, then every 6 hours. When there is one, an **orange dot** appears on its icon, in the menu bar on Mac and in the notification area elsewhere. Click the icon, then “Install the update…”: DBB downloads it, installs it and restarts.
 
-## Tes premiers pas
+Every version is signed: the app refuses a file that wasn't published by the project.
 
-1. Ouvre la barre de recherche avec <kbd>⌥ Espace</kbd> ou <kbd>Alt+Espace</kbd>.
-2. Tape ce que tu veux noter, par exemple « vider le cache DNS ». Rien ne correspond encore, alors <kbd>Entrée</kbd> crée une fiche avec ce titre.
-3. Choisis le type « Commande », et écris la tienne dans le bloc de code déjà prêt.
-4. Enregistre avec <kbd>⌘ S</kbd> ou <kbd>Ctrl+S</kbd>. La barre de recherche revient.
-5. La prochaine fois, tape « dns », puis <kbd>Entrée</kbd> : ta commande est copiée.
+## Your first steps
 
-## Ce que DBB sait faire
+1. Open the search bar with <kbd>⌥ Space</kbd> or <kbd>Alt+Space</kbd>.
+2. Type what you want to note down, for example “flush the DNS cache”. Nothing matches yet, so <kbd>Enter</kbd> creates a note with this title.
+3. Choose the “Command” type, and write yours in the code block that's already there.
+4. Save with <kbd>⌘ S</kbd> or <kbd>Ctrl+S</kbd>. The search bar comes back.
+5. Next time, type “dns”, then <kbd>Enter</kbd>: your command is copied.
 
-### Retrouver
+## What DBB can do
 
-- **Une recherche instantanée** dans les titres, les contenus et les tags, sans s'occuper des accents ni des majuscules. `#docker` ne montre que les fiches qui ont ce tag.
-- **Tes dernières fiches d'abord.** Sans rien taper, la barre propose celles que tu as consultées en dernier.
-- **Une barre qui se rouvre comme tu l'as laissée** : même recherche, même fiche choisie.
-- **Des favoris.** L'étoile d'une fiche la met en favori, celle de la barre n'affiche que tes favoris.
-- **Un bouton « Terminal »** sur chaque commande. Il l'écrit dans ton terminal sans la lancer : tu la relis, puis tu appuies sur <kbd>Entrée</kbd>. Sur Mac, c'est Terminal, ou iTerm s'il est ouvert ; sous Windows, PowerShell ; sous Linux, le terminal s'ouvre et la commande est prête à coller.
-- **Des couleurs utiles** : la commande, ses options et ses chemins se distinguent, et les erreurs d'un message ressortent.
+### Find
 
-### Écrire
+- **Instant search** in titles, contents and tags, whatever the accents and capitals. `#docker` only shows the notes that have this tag.
+- **Your latest notes first.** Before you type anything, the bar offers the ones you looked at last.
+- **A bar that opens the way you left it**: same search, same note selected.
+- **Favorites.** A note's star adds it to your favorites, and the bar's star shows only your favorites.
+- **A “Terminal” button** on every command. It types the command in your terminal without running it: you read it over, then press <kbd>Enter</kbd>. On Mac, that's Terminal, or iTerm if it's open; on Windows, PowerShell; on Linux, the terminal opens and the command is ready to paste.
+- **Useful colors**: the command, its options and its paths stand apart, and the errors in a message stand out.
 
-- **Trois types de fiche**, chacun avec son modèle : problème → solution, note de cours et commande. Dans Réglages → Fiches, tu changes leur nom, leur couleur et leur modèle, et tu les glisses pour changer leur ordre. Le premier est celui d'une nouvelle fiche.
-- **Du Markdown avec aperçu** : titres, listes, texte en gras, blocs de code.
-- **Des fichiers joints**, que DBB appelle des sources : PDF, images, Word, PowerPoint ou autre. Glisse-les sur la fiche, colle une capture d'écran ou clique sur « Joindre ». Un clic en montre l'aperçu : images, PDF, textes, documents Word et PowerPoint. Un programme n'est jamais lancé, seulement montré dans son dossier.
+### Write
 
-### Te faire aider par une IA
+- **Three types of notes**, each with its template: problem → fix, course note and command. In Settings → Notes, you change their name, their color and their template, and drag them to change their order. A new note starts with the first one.
+- **Markdown with a preview**: headings, lists, bold text, code blocks.
+- **Attached files**, which DBB calls sources: PDF, images, Word, PowerPoint or anything else. Drop them on the note, paste a screenshot or click “Attach”. One click previews them: images, PDFs, text files, Word and PowerPoint documents. A program is never run, only shown in its folder.
 
-Dans l'éditeur, <kbd>⌘ J</kbd> ou <kbd>Ctrl+J</kbd> ouvre une conversation à côté de ta fiche. Tu peux :
+### Get help from an AI
 
-- coller des notes en vrac, un message d'erreur ou la sortie d'une commande, pour que l'IA en fasse une fiche ;
-- demander une modification, comme « ajoute la cause » ou « plus court » ;
-- poser une question, sans toucher à la fiche ;
-- joindre des images, des PDF ou des fichiers texte, selon ce que le modèle sait lire.
+In the editor, <kbd>⌘ J</kbd> or <kbd>Ctrl+J</kbd> opens a conversation next to your note. You can:
 
-Ce que l'IA écrit est surligné : tu gardes ou tu annules en un clic. Et si tu demandes une fiche que tu as déjà, elle te le dit et te propose de l'ouvrir.
+- paste rough notes, an error message or the output of a command, and let the AI turn it into a note;
+- ask for a change, like “add the cause” or “shorter”;
+- ask a question, without touching the note;
+- attach images, PDFs or text files, depending on what the model can read.
 
-Choisis ton IA dans Réglages → Assistant IA :
+What the AI writes is highlighted: you keep it or undo it in one click. And if you ask for a note you already have, it tells you and offers to open it.
 
-| IA | Ce qu'il te faut |
+Choose your AI in Settings → AI assistant:
+
+| AI | What you need |
 | --- | --- |
-| Claude | une [clé d'API Anthropic](https://platform.claude.com/settings/keys) |
-| ChatGPT | une [clé d'API OpenAI](https://platform.openai.com/api-keys) |
-| Gemini | une [clé d'API Google](https://aistudio.google.com/api-keys) |
-| Mistral | une [clé d'API Mistral](https://console.mistral.ai/api-keys) |
-| DeepSeek | une [clé d'API DeepSeek](https://platform.deepseek.com/api_keys) |
-| Kimi | une [clé d'API Kimi](https://platform.kimi.ai/console/api-keys) |
-| **Un modèle sur ton ordinateur** | [Ollama](https://ollama.com) et un modèle, par exemple avec `ollama pull gemma4`. C'est gratuit, et rien ne part sur internet |
+| Claude | an [Anthropic API key](https://platform.claude.com/settings/keys) |
+| ChatGPT | an [OpenAI API key](https://platform.openai.com/api-keys) |
+| Gemini | a [Google API key](https://aistudio.google.com/api-keys) |
+| Mistral | a [Mistral API key](https://console.mistral.ai/api-keys) |
+| DeepSeek | a [DeepSeek API key](https://platform.deepseek.com/api_keys) |
+| Kimi | a [Kimi API key](https://platform.kimi.ai/console/api-keys) |
+| **A model on your computer** | [Ollama](https://ollama.com) and a model, for example with `ollama pull gemma4`. It's free, and nothing goes over the internet |
 
-Une clé d'API se paie à l'usage, à part des abonnements à Claude ou à ChatGPT. DBB affiche le prix estimé d'un message, puis le prix réel sous chaque réponse.
+An API key is billed as you use it, separately from Claude or ChatGPT subscriptions. DBB shows the estimated price of a message, then the real price under each reply.
 
-### L'adapter à tes goûts
+### Adapt it to your taste
 
-- **Le raccourci** se change dans Réglages → Général, ou depuis l'icône de DBB. Tu peux enregistrer la combinaison de ton choix.
-- **L'apparence** se règle dans Réglages → Apparence :
+- **The shortcut** can be changed in Settings → General, or from DBB's icon. You can record any combination you like.
+- **The look** is set in Settings → Appearance:
 
-  | Système | Ce que tu peux régler |
+  | System | What you can set |
   | --- | --- |
-  | macOS 26 et plus | le vrai Liquid Glass, dépoli ou transparent, et sa teinte |
-  | macOS plus ancien | un verre dépoli, à activer ou non |
-  | Windows | la transparence des fenêtres, de 0 à 100 %, et le flou |
-  | Linux | la transparence des fenêtres, de 0 à 100 % |
+  | macOS 26 and later | the real Liquid Glass, frosted or clear, and its tint |
+  | Older macOS | frosted glass, on or off |
+  | Windows | how transparent the windows are, from 0 to 100%, and the blur |
+  | Linux | how transparent the windows are, from 0 to 100% |
 
-- **Le thème**, clair ou sombre, suit celui de ton système.
-- **La langue** aussi, français ou anglais. Tu peux en choisir une dans Réglages → Général. Tes fiches ne sont jamais traduites, et l'IA répond dans la langue où tu lui écris.
-- **L'icône de DBB**, dans la barre des menus ou la zone de notification, ouvre la recherche, une nouvelle fiche ou les Réglages, et permet de lancer DBB à l'ouverture de ta session.
+- **The theme**, light or dark, follows your system.
+- **The language** does too, English or French. You can choose one in Settings → General. Your notes are never translated, and the AI replies in the language you write to it in.
+- **DBB's icon**, in the menu bar or the notification area, opens the search, a new note or the settings, and lets you open DBB when you log in.
 
-## Raccourcis clavier
+## Keyboard shortcuts
 
-<kbd>⌘</kbd> sur Mac, <kbd>Ctrl</kbd> sous Windows et Linux. Toute l'app s'utilise au clavier.
+<kbd>⌘</kbd> on Mac, <kbd>Ctrl</kbd> on Windows and Linux. The whole app works from the keyboard.
 
-**Dans la barre de recherche**
+**In the search bar**
 
-| Touches | Action |
+| Keys | Action |
 | --- | --- |
-| <kbd>↑</kbd> <kbd>↓</kbd> | choisir une fiche |
-| <kbd>Entrée</kbd> | copier la commande, ou ouvrir la fiche si elle n'en a pas |
-| <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | modifier la fiche |
-| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nouvelle fiche |
-| <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | mettre la fiche en favori, ou l'en retirer |
-| <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | afficher les favoris, ou toutes les fiches |
-| <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | ouvrir les Réglages |
-| <kbd>Échap</kbd> | effacer la recherche, puis quitter les favoris, puis fermer |
+| <kbd>↑</kbd> <kbd>↓</kbd> | choose a note |
+| <kbd>Enter</kbd> | copy the command, or open the note if it has none |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | edit the note |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | new note |
+| <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | add the note to your favorites, or remove it |
+| <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | show your favorites, or all notes |
+| <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | open the settings |
+| <kbd>Esc</kbd> | clear the search, then leave the favorites, then close |
 
-**Dans l'éditeur**
+**In the editor**
 
-| Touches | Action |
+| Keys | Action |
 | --- | --- |
-| <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | enregistrer |
-| <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | enregistrer et fermer |
-| <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | passer de l'écriture à l'aperçu |
-| <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |
-| <kbd>Entrée</kbd>, dans la conversation | envoyer le message (<kbd>Maj</kbd> + <kbd>Entrée</kbd> pour aller à la ligne) |
-| <kbd>Échap</kbd> | fermer la conversation, puis la fiche |
+| <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | save |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | save and close |
+| <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | switch between writing and preview |
+| <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | open or close the conversation with the AI |
+| <kbd>Enter</kbd>, in the conversation | send the message (<kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line) |
+| <kbd>Esc</kbd> | close the conversation, then the note |
 
-## Synchroniser tes ordinateurs
+## Sync your computers
 
-Si tu as plusieurs ordinateurs, un petit serveur à toi peut leur faire partager les mêmes fiches.
+If you have several computers, a small server of your own can give them the same notes.
 
-1. **Installe le serveur** en suivant [son guide](deploy/README.md) : Docker, PostgreSQL, HTTPS et sauvegardes. Personne ne peut s'y inscrire seul, c'est toi qui crées les comptes.
-2. **Connecte chaque ordinateur** dans Réglages → Synchro, avec l'adresse du serveur, ton identifiant et ton mot de passe.
+1. **Install the server** by following [its guide](https://thomasdlv0.github.io/dbb-rs/server.html): Docker, PostgreSQL, HTTPS and backups. Nobody can sign up on their own, you're the one who creates the accounts.
+2. **Connect each computer** in Settings → Sync, with the server's address, your username and your password.
 
-Le reste est automatique :
+The rest is automatic:
 
-- Ce que tu modifies part en quelques secondes. Ce qui vient de tes autres ordinateurs arrive au démarrage, quand tu ouvres la barre de recherche, et toutes les 5 minutes.
-- Les fiches, les favoris et les fichiers joints suivent, jusqu'à 30 Mo par fichier. Tes réglages et tes dernières fiches consultées restent propres à chaque ordinateur.
-- Si une fiche change sur deux ordinateurs à la fois, la modification la plus récente gagne.
-- Sans connexion, DBB marche comme d'habitude et rattrape son retard ensuite.
+- What you change is sent within seconds. What comes from your other computers arrives at startup, when you open the search bar, and every 5 minutes.
+- Notes, favorites and attached files follow, up to 30 MB per file. Your settings and the notes you viewed last stay on each computer.
+- If a note changes on two computers at once, the most recent change wins.
+- Without a connection, DBB works as usual and catches up later.
 
-Pense à garder ton serveur à jour : les fichiers joints demandent la version 0.4.8, et les favoris la 0.5.2.
+Remember to keep your server up to date: attached files need version 0.4.8, and favorites 0.5.2.
 
-## Tes données
+## Your data
 
-Tes fiches sont dans un seul fichier, `dbb.sqlite3` (une base SQLite). Les fichiers joints sont à côté, dans le dossier `sources`, avec leur vrai nom.
+Your notes are in a single file, `dbb.sqlite3` (an SQLite database). Attached files are next to it, in the `sources` folder, under their real names.
 
-| Système | Dossier |
+| System | Folder |
 | --- | --- |
 | macOS | `~/Library/Application Support/io.github.thomasdlv0.dbb/` |
 | Windows | `%APPDATA%\io.github.thomasdlv0.dbb\` |
 | Linux | `~/.local/share/io.github.thomasdlv0.dbb/` |
 
-Tes clés d'API et ta connexion au serveur sont dans le trousseau de ton système, jamais dans ce fichier. **Il n'est pas chiffré : ne mets ni mot de passe ni clé d'API dans tes fiches.**
+Your API keys and your connection to the server are in your system's keychain, never in this file. **It isn't encrypted: don't put passwords or API keys in your notes.**
 
-Voici tout ce que DBB envoie sur internet :
+Here is everything DBB sends over the internet:
 
-| Quand | Quoi | À qui |
+| When | What | To whom |
 | --- | --- | --- |
-| il cherche une mise à jour | rien de tes fiches | GitHub |
-| tu écris à une IA en ligne | la fiche ouverte, tes types de fiche, la conversation et les fichiers que tu y joins. Pour une nouvelle fiche, aussi un aperçu des 5 fiches les plus proches, pour voir si elle existe déjà | l'IA que tu as choisie |
-| tu te connectes à un serveur DBB | tes fiches, tes favoris et tes fichiers joints | ton serveur |
+| it looks for an update | nothing from your notes | GitHub |
+| you write to an online AI | the open note, your note types, the conversation and the files you attach to it. For a new note, also a glimpse of the 5 most similar notes, to see if it already exists | the AI you chose |
+| you sign in to a DBB server | your notes, your favorites and your attached files | your server |
 
-DBB n'envoie aucune statistique d'usage.
+DBB sends no usage statistics.
 
-## En cas de souci
+## If something goes wrong
 
-- **macOS demande l'accès au trousseau après une mise à jour.** Choisis « Toujours autoriser ». DBB n'a pas de certificat Apple, donc macOS voit chaque version comme une nouvelle app.
-- **macOS demande si DBB peut contrôler Terminal.** C'est pour le bouton « Terminal », la première fois seulement.
-- **Le raccourci ne répond pas sous Linux.** Avec Wayland, certains bureaux bloquent les raccourcis des apps. Dans les réglages de ton bureau, crée un raccourci qui lance `dbb` : si l'app tourne déjà, elle ouvre la barre de recherche. `dbb --new` ouvre une nouvelle fiche, et `dbb --settings` les Réglages.
-- **Il n'y a pas de flou sous Linux.** Il appartient au bureau (GNOME, KDE…), une app ne peut pas l'activer elle-même.
-- **Le flou ne s'affiche pas sous Windows.** Vérifie « Effets de transparence » dans Paramètres → Personnalisation → Couleurs. Windows le coupe aussi en économie d'énergie, et quand la fenêtre n'est pas au premier plan.
-- **Ollama ne répond pas.** Vérifie qu'il est lancé. S'il tourne sur un autre ordinateur de ton réseau, donne son adresse dans Réglages → Assistant IA.
+- **macOS asks for access to the keychain after an update.** Choose “Always Allow”. DBB has no Apple certificate, so macOS sees each version as a new app.
+- **macOS asks if DBB can control Terminal.** That's for the “Terminal” button, the first time only.
+- **The shortcut doesn't respond on Linux.** With Wayland, some desktops block the shortcuts of apps. In your desktop's settings, create a shortcut that runs `dbb`: if the app is already running, it opens the search bar. `dbb --new` opens a new note, and `dbb --settings` the settings.
+- **There's no blur on Linux.** It belongs to the desktop (GNOME, KDE…), an app can't turn it on by itself.
+- **The blur doesn't show on Windows.** Check “Transparency effects” in Settings → Personalization → Colors. Windows also turns it off in battery saver, and when the window isn't in front.
+- **Ollama isn't responding.** Check that it's running. If it runs on another computer on your network, give its address in Settings → AI assistant.
 
-## Pour les développeurs
+## For developers
 
-DBB est écrit entièrement en Rust, interface comprise.
+DBB is written entirely in Rust, interface included. The comments and the commit messages are in French.
 
-| Dossier | Rôle |
+| Folder | Role |
 | --- | --- |
-| `apps/desktop` | l'interface, en [Leptos](https://leptos.dev), compilée en WebAssembly |
-| `apps/desktop/src-tauri` | l'app native, avec [Tauri](https://tauri.app) : fenêtres, raccourci global, icône, IA, synchronisation |
-| `crates/dbb-store` | la base SQLite locale et la recherche plein texte (FTS5) |
-| `crates/dbb-types` | les types partagés par l'app et le serveur |
-| `crates/dbb-server` | le serveur de synchronisation, avec [axum](https://github.com/tokio-rs/axum) et PostgreSQL |
-| `deploy` | l'installation du serveur : Docker Compose, nginx, sauvegardes |
-| `site` | [le site](https://thomasdlv0.github.io/dbb-rs/) et sa documentation, en anglais, et en français dans `site/fr` : du HTML, du CSS et du JavaScript, sans rien à compiler. Une correction se fait dans les deux langues |
-| `docs` | les démos, et un [exemple d'utilisation de l'API du serveur](docs/lifeos-recuperer-les-fiches-dbb.md) par une autre app |
-| `assets` | le logo et l'icône de la barre des menus |
+| `apps/desktop` | the interface, in [Leptos](https://leptos.dev), compiled to WebAssembly |
+| `apps/desktop/src-tauri` | the native app, with [Tauri](https://tauri.app): windows, global shortcut, icon, AI, sync |
+| `crates/dbb-store` | the local SQLite database and the full-text search (FTS5) |
+| `crates/dbb-types` | the types shared by the app and the server |
+| `crates/dbb-server` | the sync server, with [axum](https://github.com/tokio-rs/axum) and PostgreSQL |
+| `deploy` | how the server is installed: Docker Compose, nginx, backups |
+| `site` | [the website](https://thomasdlv0.github.io/dbb-rs/) and its docs, in English, and in French in `site/fr`: HTML, CSS and JavaScript, with nothing to compile |
+| `docs` | the demos, and [an example of using the server's API](docs/lifeos-recuperer-les-fiches-dbb.md) from another app (in French) |
+| `assets` | the logo and the menu bar icon |
 
-L'interface ne parle qu'aux [commandes de l'app native](apps/desktop/src-tauri/src/commands.rs). Le Markdown des fiches s'affiche sans jamais exécuter de HTML ni de script.
+The interface only talks to the [native app's commands](apps/desktop/src-tauri/src/commands.rs). The Markdown of the notes is displayed without ever running any HTML or script.
 
-### Lancer le projet
+### Run the project
 
-Il faut [Rust](https://rustup.rs) avec la cible WebAssembly, [Trunk](https://trunk-rs.github.io/trunk/) et le CLI Tauri :
+You need [Rust](https://rustup.rs) with the WebAssembly target, [Trunk](https://trunk-rs.github.io/trunk/) and the Tauri CLI:
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -248,68 +257,73 @@ cargo install trunk tauri-cli --locked
 ```
 
 > [!NOTE]
-> Prends une version de Rust entre 1.85 et 1.100. Avec la 1.101, `wasm-opt` refuse l'interface compilée. Les versions publiées sont construites avec la 1.100.1.
+> Use a version of Rust between 1.85 and 1.100. With 1.101, `wasm-opt` refuses the compiled interface. The published versions are built with 1.100.1.
 
-Sous Linux, ajoute les [dépendances de Tauri](https://tauri.app/start/prerequisites/) et `libdbus-1-dev`, pour le trousseau.
+On Linux, add [Tauri's dependencies](https://tauri.app/start/prerequisites/) and `libdbus-1-dev`, for the keychain.
 
-Puis, depuis `apps/desktop` :
+Then, from `apps/desktop`:
 
 ```bash
-cargo tauri dev      # l'app, en mode développement
-cargo tauri build    # l'installeur de ton système
-trunk serve          # l'interface seule dans le navigateur, avec des fiches d'exemple
+cargo tauri dev      # the app, in development mode
+cargo tauri build    # the installer for your system
+trunk serve          # the interface alone in the browser, with sample notes
 ```
 
-- `cargo tauri dev` utilise les mêmes fiches que ton DBB installé : quitte-le d'abord.
-- `trunk serve` répond sur <http://localhost:1420>. Ajoute `?platform=windows` ou `?platform=linux` à l'adresse pour voir l'allure des autres systèmes. `?lang=en` affiche l'anglais.
+- `cargo tauri dev` uses the same notes as your installed DBB: quit it first.
+- `trunk serve` answers on <http://localhost:1420>. Add `?platform=windows` or `?platform=linux` to the address to see how it looks on the other systems, and `?lang=en` or `?lang=fr` to choose the language.
 
-### Écrire un texte de l'app
+### Write text for the app
 
-DBB existe en français et en anglais. Chaque texte est écrit dans les deux langues au même endroit, avec les macros de [`dbb-types`](crates/dbb-types/src/lang.rs) : `t!("Fermer", "Close")`, ou `tf!("{count} fiches", "{count} notes")` quand il contient des valeurs.
+DBB exists in English and in French. Each piece of text is written in both languages in the same place, with the macros of [`dbb-types`](crates/dbb-types/src/lang.rs): `t!("Fermer", "Close")`, or `tf!("{count} fiches", "{count} notes")` when it contains values. French comes first.
 
-Le serveur, lui, répond toujours en français : l'app [traduit ses messages](apps/desktop/src-tauri/src/server_messages.rs), et un test vérifie qu'il n'en manque aucun.
+The server always answers in French: the app [translates its messages](apps/desktop/src-tauri/src/server_messages.rs), and a test checks that none is missing.
 
-### Tester
+The website and this README exist in both languages too: a correction goes in both.
+
+### Test
 
 ```bash
-cargo test                              # le stockage, la recherche et le serveur
-cargo test -p dbb-ui -p dbb-desktop     # l'interface et l'app native
+cargo test                              # the storage, the search and the server
+cargo test -p dbb-ui -p dbb-desktop     # the interface and the native app
 cargo fmt --all --check
 cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
 ```
 
-Les tests de l'API du serveur ont besoin d'une base PostgreSQL jetable :
+The tests of the server's API need a throwaway PostgreSQL database:
 
 ```bash
-DBB_TEST_DATABASE_URL=postgres://utilisateur@localhost:5432/postgres cargo test -p dbb-server
+DBB_TEST_DATABASE_URL=postgres://user@localhost:5432/postgres cargo test -p dbb-server
 ```
 
-### Publier une version
+### Publish a version
 
-1. Monte `version` dans le `Cargo.toml` de la racine, puis lance `cargo update --workspace`.
-2. Committe, puis envoie le commit et son tag, qui doit porter la même version :
+1. Raise `version` in the `Cargo.toml` at the root, then run `cargo update --workspace`.
+2. Commit, then push the commit and its tag, which must carry the same version:
 
 ```bash
 git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-Le workflow [Release](.github/workflows/release.yml) construit DBB pour les trois systèmes, signe les paquets et publie la version quand tout est prêt. Les DBB installés la proposent d'eux-mêmes.
+The [Release](.github/workflows/release.yml) workflow builds DBB for the three systems, signs the packages and publishes the version when everything is ready. Installed copies of DBB offer it on their own.
 
-La clé privée qui signe les mises à jour n'est pas dans le dépôt. Elle est dans le secret GitHub `TAURI_SIGNING_PRIVATE_KEY`, avec une copie de secours ailleurs : sans elle, les apps installées refuseraient toute mise à jour.
+The private key that signs the updates isn't in the repository. It's in the GitHub secret `TAURI_SIGNING_PRIVATE_KEY`, with a backup copy elsewhere: without it, installed apps would refuse any update.
 
-### Refaire les démos
+### Redo the demos
 
-Les GIF de [`docs/demos`](docs/demos) viennent d'une copie de DBB qui a son propre dossier de fiches, `io.github.thomasdlv0.dbb.demo`. Les tiennes n'y apparaissent jamais. Depuis `apps/desktop` :
+The GIFs of this README, in [`docs/demos/en`](docs/demos/en), play the interface alone in a browser, with sample notes and the app's real search.
+
+Those of the French README, in [`docs/demos`](docs/demos), come from a copy of DBB that has its own folder of notes, `io.github.thomasdlv0.dbb.demo`. Yours never appear in them. From `apps/desktop`:
 
 ```bash
 cargo tauri build --debug --bundles app --config '{"identifier":"io.github.thomasdlv0.dbb.demo","productName":"DBB Demo"}'
 ```
 
-Trois précautions :
+Four precautions:
 
-- Quitte ton DBB pendant les prises : les deux réagiraient au même raccourci.
-- Ne touche ni à l'onglet Assistant IA ni à l'onglet Synchro : la copie partage le trousseau de ton vrai DBB.
-- N'installe pas de mise à jour, elle remplacerait la copie par le vrai DBB. Pour l'empêcher, donne-lui une clé jetable dans `plugins.updater.pubkey`, créée avec `cargo tauri signer generate`.
+- Quit your DBB while recording: both would react to the same shortcut.
+- Cover the whole screen with a plain background: what is behind the glass shows through it.
+- Don't touch the AI assistant and Sync tabs: the copy shares the keychain of your real DBB.
+- Don't install an update, it would replace the copy with the real DBB. To prevent it, give the copy a throwaway key in `plugins.updater.pubkey`, created with `cargo tauri signer generate`.
 
-Les GIF sont faits avec [gifski](https://gif.ski).
+The GIFs are made with [gifski](https://gif.ski).
