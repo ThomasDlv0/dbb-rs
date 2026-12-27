@@ -3,6 +3,7 @@
 (() => {
   "use strict";
 
+  const { t } = window.dbb;
   const $ = (id) => document.getElementById(id);
 
   const agent = navigator.userAgent;
@@ -21,6 +22,7 @@
 
   const panels = [...document.querySelectorAll(".system")];
   const tabs = $("systems");
+  const install = tabs.closest("section");
 
   // -----------------------------------------------------------------------------------------
   // Les trois systèmes, en onglets
@@ -50,7 +52,7 @@
     panel.setAttribute("aria-labelledby", tab.id);
   }
   tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", "Ton système");
+  tabs.setAttribute("aria-label", t("Ton système", "Your system"));
   tabs.hidden = false;
   tabs.addEventListener("keydown", (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -73,13 +75,17 @@
     const panel = $(system);
     const file = panel.querySelector("[data-file]").textContent;
     const [name, size] = file.split(" · ");
-    const needs = { mac: "macOS 11 et plus", windows: "PC 64 bits", linux: "AppImage, PC 64 bits" };
+    const needs = {
+      mac: t("macOS 11 et plus", "macOS 11 or later"),
+      windows: t("PC 64 bits", "64-bit PC"),
+      linux: t("AppImage, PC 64 bits", "AppImage, 64-bit PC"),
+    };
     main.href = panel.querySelector(".button").href;
     const others = document.createElement("a");
-    others.href = "#installer";
-    others.textContent = "Autres systèmes";
+    others.href = `#${install.id}`;
+    others.textContent = t("Autres systèmes", "Other systems");
     note.replaceChildren(
-      `Gratuit · ${needs[system]} · ${size}`,
+      `${t("Gratuit", "Free")} · ${needs[system]} · ${size}`,
       document.createElement("br"),
       `Version ${name.split("_")[1]} · `,
       others,
@@ -87,19 +93,22 @@
   }
 
   if (system) {
-    main.textContent = `Télécharger pour ${$(system).dataset.name}`;
+    main.textContent = `${t("Télécharger pour", "Download for")} ${$(system).dataset.name}`;
     describe();
     // Une version plus récente est arrivée (common.js).
     addEventListener("release", describe);
     // Le fichier part, et la page montre quoi en faire : le système va se méfier au lancement.
     main.addEventListener("click", () => {
       choose(system);
-      $("installer").scrollIntoView();
+      install.scrollIntoView();
     });
   } else if (phone) {
     // Rien à télécharger ici : la place va à la démo.
     main.hidden = true;
-    note.textContent = "Gratuit, à installer sur un ordinateur : Mac, Windows ou Linux.";
+    note.textContent = t(
+      "Gratuit, à installer sur un ordinateur : Mac, Windows ou Linux.",
+      "Free, to install on a computer: Mac, Windows or Linux.",
+    );
     $("phone-note").hidden = false;
   }
 
@@ -107,7 +116,7 @@
   if (system && system !== "mac") {
     for (const key of document.querySelectorAll("[data-key=alt]")) key.textContent = "Alt";
     for (const text of document.querySelectorAll("[data-shortcut]")) {
-      text.textContent = "Alt\u00a0+\u00a0Espace";
+      text.textContent = t("Alt\u00a0+\u00a0Espace", "Alt\u00a0+\u00a0Space");
     }
   }
 })();

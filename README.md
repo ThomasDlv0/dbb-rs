@@ -232,7 +232,7 @@ DBB est écrit entièrement en Rust, interface comprise.
 | `crates/dbb-types` | les types partagés par l'app et le serveur |
 | `crates/dbb-server` | le serveur de synchronisation, avec [axum](https://github.com/tokio-rs/axum) et PostgreSQL |
 | `deploy` | l'installation du serveur : Docker Compose, nginx, sauvegardes |
-| `site` | [le site](https://thomasdlv0.github.io/dbb-rs/) et sa documentation, en HTML, CSS et JavaScript, sans rien à compiler |
+| `site` | [le site](https://thomasdlv0.github.io/dbb-rs/) et sa documentation, en anglais, et en français dans `site/fr` : du HTML, du CSS et du JavaScript, sans rien à compiler. Une correction se fait dans les deux langues |
 | `docs` | les démos, et un [exemple d'utilisation de l'API du serveur](docs/lifeos-recuperer-les-fiches-dbb.md) par une autre app |
 | `assets` | le logo et l'icône de la barre des menus |
 

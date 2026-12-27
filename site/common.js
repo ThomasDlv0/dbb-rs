@@ -1,9 +1,44 @@
-// Commun à toutes les pages : la couleur de la barre de navigation, les boutons « Copier », et les
-// liens de téléchargement, qui suivent la dernière version publiée sur GitHub. Si GitHub ne répond
-// pas, ceux de la page restent : une version plus ancienne, qui se met à jour d'elle-même une fois
-// installée.
+// Commun à toutes les pages : le choix de la langue, la couleur de la barre de navigation, les
+// boutons « Copier », et les liens de téléchargement, qui suivent la dernière version publiée sur
+// GitHub. Si GitHub ne répond pas, ceux de la page restent : une version plus ancienne, qui se met à
+// jour d'elle-même une fois installée.
 (() => {
   "use strict";
+
+  // -----------------------------------------------------------------------------------------
+  // La langue : une page par langue, et ces scripts servent aux deux
+  // -----------------------------------------------------------------------------------------
+
+  const english = document.documentElement.lang === "en";
+  /** Le texte dans la langue de la page : `t("Copié", "Copied")`. */
+  const t = (fr, en) => (english ? en : fr);
+  window.dbb = { t };
+
+  /** Les rubriques sont les mêmes, dans le même ordre, d'une langue à l'autre. */
+  const sections = [...document.querySelectorAll("main > section")];
+
+  // Le choix est retenu : la prochaine visite s'ouvre dans cette langue (voir l'en-tête des pages).
+  // La page s'ouvre aussi là où on en était.
+  function remember(event) {
+    const passed = sections.filter((section) => section.getBoundingClientRect().top < 180);
+    try {
+      localStorage.setItem("dbb-language", event.currentTarget.lang);
+      if (passed.length > 1) sessionStorage.setItem("dbb-section", passed.length - 1);
+    } catch {
+      // Sans stockage, le lien change de langue quand même.
+    }
+  }
+  for (const link of document.querySelectorAll("a[hreflang]")) {
+    link.addEventListener("click", remember);
+    link.addEventListener("auxclick", remember);
+  }
+  try {
+    const section = sections[sessionStorage.getItem("dbb-section") ?? -1];
+    sessionStorage.removeItem("dbb-section");
+    section?.scrollIntoView({ behavior: "instant" });
+  } catch {
+    // Rien à retrouver.
+  }
 
   // -----------------------------------------------------------------------------------------
   // La barre de navigation : noire au-dessus de l'indigo, indigo au-dessus de la page
@@ -33,11 +68,11 @@
       const command = button.closest(".code-block").querySelector("pre").textContent;
       try {
         await navigator.clipboard.writeText(command.trimEnd());
-        button.textContent = "Copié";
+        button.textContent = t("Copié", "Copied");
       } catch {
-        button.textContent = "Bloqué";
+        button.textContent = t("Bloqué", "Blocked");
       }
-      setTimeout(() => (button.textContent = "Copier"), 1800);
+      setTimeout(() => (button.textContent = t("Copier", "Copy")), 1800);
     });
   }
 
@@ -45,7 +80,7 @@
   // La dernière version publiée
   // -----------------------------------------------------------------------------------------
 
-  const megabytes = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 2 });
+  const megabytes = new Intl.NumberFormat(t("fr-FR", "en-US"), { maximumSignificantDigits: 2 });
 
   /** Écrit la version, les noms de fichiers et leurs liens partout où la page les donne. */
   async function update() {
@@ -61,7 +96,7 @@
     for (const text of document.querySelectorAll("[data-file]")) {
       const asset = find(text.dataset.file);
       if (asset) {
-        text.textContent = `${asset.name} · ${megabytes.format(asset.size / 1e6)}\u00a0Mo`;
+        text.textContent = `${asset.name} · ${megabytes.format(asset.size / 1e6)}\u00a0${t("Mo", "MB")}`;
       }
     }
     for (const text of document.querySelectorAll("[data-filename]")) {

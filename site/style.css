@@ -324,6 +324,7 @@ h3 {
   background: var(--primary);
   border-radius: var(--radius-full);
   transition: background-color var(--fast);
+  text-align: center;
 }
 
 .button:hover {
@@ -461,6 +462,47 @@ h3 {
 
 .topbar nav a:hover {
   text-decoration: underline;
+}
+
+/* Les langues : un drapeau rond chacune. Un anneau entoure celle de la page. */
+.topbar .languages {
+  gap: 0;
+}
+
+.topbar .languages a {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+/* L'anneau est une bordure : il laisse voir la barre entre lui et le drapeau. */
+.languages img {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  transition: border-color var(--fast);
+}
+
+.languages a:hover img {
+  border-color: rgb(255 255 255 / 0.55);
+}
+
+.languages [aria-current] img {
+  border-color: #ffffff;
+}
+
+/* L'icône remplace le mot sur un petit écran. */
+.topbar .button svg {
+  display: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------------------------------------------------------------------------------
@@ -1197,7 +1239,7 @@ i.op {
   border-radius: var(--radius-panel);
 }
 
-#aussi .tile-view {
+.extras .tile-view {
   place-items: center;
   min-height: 208px;
 }
@@ -1242,12 +1284,12 @@ i.op {
   margin-top: 32px;
 }
 
-#aussi .mini {
+.extras .mini {
   width: 100%;
   padding: 8px;
 }
 
-#aussi .result {
+.extras .result {
   background: var(--selected);
   border-radius: 8px;
 }
@@ -1941,8 +1983,10 @@ td:last-child {
   margin-top: 4px;
 }
 
+/* minmax(0, …) : une longue commande défile dans son bloc, sans élargir la page. */
 .system ol {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-content: start;
   counter-reset: step;
@@ -2022,6 +2066,7 @@ td:last-child {
   float: right;
   gap: 14px;
   width: 262px;
+  margin-bottom: 20px;
 }
 
 .site-footer .app-shape i {
@@ -2037,10 +2082,12 @@ td:last-child {
   margin-top: 28px;
 }
 
+/* Sous le dessin, les liens ont toute la largeur : ils tiennent sur une ligne. */
 .site-footer ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 32px;
+  gap: 4px 28px;
+  clear: right;
   margin-top: 64px;
 }
 
@@ -2101,12 +2148,19 @@ td:last-child {
   }
 
   .system {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
 
   .site-footer {
     margin-top: 96px;
+  }
+}
+
+/* Il reste la doc dans la barre : les autres rubriques sont sur la page. */
+@media (max-width: 860px) {
+  .topbar nav:not(.languages) a:not(:last-child) {
+    display: none;
   }
 }
 
@@ -2123,13 +2177,8 @@ td:last-child {
     transform: none;
   }
 
-  /* Il reste la doc : les autres rubriques sont sur la page. */
-  .topbar nav {
+  .topbar nav:not(.languages) {
     margin-left: auto;
-  }
-
-  .topbar nav a:not(:last-child) {
-    display: none;
   }
 
   .field:not(.tile-view) {
@@ -2330,6 +2379,10 @@ td:last-child {
     content: attr(data-label) " : ";
   }
 
+  .stacked:lang(en) td::before {
+    content: attr(data-label) ": ";
+  }
+
   .site-footer {
     margin: 96px 8px 8px;
     padding: 56px 0 24px;
@@ -2342,6 +2395,40 @@ td:last-child {
   .site-footer ul {
     flex-direction: column;
     margin-top: 40px;
+  }
+}
+
+/* Un téléphone : le drapeau de l'autre langue, et une icône pour télécharger. */
+@media (max-width: 480px) {
+  .topbar {
+    gap: 8px;
+  }
+
+  .topbar .languages [aria-current] {
+    display: none;
+  }
+
+  .topbar nav:not(.languages) a {
+    padding: 0 8px;
+  }
+
+  .topbar .button {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+
+  .topbar .button svg {
+    display: block;
+  }
+
+  .topbar .button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

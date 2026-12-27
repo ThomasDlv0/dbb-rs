@@ -90,6 +90,7 @@
   const form = document.getElementById("adapt");
   if (!form) return;
 
+  const { t } = window.dbb;
   const STORE = "dbb-doc";
   const note = form.querySelector(".adapt-note");
   const quiet = note.textContent;
@@ -115,7 +116,10 @@
       if (input.name === "domain") fill("subdomain", value.split(".").slice(0, -2).join(".") || "@");
     }
     note.textContent = refused
-      ? "La case entourée de rouge n'a pas la bonne forme : les commandes gardent l'exemple."
+      ? t(
+          "La case entourée de rouge n'a pas la bonne forme : les commandes gardent l'exemple.",
+          "The box outlined in red isn't in the right form: the commands keep the example.",
+        )
       : quiet;
   }
 

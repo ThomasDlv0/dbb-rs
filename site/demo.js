@@ -4,6 +4,7 @@
 (() => {
   "use strict";
 
+  const { t } = window.dbb;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (id) => document.getElementById(id);
 
@@ -21,8 +22,8 @@
 
   const BUTTONS = {
     playing: ["Pause", "M8 5v14M16 5v14"],
-    paused: ["Reprendre", "M8 5l11 7-11 7z"],
-    done: ["Rejouer", "M4 5v5h5M4.6 14.5a8 8 0 1 0 1.6-8.3L4 10"],
+    paused: [t("Reprendre", "Resume"), "M8 5l11 7-11 7z"],
+    done: [t("Rejouer", "Replay"), "M4 5v5h5M4.6 14.5a8 8 0 1 0 1.6-8.3L4 10"],
   };
 
   /**
@@ -103,95 +104,20 @@
     <div class="code-block">
       <div class="code-head">${language}<span class="code-actions">
         ${terminal ? '<button type="button" class="run-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 18h6"/></svg>Terminal</button>' : ""}
-        <button type="button" class="copy-button">Copier</button>
+        <button type="button" class="copy-button">${t("Copier", "Copy")}</button>
       </span></div>
       <pre><code>${html}</code></pre>
     </div>`;
   const heading = (text) => `<p class="heading">${text}</p>`;
 
   const KINDS = {
-    fix: ["Solution", "Problème → solution"],
-    note: ["Cours", "Note de cours"],
-    snippet: ["Cmd", "Commande"],
+    fix: [t("Solution", "Fix"), t("Problème → solution", "Problem → fix")],
+    note: [t("Cours", "Course"), t("Note de cours", "Course note")],
+    snippet: ["Cmd", t("Commande", "Command")],
   };
 
-  // Les fiches d'exemple, de la dernière consultée à la plus ancienne.
-  const ENTRIES = [
-    {
-      kind: "fix",
-      title: "Nginx ne démarre pas : port 80 déjà utilisé",
-      tags: ["nginx", "linux"],
-      age: "il y a 5 h",
-      html: `${heading("Problème")}<p><code>bind() to 0.0.0.0:80 failed (98: Address already in use)</code></p>
-        ${heading("Cause")}<p>Apache tournait encore sur le serveur.</p>
-        ${heading("Solution")}${code("bash", '<i class="cmd">sudo</i> <i class="cmd">lsof</i> <i class="flag">-i</i> <i class="num">:80</i>\n<i class="cmd">sudo</i> <i class="cmd">systemctl</i> <i class="sub">disable</i> <i class="flag">--now</i> apache2\n<i class="cmd">sudo</i> <i class="cmd">systemctl</i> <i class="sub">restart</i> nginx')}`,
-    },
-    {
-      kind: "snippet",
-      title: "Lister tous les conteneurs Docker",
-      tags: ["docker"],
-      age: "hier",
-      html: `${code("bash", '<i class="cmd">docker</i> <i class="sub">ps</i> <i class="flag">-a</i> <i class="flag">--format</i> <i class="str">\'table {{.Names}}\\t{{.Status}}\'</i>')}
-        ${heading("À quoi ça sert")}<p>Voir tous les conteneurs, même arrêtés, avec leur état.</p>`,
-    },
-    {
-      kind: "fix",
-      title: "SSH : Permission denied (publickey)",
-      tags: ["ssh", "linux"],
-      age: "hier",
-      html: `${heading("Problème")}<p><code>ssh moi@serveur</code> répond <code>Permission denied (publickey)</code>, alors que ma clé est bien dans <code>~/.ssh/authorized_keys</code> sur le serveur.</p>
-        ${heading("Solution")}${code("bash", '<i class="cmd">chmod</i> <i class="num">700</i> <i class="str">~/.ssh</i>\n<i class="cmd">chmod</i> <i class="num">600</i> <i class="str">~/.ssh/authorized_keys</i>')}`,
-    },
-    {
-      kind: "snippet",
-      title: "Renouveler un certificat Let's Encrypt",
-      tags: ["ssl", "certbot", "nginx"],
-      age: "il y a 2 jours",
-      html: `${code("bash", '<i class="cmd">sudo</i> <i class="cmd">certbot</i> <i class="sub">renew</i>')}
-        ${heading("À quoi ça sert")}<p>Renouvelle les certificats qui expirent dans moins de 30 jours. Certbot recharge nginx tout seul s'il l'a configuré.</p>
-        ${heading("À savoir")}<ul><li><code>sudo certbot renew --dry-run</code> teste sans rien changer.</li></ul>`,
-    },
-    {
-      kind: "snippet",
-      title: "Git : annuler le dernier commit",
-      tags: ["git"],
-      age: "il y a 2 jours",
-      html: `${code("bash", '<i class="cmd">git</i> <i class="sub">reset</i> <i class="flag">--soft</i> HEAD~1')}
-        ${heading("À quoi ça sert")}<p>Retire le dernier commit et garde ses modifications, prêtes à être committées de nouveau.</p>`,
-    },
-    {
-      kind: "snippet",
-      title: "Nginx : rediriger HTTP vers HTTPS",
-      tags: ["nginx", "ssl"],
-      age: "il y a 3 jours",
-      html: `${code("nginx", "server {\n  listen 80;\n  return 301 https://$host$request_uri;\n}", false)}
-        ${heading("À quoi ça sert")}<p>Envoie toutes les visites en HTTPS. Le certificat se déclare dans le bloc <code>listen 443 ssl</code>, avec <code>ssl_certificate</code> et <code>ssl_certificate_key</code>.</p>`,
-    },
-    {
-      kind: "snippet",
-      title: "Vider le cache DNS",
-      tags: ["dns", "réseau"],
-      age: "il y a 3 jours",
-      html: `<p>Sur Mac :</p>${code("bash", '<i class="cmd">sudo</i> <i class="cmd">dscacheutil</i> <i class="flag">-flushcache</i><i class="op">;</i> <i class="cmd">sudo</i> <i class="cmd">killall</i> <i class="flag">-HUP</i> mDNSResponder')}
-        <p>Sous Windows :</p>${code("cmd", '<i class="cmd">ipconfig</i> <i class="flag">/flushdns</i>')}`,
-    },
-    {
-      kind: "note",
-      title: "Cours réseau : le modèle OSI",
-      tags: ["réseau", "cours"],
-      age: "il y a 4 jours",
-      html: `${heading("Résumé")}<p>Le modèle OSI découpe une communication réseau en <strong>7 couches</strong>, de la plus matérielle à la plus proche de l'application.</p>
-        ${heading("Points clés")}<ul><li>Couche 1, physique : câbles, ondes</li><li>Couche 2, liaison : Ethernet, adresses MAC</li><li>Couche 3, réseau : IP, routage</li><li>Couche 4, transport : TCP et UDP</li><li>Couche 7, application : HTTP, DNS, SSH</li></ul>`,
-    },
-    {
-      kind: "snippet",
-      title: "Compresser un dossier",
-      tags: ["linux"],
-      age: "il y a 4 jours",
-      html: `${code("bash", '<i class="cmd">tar</i> <i class="flag">-czf</i> archive.tar.gz <i class="str">dossier/</i>')}
-        ${heading("À quoi ça sert")}<p>Crée une archive compressée du dossier.</p>`,
-    },
-  ];
+  // Les fiches d'exemple, dans la langue de la page (sample-notes.*.js).
+  const ENTRIES = window.dbb.sampleNotes({ code, heading });
 
   /** Les mots d'un texte, sans accents ni majuscules, comme la recherche de l'app. */
   const words = (text) =>
@@ -271,7 +197,9 @@
     const star = make("button", stars.has(entry) ? "star on" : "star");
     star.type = "button";
     star.tabIndex = -1;
-    star.title = stars.has(entry) ? "Retirer des favoris" : "Ajouter aux favoris";
+    star.title = stars.has(entry)
+      ? t("Retirer des favoris", "Remove from favorites")
+      : t("Ajouter aux favoris", "Add to favorites");
     star.setAttribute("aria-hidden", "true");
     star.innerHTML = STAR;
     star.addEventListener("click", (event) => {
@@ -311,11 +239,11 @@
     input.setAttribute("aria-activedescendant", entry ? `result-${index}` : "");
     $("enter-label").textContent = !entry
       ? favoritesOnly
-        ? "toutes les fiches"
-        : "créer la fiche"
+        ? t("toutes les fiches", "all notes")
+        : t("créer la fiche", "create the note")
       : entry.command
-        ? "copier la commande"
-        : "ouvrir";
+        ? t("copier la commande", "copy the command")
+        : t("ouvrir", "open");
     if (!entry) return;
 
     const meta = make(
@@ -344,13 +272,16 @@
     if (empty) {
       const text = query.trim();
       $("empty").querySelector(".empty-title").textContent = !favoritesOnly
-        ? `Aucun résultat pour « ${text} »`
+        ? t(`Aucun résultat pour « ${text} »`, `No results for “${text}”`)
         : text
-          ? `Aucun favori pour « ${text} »`
-          : "Aucun favori pour l'instant";
+          ? t(`Aucun favori pour « ${text} »`, `No favorites for “${text}”`)
+          : t("Aucun favori pour l'instant", "No favorites yet");
       $("empty").querySelector(".empty-help").textContent = favoritesOnly
-        ? "Clique sur l'étoile à droite d'une fiche : tu la retrouveras ici."
-        : "Dans l'app, Entrée crée une fiche avec ce titre.";
+        ? t(
+            "Clique sur l'étoile à droite d'une fiche : tu la retrouveras ici.",
+            "Click the star to the right of a note: you'll find it here.",
+          )
+        : CREATES;
     }
     select(0);
   }
@@ -366,9 +297,15 @@
       await navigator.clipboard.writeText(text);
       say(done);
     } catch {
-      say("Ton navigateur bloque la copie.");
+      say(t("Ton navigateur bloque la copie.", "Your browser blocks copying."));
     }
   }
+
+  const CREATES = t(
+    "Dans l'app, Entrée crée une fiche avec ce titre.",
+    "In the app, Enter creates a note with this title.",
+  );
+  const COPIED = t("Commande copiée", "Command copied");
 
   /** Entrée, comme dans l'app : copie le premier bloc de code, ou ouvre la fiche. Sans résultat
       dans les favoris, elle cherche dans toutes les fiches. */
@@ -377,9 +314,16 @@
     if (!entry && favoritesOnly) {
       onlyFavorites(false);
       show(input.value);
-    } else if (!entry) say("Dans l'app, Entrée crée une fiche avec ce titre.");
-    else if (entry.command) copy(entry.command, "Commande copiée");
-    else say("Dans l'app, Entrée ouvre cette fiche : elle n'a pas de commande à copier.");
+    } else if (!entry) say(CREATES);
+    else if (entry.command) copy(entry.command, COPIED);
+    else {
+      say(
+        t(
+          "Dans l'app, Entrée ouvre cette fiche : elle n'a pas de commande à copier.",
+          "In the app, Enter opens this note: it has no command to copy.",
+        ),
+      );
+    }
   }
 
   // Les trois gestes, sous la démo : leurs touches s'enfoncent en même temps que la scène avance.
@@ -411,7 +355,7 @@
         await wait(1000);
         press(...steps[2]);
         await wait(250);
-        say("Commande copiée");
+        say(COPIED);
         await wait(900);
         press();
       });
@@ -465,10 +409,16 @@
       say(button.dataset.say);
     } else if (button.matches(".copy-button")) {
       takeOver();
-      copy(button.closest(".code-block").querySelector("pre").textContent, "Copié dans le presse-papiers");
+      const command = button.closest(".code-block").querySelector("pre").textContent;
+      copy(command, t("Copié dans le presse-papiers", "Copied to the clipboard"));
     } else if (button.matches(".run-button")) {
       takeOver();
-      say("Dans l'app, la commande s'écrit dans ton terminal, sans se lancer.");
+      say(
+        t(
+          "Dans l'app, la commande s'écrit dans ton terminal, sans se lancer.",
+          "In the app, the command is typed in your terminal, without running.",
+        ),
+      );
     }
   });
   list.addEventListener("pointerdown", takeOver);
@@ -501,7 +451,8 @@
   const status = $("ai-status");
 
   /** `step` : ask, writing, done, kept ou undone (voir style.css). */
-  function setScene(step, text = "Réponds, ou demande une autre modification…", typed = false) {
+  const REPLY = composerText.textContent;
+  function setScene(step, text = REPLY, typed = false) {
     scene.dataset.step = step;
     composerText.textContent = text;
     composer.classList.toggle("filled", typed);
@@ -510,7 +461,11 @@
   if (!calm) {
     const sheet = scene.querySelector(".sheet");
     const request = scene.querySelector(".message.user").textContent.trim().replace(/\s+/g, " ");
-    const invitation = "Dis ce qu'il faut changer, ou pose une question…";
+    const invitation = t(
+      "Dis ce qu'il faut changer, ou pose une question…",
+      "Say what to change, or ask a question…",
+    );
+    const edited = status.textContent;
 
     const film = player(
       $("ai-playback"),
@@ -529,7 +484,7 @@
         await wait(400);
         setScene("writing");
         await wait(1500);
-        status.textContent = "Fiche modifiée · ajouts surlignés";
+        status.textContent = edited;
         setScene("done");
         await wait(700);
       },
@@ -545,9 +500,12 @@
     status.textContent = message;
   }
   $("ai-keep").addEventListener("click", () =>
-    answer("kept", "Ajouts gardés. Il reste à enregistrer la fiche."),
+    answer(
+      "kept",
+      t("Ajouts gardés. Il reste à enregistrer la fiche.", "Additions kept. The note still needs saving."),
+    ),
   );
   $("ai-undo").addEventListener("click", () =>
-    answer("undone", "La fiche est revenue à son état d'avant."),
+    answer("undone", t("La fiche est revenue à son état d'avant.", "The note is back as it was.")),
   );
 })();
