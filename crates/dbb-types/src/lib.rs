@@ -5,8 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
+mod excerpt;
 mod lang;
 
+pub use excerpt::excerpt;
 pub use lang::{lang, set_lang, with_lang, Lang, Text};
 
 /// Marque le début d'un passage trouvé dans [`SearchHit::snippet`].

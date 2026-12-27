@@ -447,36 +447,37 @@ mod tests {
         for (query, expected) in [
             (
                 "",
-                "Cause · Apache tourne encore · il occupe le port · Solution · sudo lsof -i :80 · \
+                "Apache tourne encore · il occupe le port · sudo lsof -i :80 · \
                  sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
             ),
             // Dans un titre, dans une liste, juste après le début d'un bloc de code.
             (
                 "solution",
-                "Cause · Apache tourne encore · il occupe le port · [Solution] · sudo lsof -i :80…",
+                "Apache tourne encore · il occupe le port · [Solution] · sudo lsof -i :80 · \
+                 sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
             ),
             (
                 "occupe",
-                "Cause · Apache tourne encore · il [occupe] le port · Solution · sudo lsof -i :80…",
+                "Apache tourne encore · il [occupe] le port · sudo lsof -i :80 · \
+                 sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
             ),
             (
                 "sudo",
-                "Cause · Apache tourne encore · il occupe le port · Solution · [sudo] lsof -i :80…",
+                "Apache tourne encore · il occupe le port · [sudo] lsof -i :80 · \
+                 [sudo] systemctl disable --now apache2 · [sudo] systemctl restart nginx",
             ),
-            // Coupé entre les ``` et le langage du bloc.
+            // Trop loin du début de la fiche pour s'y voir.
+            ("nginx", "…sudo systemctl restart [nginx]"),
+            // Le langage du bloc de code, et un passage sur deux lignes, dont la sienne.
             (
-                "nginx",
-                "…sudo lsof -i :80 · sudo systemctl disable --now apache2 · \
-                 sudo systemctl restart [nginx]",
+                "bash",
+                "Apache tourne encore · il occupe le port · sudo lsof -i :80 · \
+                 sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
             ),
-            // Un passage sur deux lignes, dont celle du langage.
             (
                 "bash/sudo",
-                "Cause · Apache tourne encore · il occupe le port · Solution · [sudo] lsof -i :80…",
-            ),
-            (
-                "solution/bash",
-                "Cause · Apache tourne encore · il occupe le port · [Solution] · sudo lsof -i :80…",
+                "Apache tourne encore · il occupe le port · [sudo] lsof -i :80 · \
+                 sudo systemctl disable --now apache2 · sudo systemctl restart nginx",
             ),
         ] {
             let snippet = store.search(query, 10).unwrap()[0]
@@ -521,7 +522,7 @@ mod tests {
             .unwrap();
         let hits = store.search("   ", 10).unwrap();
         assert_eq!(titles(&hits), vec!["Deuxième", "Première"]);
-        assert_eq!(hits[1].snippet, "Résumé · Texte");
+        assert_eq!(hits[1].snippet, "Texte");
     }
 
     #[test]

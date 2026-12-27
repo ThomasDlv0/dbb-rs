@@ -880,8 +880,8 @@ mod demo {
     use std::cell::RefCell;
 
     use dbb_types::{
-        normalize_tags, t, tf, Entry, EntryInput, EntryKind, GlassStyle, Kinds, Lang, SearchHit,
-        Settings, Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
+        excerpt, normalize_tags, t, tf, Entry, EntryInput, EntryKind, GlassStyle, Kinds, Lang,
+        SearchHit, Settings, Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
     };
 
     use crate::{language, util};
@@ -1007,15 +1007,7 @@ mod demo {
                     kind: entry.kind,
                     title: entry.title.clone(),
                     tags: entry.tags.clone(),
-                    snippet: entry
-                        .body
-                        .lines()
-                        .map(|line| line.trim().trim_start_matches('#').trim())
-                        .filter(|line| !line.is_empty() && !line.starts_with("```"))
-                        .take(2)
-                        .map(|line| line.replace("**", "").replace('`', ""))
-                        .collect::<Vec<_>>()
-                        .join(" · "),
+                    snippet: excerpt(&entry.body, ""),
                     updated_at: entry.updated_at,
                     favorite: rank(&entry.id).is_some(),
                 })
