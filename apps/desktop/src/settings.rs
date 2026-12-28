@@ -3,6 +3,7 @@
 //! Synchronisation et Mises à jour.
 
 use std::future::Future;
+use std::iter::once;
 use std::time::Duration;
 
 use dbb_types::{
@@ -15,10 +16,10 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
-use crate::flags::flag;
 use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
 use crate::logos::provider_logo;
+use crate::menu::menu;
 use crate::{api, language, util};
 
 /// Les onglets de la fenêtre.
@@ -306,9 +307,9 @@ impl KindForm {
                         t!("Ordre des types enregistré.", "Type order saved.").to_string()
                     } else {
                         tf!(
-                            "Une nouvelle fiche commencera par « {} ».",
-                            "A new note will start as “{}”.",
-                            kinds.label(first)
+                            "Une nouvelle fiche commencera par « {kind} ».",
+                            "A new note will start as “{kind}”.",
+                            kind = kinds.label(first)
                         )
                     };
                     show(kinds);
@@ -342,9 +343,9 @@ impl KindForm {
                     status.set(Some((
                         false,
                         tf!(
-                            "« {} » est revenu comme à l'origine.",
-                            "“{}” is back to how it was originally.",
-                            kind.label()
+                            "« {kind} » est revenu comme à l'origine.",
+                            "“{kind}” is back to how it was originally.",
+                            kind = kind.label()
                         ),
                     )));
                 }
@@ -404,9 +405,9 @@ pub fn SettingsPage() -> impl IntoView {
             match api::set_shortcut(&accelerator, label.as_deref()).await {
                 Ok(saved) => {
                     let message = tf!(
-                        "Raccourci enregistré : {}",
-                        "Shortcut saved: {}",
-                        util::pretty_shortcut_labeled(
+                        "Raccourci enregistré : {shortcut}",
+                        "Shortcut saved: {shortcut}",
+                        shortcut = util::pretty_shortcut_labeled(
                             &saved.shortcut,
                             saved.shortcut_label.as_deref()
                         )
@@ -465,7 +466,9 @@ pub fn SettingsPage() -> impl IntoView {
             Combination::TooCommon { combo, suggestion } => {
                 hint.set(Some(tf!(
                     "{combo} est déjà utilisé par beaucoup d'apps (ou sert à taper des caractères). Ajoute une deuxième touche, par exemple {suggestion}.",
-                    "{combo} is already used by many apps (or types a character). Add a second key, for example {suggestion}."
+                    "{combo} is already used by many apps (or types a character). Add a second key, for example {suggestion}.",
+                    combo,
+                    suggestion
                 )));
             }
             Combination::Modifiers(modifiers) => {
@@ -480,13 +483,16 @@ pub fn SettingsPage() -> impl IntoView {
                 };
                 hint.set(Some(tf!(
                     "Ajoute {modifiers} à « {key} » : une touche seule bloquerait la frappe normale.",
-                    "Add {modifiers} to “{key}”: a single key would block normal typing."
+                    "Add {modifiers} to “{key}”: a single key would block normal typing.",
+                    modifiers,
+                    key
                 )));
             }
             Combination::Unsupported(key) => {
                 hint.set(Some(tf!(
                     "« {key} » ne peut pas servir de raccourci : choisis une lettre, un chiffre, Espace, une flèche ou une touche F.",
-                    "“{key}” can't be used as a shortcut: choose a letter, a digit, Space, an arrow or an F key."
+                    "“{key}” can't be used as a shortcut: choose a letter, a digit, Space, an arrow or an F key.",
+                    key
                 )));
             }
         }
@@ -602,9 +608,8 @@ pub fn SettingsPage() -> impl IntoView {
     // Si la langue affichée change, la page se recharge. Au clavier, le curseur revient ensuite
     // sur ce choix ; à la souris, il n'y a rien à retrouver.
     let from_keyboard = StoredValue::new(false);
-    let choose_language = move |event: ev::MouseEvent, choice: Option<Lang>| {
-        // Un clic fait avec Entrée ou Espace ne compte aucun appui de souris.
-        from_keyboard.set_value(event.detail() == 0);
+    let choose_language = move |choice: Option<Lang>, by_keyboard: bool| {
+        from_keyboard.set_value(by_keyboard);
         spawn_local(async move {
             match api::set_language(choice).await {
                 Ok(saved) => settings.set(Some(saved)),
@@ -612,9 +617,8 @@ pub fn SettingsPage() -> impl IntoView {
             }
         });
     };
-    let language_is = move |choice: Option<Lang>| {
-        settings.with(|settings| settings.as_ref().is_some_and(|s| s.language == choice))
-    };
+    let chosen_language =
+        Memo::new(move |_| settings.with(|settings| settings.as_ref().and_then(|s| s.language)));
     Effect::new(move |focused: Option<bool>| {
         let wanted = util::window_param("focus").as_deref() == Some("language");
         if focused == Some(true) || !wanted || settings.with(Option::is_none) {
@@ -622,9 +626,7 @@ pub fn SettingsPage() -> impl IntoView {
         }
         request_animation_frame(|| {
             if let Some(button) = util::document()
-                .query_selector("#language-choices .active")
-                .ok()
-                .flatten()
+                .get_element_by_id("language")
                 .and_then(|button| button.dyn_into::<web_sys::HtmlElement>().ok())
             {
                 let _ = button.focus();
@@ -912,27 +914,16 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="card" aria-labelledby="language-title">
                 <h2 id="language-title">{t!("Langue", "Language")}</h2>
-                <div id="language-choices" class="segmented language-switch" role="group" aria-labelledby="language-title" aria-describedby="language-help">
-                    {[None, Some(Lang::Fr), Some(Lang::En)]
-                        .into_iter()
-                        .map(|choice| {
-                            view! {
-                                <button
-                                    type="button"
-                                    class="segment"
-                                    lang=choice.map(Lang::as_str)
-                                    class:active=move || language_is(choice)
-                                    aria-pressed=move || language_is(choice).to_string()
-                                    on:click=move |event| choose_language(event, choice)
-                                >
-                                    {flag(choice)}
-                                    {choice.map_or(t!("Automatique", "Automatic"), Lang::name)}
-                                </button>
-                            }
-                        })
-                        .collect_view()}
-                </div>
-                <p class="help small" id="language-help">
+                {menu(
+                    "language",
+                    t!("Langue", "Language"),
+                    once(None).chain(Lang::ALL.map(Some)).collect(),
+                    chosen_language.into(),
+                    Signal::stored(false),
+                    |_| String::new(),
+                    choose_language,
+                )}
+                <p class="help small">
                     {t!(
                         "Automatique : celle de ton ordinateur. Tes fiches, elles, ne sont jamais traduites.",
                         "Automatic: the language of your computer. Your notes are never translated."
@@ -994,15 +985,19 @@ pub fn SettingsPage() -> impl IntoView {
                                 max="100"
                                 step="5"
                                 aria-describedby="transparency-help"
-                                aria-valuetext=move || tf!("{} %", "{}%", transparency())
+                                aria-valuetext=move || tf!(
+                                    "{percent} %",
+                                    "{percent}%",
+                                    percent = transparency()
+                                )
                                 prop:value=move || transparency().to_string()
                                 on:input=on_transparency
                                 on:change=move |_| save_glass_look()
                             />
                             <output class="range-value" for="transparency">{move || tf!(
-                                "{} %",
-                                "{}%",
-                                transparency()
+                                "{percent} %",
+                                "{percent}%",
+                                percent = transparency()
                             )}</output>
                         </div>
                         <p class="help small option-help" id="transparency-help">
@@ -1117,15 +1112,19 @@ pub fn SettingsPage() -> impl IntoView {
                                 max="100"
                                 step="5"
                                 aria-describedby="glass-help"
-                                aria-valuetext=move || tf!("{} %", "{}%", glass_tint.get())
+                                aria-valuetext=move || tf!(
+                                    "{percent} %",
+                                    "{percent}%",
+                                    percent = glass_tint.get()
+                                )
                                 prop:value=move || glass_tint.get().to_string()
                                 on:input=on_glass_tint
                                 on:change=move |_| save_glass_look()
                             />
                             <output class="range-value" for="glass-tint">{move || tf!(
-                                "{} %",
-                                "{}%",
-                                glass_tint.get()
+                                "{percent} %",
+                                "{percent}%",
+                                percent = glass_tint.get()
                             )}</output>
                         </div>
                         <p class="help small option-help" id="glass-help">
@@ -1184,6 +1183,13 @@ pub fn SettingsPage() -> impl IntoView {
         else {
             return;
         };
+        // Des noms trop longs pour la fenêtre laissent la place aux icônes seules : leur longueur
+        // change d'une langue à l'autre.
+        let classes = nav.class_list();
+        let _ = classes.remove_1("compact");
+        if nav.scroll_width() > nav.client_width() {
+            let _ = classes.add_1("compact");
+        }
         let style = nav.style();
         for (name, value) in [
             ("--indicator-x", active.offset_left()),
@@ -1444,7 +1450,7 @@ fn entries_label(count: i64) -> String {
     match count {
         0 => t!("Aucune fiche", "No notes").to_string(),
         1 => t!("1 fiche", "1 note").to_string(),
-        count => tf!("{count} fiches", "{count} notes"),
+        count => tf!("{count} fiches", "{count} notes", count),
     }
 }
 
@@ -1692,9 +1698,9 @@ fn ai_section(
             report(
                 result,
                 Some(tf!(
-                    "Le bouton IA utilise maintenant {}.",
-                    "The AI button now uses {}.",
-                    chosen.label()
+                    "Le bouton IA utilise maintenant {provider}.",
+                    "The AI button now uses {provider}.",
+                    provider = chosen.label()
                 )),
             );
         });
@@ -1747,9 +1753,9 @@ fn ai_section(
             report(
                 result,
                 Some(tf!(
-                    "Modèle choisi : {}.",
-                    "Model selected: {}.",
-                    provider.model_name(&id)
+                    "Modèle choisi : {model}.",
+                    "Model selected: {model}.",
+                    model = provider.model_name(&id)
                 )),
             );
         });
@@ -1891,9 +1897,9 @@ fn ai_section(
                     view! {
                         <div class="key-status">
                             <span class="badge ok">{tf!(
-                                "Clé {} enregistrée",
-                                "{} key saved",
-                                current.company()
+                                "Clé {company} enregistrée",
+                                "{company} key saved",
+                                company = current.company()
                             )}</span>
                             <code>{format!("{}…{}", current.key_prefix(), provider_settings.key_hint.unwrap_or_default())}</code>
                             <button type="button" class="button small" on:click=remove_key>{t!(
@@ -1906,14 +1912,14 @@ fn ai_section(
                 } else {
                     let example = match current.key_prefix() {
                         "" => String::new(),
-                        prefix => tf!(" : {prefix}…", ": {prefix}…"),
+                        prefix => tf!(" : {prefix}…", ": {prefix}…", prefix),
                     };
                     view! {
                         <form class="row" on:submit=save_key>
                             <label for="api-key" class="sr-only">{tf!(
-                                "Clé d'API {}",
-                                "{} API key",
-                                current.company()
+                                "Clé d'API {company}",
+                                "{company} API key",
+                                company = current.company()
                             )}</label>
                             <input
                                 id="api-key"
@@ -1922,9 +1928,10 @@ fn ai_section(
                                 autocomplete="off"
                                 spellcheck="false"
                                 placeholder=tf!(
-                                    "Clé d'API {}{example}",
-                                    "{} API key{example}",
-                                    current.company()
+                                    "Clé d'API {company}{example}",
+                                    "{company} API key{example}",
+                                    company = current.company(),
+                                    example
                                 )
                                 prop:value=move || key_input.get()
                                 on:input=move |event| key_input.set(event_target_value(&event))
@@ -1961,9 +1968,10 @@ fn ai_section(
                             .enumerate()
                             .map(|(index, model)| {
                                 let mut detail = tf!(
-                                    "{} · environ {} par message", "{} · about {} per message",
-                                    model.description.get(),
-                                    util::typical_draft_cost(&model),
+                                    "{description} · environ {cost} par message",
+                                    "{description} · about {cost} per message",
+                                    description = model.description.get(),
+                                    cost = util::typical_draft_cost(&model)
                                 );
                                 if let Some(limits) = model.limits() {
                                     detail.push_str(&format!(" · {limits}"));
@@ -2012,7 +2020,12 @@ fn ai_section(
                                     chosen == model.name,
                                     current.model_name(&model.name),
                                     None,
-                                    tf!("{size}{reads} · gratuit", "{size}{reads} · free"),
+                                    tf!(
+                                        "{size}{reads} · gratuit",
+                                        "{size}{reads} · free",
+                                        size,
+                                        reads
+                                    ),
                                     move || choose_model(AiProvider::Ollama, model.name.clone()),
                                 )
                             })
@@ -2076,21 +2089,22 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
             .to_string(),
             Some(update) => match &update.available {
                 Some(version) => tf!(
-                    "La version {version} est disponible. Tu as la {}.",
-                    "Version {version} is available. You have {}.",
-                    update.current
+                    "La version {version} est disponible. Tu as la {current}.",
+                    "Version {version} is available. You have {current}.",
+                    version,
+                    current = update.current
                 ),
                 None if update.checked_at.is_some() => {
                     tf!(
-                        "DBB est à jour (version {}).",
-                        "DBB is up to date (version {}).",
-                        update.current
+                        "DBB est à jour (version {version}).",
+                        "DBB is up to date (version {version}).",
+                        version = update.current
                     )
                 }
                 None => tf!(
-                    "Version {} installée.",
-                    "Version {} installed.",
-                    update.current
+                    "Version {version} installée.",
+                    "Version {version} installed.",
+                    version = update.current
                 ),
             },
         })
@@ -2121,7 +2135,7 @@ fn updates_section(update: RwSignal<Option<UpdateStatus>>) -> impl IntoView {
 
     view! {
         <section class="card" aria-labelledby="updates-title">
-            <h2 id="updates-title">"Version"</h2>
+            <h2 id="updates-title">{t!("Version", "Version")}</h2>
             <p class="help">
                 {t!(
                     "DBB vérifie au démarrage puis toutes les 6 heures s'il existe une nouvelle version. ",
@@ -2266,7 +2280,11 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                 return t!("Synchronisation en cours…", "Syncing…").to_string();
             }
             let mut line = match sync.last_sync {
-                Some(at) => tf!("Synchronisé {}", "Synced {}", util::relative_time(at)),
+                Some(at) => tf!(
+                    "Synchronisé {when}",
+                    "Synced {when}",
+                    when = util::relative_time(at)
+                ),
                 None => t!("Pas encore synchronisé", "Not synced yet").to_string(),
             };
             match sync.pending {
@@ -2274,7 +2292,8 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                 1 => line.push_str(t!(" · 1 fiche à envoyer", " · 1 note to send")),
                 count => line.push_str(&tf!(
                     " · {count} fiches à envoyer",
-                    " · {count} notes to send"
+                    " · {count} notes to send",
+                    count
                 )),
             }
             line

@@ -1,0 +1,2 @@
+/* Co pokazuje macOS, gdy DBB chce pisać w terminalu. */
+"NSAppleEventsUsageDescription" = "Przycisk „Terminal” w notatce wpisuje polecenie w twoim terminalu, ale go nie uruchamia.";

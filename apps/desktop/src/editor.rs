@@ -623,7 +623,11 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         mark_dirty();
                         preview.set(false);
                         status.set(None);
-                        ai_summary.set(Some(tf!("Fiche modifiée par {by}", "Note edited by {by}")));
+                        ai_summary.set(Some(tf!(
+                            "Fiche modifiée par {by}",
+                            "Note edited by {by}",
+                            by
+                        )));
                         // Les lignes écrites par l'IA s'illuminent un instant.
                         ai_flash.set(false);
                         request_animation_frame(move || ai_flash.set(true));
@@ -1120,7 +1124,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                         </For>
                     </fieldset>
                     <div class="tags-field">
-                        <label for="tags">"Tags"</label>
+                        <label for="tags">{t!("Tags", "Tags")}</label>
                         <input
                             id="tags"
                             class:ai-touched=tags_touched
@@ -1170,7 +1174,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     class:busy=move || ai_busy.get()
                     aria-expanded=move || ai_open.get().to_string()
                     aria-controls="ai-panel"
-                    title=tf!("Assistant IA ({mod_key} J)", "AI assistant ({mod_key} J)")
+                    title=tf!("Assistant IA ({mod_key} J)", "AI assistant ({mod_key} J)", mod_key)
                     on:click=move |_| toggle_ai()
                 >
                     {sparkle("", ai_busy)}
@@ -1498,7 +1502,11 @@ fn ai_panel(
                         format!("{} · ≈ {}", model.name, util::typical_draft_cost(&model))
                     }
                     None if id.is_empty() => String::new(),
-                    None => tf!("{} · gratuit", "{} · free", provider.model_name(id)),
+                    None => tf!(
+                        "{model} · gratuit",
+                        "{model} · free",
+                        model = provider.model_name(id)
+                    ),
                 }
             })
             .unwrap_or_default()
@@ -1521,9 +1529,9 @@ fn ai_panel(
             )
             .to_string(),
             AiProvider::Ollama => tf!(
-                "Envoyé à ton serveur Ollama ({}).",
-                "Sent to your Ollama server ({}).",
-                ai.ollama_url
+                "Envoyé à ton serveur Ollama ({address}).",
+                "Sent to your Ollama server ({address}).",
+                address = ai.ollama_url
             ),
             provider => {
                 let with = if from_scratch.get() {
@@ -1535,9 +1543,10 @@ fn ai_panel(
                     ""
                 };
                 tf!(
-                    "Envoyé à {}{with} : n'y mets pas de secrets.",
-                    "Sent to {}{with}: don't include any secrets.",
-                    provider.company()
+                    "Envoyé à {company}{with} : n'y mets pas de secrets.",
+                    "Sent to {company}{with}: don't include any secrets.",
+                    company = provider.company(),
+                    with
                 )
             }
         }
@@ -1614,7 +1623,7 @@ fn ai_panel(
         <header class="ai-head">
             <h2 class="ai-title">
                 {sparkle("", busy)}
-                "Assistant"
+                {t!("Assistant", "Assistant")}
             </h2>
             <div class="ai-head-actions">
                 <button
@@ -1633,7 +1642,7 @@ fn ai_panel(
                 <button
                     type="button"
                     class="icon-button small"
-                    title=tf!("Fermer ({mod_key} J)", "Close ({mod_key} J)")
+                    title=tf!("Fermer ({mod_key} J)", "Close ({mod_key} J)", mod_key)
                     aria-label=t!("Fermer l'assistant", "Close the assistant")
                     on:click=move |_| close()
                 >
@@ -1657,9 +1666,9 @@ fn ai_panel(
                 <p class="ai-warning">
                     {if current.uses_key() {
                         tf!(
-                            "Ajoute ta clé d'API {} dans les Réglages.",
-                            "Add your {} API key in Settings.",
-                            current.label()
+                            "Ajoute ta clé d'API {provider} dans les Réglages.",
+                            "Add your {provider} API key in Settings.",
+                            provider = current.label()
                         )
                     } else {
                         t!(
@@ -1674,7 +1683,7 @@ fn ai_panel(
                 </p>
             })
         }}
-        <div class="ai-chat" node_ref=chat_ref role="log" aria-label="Messages">
+        <div class="ai-chat" node_ref=chat_ref role="log" aria-label=t!("Messages", "Messages")>
             {move || {
                 messages.with(Vec::is_empty).then(|| {
                     let filled = content_present.get();
@@ -1924,7 +1933,7 @@ fn attachment_chip(
     };
     let size = readable_size(file.size);
     let name = file.name;
-    let remove_label = tf!("Retirer {name}", "Remove {name}");
+    let remove_label = tf!("Retirer {name}", "Remove {name}", name);
     view! {
         <li class="ai-file">
             {match preview {

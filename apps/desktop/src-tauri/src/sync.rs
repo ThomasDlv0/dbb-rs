@@ -356,9 +356,9 @@ async fn exchange_sources(
         };
         if sources::content_hash(&bytes) != source.hash {
             outcome.problem = Some(tf!(
-                "« {} » est arrivé abîmé : il sera redemandé au prochain échange.",
-                "“{}” arrived damaged: it will be requested again at the next sync.",
-                source.name
+                "« {name} » est arrivé abîmé : il sera redemandé au prochain échange.",
+                "“{name}” arrived damaged: it will be requested again at the next sync.",
+                name = source.name
             ));
             continue;
         }
@@ -367,7 +367,8 @@ async fn exchange_sources(
             .map_err(|err| {
                 SyncError::Failed(tf!(
                     "Impossible de ranger un fichier : {err}",
-                    "Couldn't store a file: {err}"
+                    "Couldn't store a file: {err}",
+                    err
                 ))
             })?;
         sources::mark_downloaded(&files.path(source));
@@ -461,20 +462,22 @@ pub async fn login(
     let info: ServerInfo = get(&client, &server, "/api/v1/info").await.map_err(|_| {
         tf!(
             "Pas de serveur DBB à l'adresse {server}.",
-            "No DBB server at {server}."
+            "No DBB server at {server}.",
+            server
         )
     })?;
     if info.name != "dbb" {
         return Err(tf!(
             "Pas de serveur DBB à l'adresse {server}.",
-            "No DBB server at {server}."
+            "No DBB server at {server}.",
+            server
         ));
     }
     if info.api != SYNC_API_VERSION {
         return Err(tf!(
-            "Le serveur (version {}) n'est pas compatible avec cette version de DBB : mets à jour DBB ou le serveur.",
-            "The server (version {}) isn't compatible with this version of DBB: update DBB or the server.",
-            info.version
+            "Le serveur (version {version}) n'est pas compatible avec cette version de DBB : mets à jour DBB ou le serveur.",
+            "The server (version {version}) isn't compatible with this version of DBB: update DBB or the server.",
+            version = info.version
         ));
     }
     let credentials = LoginRequest {
@@ -648,9 +651,9 @@ async fn check(response: reqwest::Response) -> Result<reqwest::Response, SyncErr
         .map(|error| error.error)
         .unwrap_or_else(|_| {
             tf!(
-                "Erreur du serveur (code {}).",
-                "Server error (code {}).",
-                status.as_u16()
+                "Erreur du serveur (code {code}).",
+                "Server error (code {code}).",
+                code = status.as_u16()
             )
         });
     let disconnected =

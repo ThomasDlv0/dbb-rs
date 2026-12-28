@@ -57,7 +57,9 @@ pub fn change(app: &AppHandle, accelerator: &str, label: Option<&str>) -> Result
             let shown = pretty_shortcut(accelerator, cfg!(target_os = "macos"));
             tf!(
                 "Impossible d'utiliser {shown} : ce raccourci est sans doute déjà pris par le système ou une autre app ({err}).",
-                "Couldn't use {shown}: this shortcut is probably already taken by the system or another app ({err})."
+                "Couldn't use {shown}: this shortcut is probably already taken by the system or another app ({err}).",
+                shown,
+                err
             )
         })?;
         if let Some(old) = active {
@@ -126,7 +128,9 @@ fn parse(accelerator: &str) -> Result<Shortcut, String> {
     accelerator.parse::<Shortcut>().map_err(|err| {
         tf!(
             "Raccourci « {accelerator} » invalide : {err}",
-            "Invalid shortcut “{accelerator}”: {err}"
+            "Invalid shortcut “{accelerator}”: {err}",
+            accelerator,
+            err
         )
     })
 }

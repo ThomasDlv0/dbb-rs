@@ -189,7 +189,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
         Err(err) => {
             let message = tf!(
                 "L'installation de la mise à jour a échoué : {err}",
-                "The update couldn't be installed: {err}"
+                "The update couldn't be installed: {err}",
+                err
             );
             eprintln!("DBB : {message}");
             let version = update.version.clone();

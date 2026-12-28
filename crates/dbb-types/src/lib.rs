@@ -9,7 +9,7 @@ mod excerpt;
 mod lang;
 
 pub use excerpt::excerpt;
-pub use lang::{lang, set_lang, with_lang, Lang, Text};
+pub use lang::{filled, lang, set_lang, translated, with_lang, Lang, Text};
 
 /// Marque le début d'un passage trouvé dans [`SearchHit::snippet`].
 pub const HIGHLIGHT_START: char = '\u{2}';
@@ -73,7 +73,7 @@ impl EntryKind {
         match self {
             EntryKind::Fix => t!("Solution", "Fix"),
             EntryKind::Note => t!("Cours", "Course"),
-            EntryKind::Snippet => "Cmd",
+            EntryKind::Snippet => t!("Cmd", "Cmd"),
         }
     }
 
@@ -1423,7 +1423,8 @@ pub fn attachment_media_type(name: &str, mime: &str, size: u64) -> Result<&'stat
         ("image/heic" | "image/heif", _) | (_, "heic" | "heif") => {
             return Err(tf!(
                 "« {name} » : les photos HEIC ne sont pas lues par l'IA. Exporte-la en JPEG ou en PNG.",
-                "“{name}”: the AI can't read HEIC photos. Export it as JPEG or PNG."
+                "“{name}”: the AI can't read HEIC photos. Export it as JPEG or PNG.",
+                name
             ))
         }
         (_, extension) if TEXT_EXTENSIONS.contains(&extension) => "text/plain",
@@ -1431,20 +1432,22 @@ pub fn attachment_media_type(name: &str, mime: &str, size: u64) -> Result<&'stat
         _ => {
             return Err(tf!(
                 "« {name} » : l'IA ne sait lire que les images (PNG, JPEG, GIF, WebP), les PDF et les fichiers texte.",
-                "“{name}”: the AI can only read images (PNG, JPEG, GIF, WebP), PDFs and text files."
+                "“{name}”: the AI can only read images (PNG, JPEG, GIF, WebP), PDFs and text files.",
+                name
             ))
         }
     };
     let kind = AttachmentKind::of(media_type).unwrap_or(AttachmentKind::Text);
     if size == 0 {
-        return Err(tf!("« {name} » est vide.", "“{name}” is empty."));
+        return Err(tf!("« {name} » est vide.", "“{name}” is empty.", name));
     }
     if size > kind.max_bytes() {
         return Err(tf!(
-            "« {name} » est trop gros ({}) : {} au plus pour ce genre de fichier.",
-            "“{name}” is too big ({}): {} at most for this kind of file.",
-            readable_size(size),
-            readable_size(kind.max_bytes())
+            "« {name} » est trop gros ({size}) : {limit} au plus pour ce genre de fichier.",
+            "“{name}” is too big ({size}): {limit} at most for this kind of file.",
+            name,
+            size = readable_size(size),
+            limit = readable_size(kind.max_bytes())
         ));
     }
     Ok(media_type)
@@ -1455,16 +1458,24 @@ pub fn readable_size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let bytes = bytes as f64;
     if bytes < KB * KB {
-        tf!("{} Ko", "{} KB", (bytes / KB).ceil() as u64)
+        tf!(
+            "{kilobytes} Ko",
+            "{kilobytes} KB",
+            kilobytes = (bytes / KB).ceil() as u64
+        )
     } else {
         let megabytes = decimal(format!("{:.1}", bytes / (KB * KB)));
-        tf!("{megabytes} Mo", "{megabytes} MB")
+        tf!("{megabytes} Mo", "{megabytes} MB", megabytes)
     }
 }
 
-/// Un nombre écrit avec un point (`3.2`), à l'écriture de la langue : une virgule en français.
+/// Un nombre écrit avec un point (`3.2`), à l'écriture de la langue : une virgule partout, sauf en
+/// anglais.
 pub fn decimal(number: String) -> String {
-    t!(number.replace('.', ","), number)
+    match lang() {
+        Lang::En => number,
+        _ => number.replace('.', ","),
+    }
 }
 
 /// Ce que l'éditeur envoie à l'IA : la conversation, dont le dernier message est la
@@ -1572,13 +1583,15 @@ fn shortcut_parts(accelerator: &str, mac: bool) -> (Vec<String>, Vec<String>) {
         .filter(|part| !part.is_empty())
     {
         let modifier = match part.to_ascii_lowercase().as_str() {
-            "control" | "ctrl" => Some((0, if mac { "⌃" } else { "Ctrl" })),
+            "control" | "ctrl" => Some((0, if mac { "⌃" } else { t!("Ctrl", "Ctrl") })),
             "alt" | "option" => Some((1, if mac { "⌥" } else { "Alt" })),
             "shift" => Some((2, if mac { "⇧" } else { t!("Maj", "Shift") })),
             "command" | "cmd" | "super" | "meta" => Some((3, if mac { "⌘" } else { "Win" })),
-            "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => {
-                Some(if mac { (3, "⌘") } else { (0, "Ctrl") })
-            }
+            "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => Some(if mac {
+                (3, "⌘")
+            } else {
+                (0, t!("Ctrl", "Ctrl"))
+            }),
             _ => None,
         };
         match modifier {

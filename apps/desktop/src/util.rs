@@ -1,7 +1,8 @@
 //! Petites fonctions utilitaires de l'interface.
 
 use dbb_types::{
-    decimal, t, tf, GlassState, GlassStyle, DEFAULT_WINDOW_TINT, HIGHLIGHT_END, HIGHLIGHT_START,
+    decimal, lang, t, tf, GlassState, GlassStyle, Lang, DEFAULT_WINDOW_TINT, HIGHLIGHT_END,
+    HIGHLIGHT_START,
 };
 use leptos::prelude::request_animation_frame;
 use wasm_bindgen::{JsCast, JsValue};
@@ -180,7 +181,7 @@ pub fn mod_key() -> &'static str {
     if is_mac() {
         "⌘"
     } else {
-        "Ctrl"
+        t!("Ctrl", "Ctrl")
     }
 }
 
@@ -197,14 +198,19 @@ pub fn format_cost(usd: f64) -> String {
         t!("moins de 0,1 centime", "less than 0.1 cents").to_string()
     } else if cents < 1.0 {
         let cents = decimal(format!("{cents:.1}"));
-        tf!("{cents} centime", "{cents} cents")
+        tf!("{cents} centime", "{cents} cents", cents)
     } else if cents < 100.0 {
         let rounded = cents.round() as u64;
         let plural = if rounded > 1 { "s" } else { "" };
-        tf!("{rounded} centime{plural}", "{rounded} cent{plural}")
+        tf!(
+            "{rounded} centime{plural}",
+            "{rounded} cent{plural}",
+            rounded,
+            plural
+        )
     } else {
         let dollars = decimal(format!("{usd:.2}"));
-        tf!("{dollars} $", "${dollars}")
+        tf!("{dollars} $", "${dollars}", dollars)
     }
 }
 
@@ -262,38 +268,44 @@ pub fn highlight(snippet: &str) -> String {
     html
 }
 
-/// « il y a 5 min », « hier », ou la date pour les fiches plus anciennes. En anglais, le mois
+/// « il y a 5 min », « hier », ou la date pour les fiches plus anciennes. Sauf en français, le mois
 /// est écrit en lettres : `3/4` n'est pas le même jour à Londres et à New York.
 pub fn relative_time(timestamp_ms: i64) -> String {
     let seconds = ((js_sys::Date::now() as i64 - timestamp_ms) / 1000).max(0);
     match seconds {
         0..=59 => t!("à l'instant", "just now").to_string(),
-        60..=3_599 => tf!("il y a {} min", "{} min ago", seconds / 60),
-        3_600..=86_399 => tf!("il y a {} h", "{} h ago", seconds / 3_600),
+        60..=3_599 => tf!(
+            "il y a {minutes} min",
+            "{minutes} min ago",
+            minutes = seconds / 60
+        ),
+        3_600..=86_399 => tf!("il y a {hours} h", "{hours} h ago", hours = seconds / 3_600),
         86_400..=172_799 => t!("hier", "yesterday").to_string(),
-        172_800..=2_591_999 => tf!("il y a {} jours", "{} days ago", seconds / 86_400),
+        172_800..=2_591_999 => tf!(
+            "il y a {days} jours",
+            "{days} days ago",
+            days = seconds / 86_400
+        ),
         _ => date(&js_sys::Date::new(&JsValue::from_f64(timestamp_ms as f64))),
     }
 }
 
 fn date(date: &js_sys::Date) -> String {
-    let (locale, style) = t!(
-        ("fr-FR".to_string(), JsValue::UNDEFINED),
-        (english_locale(), JsValue::from_str("medium"))
-    );
     let options = js_sys::Object::new();
-    let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &style);
-    date.to_locale_date_string(&locale, &options).into()
+    if lang() != Lang::Fr {
+        let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &"medium".into());
+    }
+    date.to_locale_date_string(&locale(), &options).into()
 }
 
-/// L'anglais de la personne (`en-US` met le mois avant le jour), ou celui du Royaume-Uni si son
-/// système n'est pas en anglais.
-fn english_locale() -> String {
+/// La façon d'écrire les dates de la personne, si son système parle la langue de l'app : `en-US`
+/// met le mois avant le jour, `en-GB` après. Sinon, celle qui va avec la langue.
+fn locale() -> String {
     window()
         .navigator()
         .language()
-        .filter(|locale| locale.starts_with("en"))
-        .unwrap_or_else(|| "en-GB".to_string())
+        .filter(|locale| locale.split('-').next() == Some(lang().as_str()))
+        .unwrap_or_else(|| lang().locale().to_string())
 }
 
 /// Lit un paramètre dans une chaîne `a=1&b=2`.

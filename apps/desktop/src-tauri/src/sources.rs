@@ -168,13 +168,14 @@ pub fn safe_name(name: &str) -> String {
 pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<Source, String> {
     let name = safe_name(name);
     if bytes.is_empty() {
-        return Err(tf!("« {name} » est vide.", "“{name}” is empty."));
+        return Err(tf!("« {name} » est vide.", "“{name}” is empty.", name));
     }
     if bytes.len() as u64 > SOURCE_MAX_BYTES {
         return Err(tf!(
-            "« {name} » est trop gros : {} au plus par fichier.",
-            "“{name}” is too big: {} at most per file.",
-            readable_size(SOURCE_MAX_BYTES)
+            "« {name} » est trop gros : {limit} au plus par fichier.",
+            "“{name}” is too big: {limit} at most per file.",
+            name,
+            limit = readable_size(SOURCE_MAX_BYTES)
         ));
     }
     let files = SourceFiles::of(app);
@@ -182,7 +183,9 @@ pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<
     let file = files.write(&id, &name, bytes).map_err(|err| {
         tf!(
             "Impossible de ranger « {name} » : {err}",
-            "Couldn't store “{name}”: {err}"
+            "Couldn't store “{name}”: {err}",
+            name,
+            err
         )
     })?;
     let state = app.state::<AppState>();
@@ -267,9 +270,10 @@ pub fn bytes(app: &AppHandle, id: &str) -> Result<Vec<u8>, String> {
     let (source, path) = local(app, id)?;
     std::fs::read(path).map_err(|err| {
         tf!(
-            "Impossible de lire « {} » : {err}",
-            "Couldn't read “{}”: {err}",
-            source.name
+            "Impossible de lire « {name} » : {err}",
+            "Couldn't read “{name}”: {err}",
+            name = source.name,
+            err
         )
     })
 }
@@ -279,9 +283,10 @@ pub fn text(app: &AppHandle, id: &str) -> Result<SourceText, String> {
     let (source, path) = local(app, id)?;
     let bytes = std::fs::read(path).map_err(|err| {
         tf!(
-            "Impossible de lire « {} » : {err}",
-            "Couldn't read “{}”: {err}",
-            source.name
+            "Impossible de lire « {name} » : {err}",
+            "Couldn't read “{name}”: {err}",
+            name = source.name,
+            err
         )
     })?;
     let extension = extension(&source.name);
@@ -322,9 +327,9 @@ fn decode(bytes: &[u8]) -> String {
     let text = text.replace("\r\n", "\n");
     match text.char_indices().nth(MAX_TEXT_CHARS) {
         Some((cut, _)) => tf!(
-            "{}\n\n[…] La suite est dans le fichier.",
-            "{}\n\n[…] The rest is in the file.",
-            &text[..cut]
+            "{text}\n\n[…] La suite est dans le fichier.",
+            "{text}\n\n[…] The rest is in the file.",
+            text = &text[..cut]
         ),
         None => text,
     }
@@ -340,9 +345,9 @@ pub fn open(app: &AppHandle, id: &str) -> Result<(), String> {
         .open_path(path.to_string_lossy(), None::<&str>)
         .map_err(|_| {
             tf!(
-                "Aucune app pour ouvrir « {} » sur cet ordinateur.",
-                "No app to open “{}” on this computer.",
-                source.name
+                "Aucune app pour ouvrir « {name} » sur cet ordinateur.",
+                "No app to open “{name}” on this computer.",
+                name = source.name
             )
         })
 }

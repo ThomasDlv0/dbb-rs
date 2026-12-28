@@ -38,6 +38,70 @@ pub fn flag(language: Option<Lang>) -> AnyView {
             </svg>
         }
         .into_any(),
+        Lang::De => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#000" d="M0 0h30v10H0z" />
+                <path fill="#d00" d="M0 10h30v10H0z" />
+                <path fill="#ffce00" d="M0 20h30v10H0z" />
+            </svg>
+        }
+        .into_any(),
+        Lang::Es => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#aa151b" d="M0 0h30v7.5H0z" />
+                <path fill="#f1bf00" d="M0 7.5h30v15H0z" />
+                <path fill="#aa151b" d="M0 22.5h30v7.5H0z" />
+            </svg>
+        }
+        .into_any(),
+        Lang::It => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#008c45" d="M0 0h10v30H0z" />
+                <path fill="#fff" d="M10 0h10v30H10z" />
+                <path fill="#cd212a" d="M20 0h10v30H20z" />
+            </svg>
+        }
+        .into_any(),
+        Lang::Nl => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#ae1c28" d="M0 0h30v10H0z" />
+                <path fill="#fff" d="M0 10h30v10H0z" />
+                <path fill="#21468b" d="M0 20h30v10H0z" />
+            </svg>
+        }
+        .into_any(),
+        Lang::Pl => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#fff" d="M0 0h30v15H0z" />
+                <path fill="#dc143c" d="M0 15h30v15H0z" />
+            </svg>
+        }
+        .into_any(),
+        // Le portugais de DBB est celui du Brésil.
+        Lang::Pt => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#009739" d="M0 0h30v30H0z" />
+                <path fill="#fedd00" d="M15 4.5 28 15 15 25.5 2 15z" />
+                <circle fill="#012169" cx="15" cy="15" r="5.5" />
+                <path fill="none" stroke="#fff" stroke-width="1.3" d="M9.8 13.7q5.8-1 10.3 3.4" />
+            </svg>
+        }
+        .into_any(),
+        Lang::Ru => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#fff" d="M0 0h30v10H0z" />
+                <path fill="#0039a6" d="M0 10h30v10H0z" />
+                <path fill="#d52b1e" d="M0 20h30v10H0z" />
+            </svg>
+        }
+        .into_any(),
+        Lang::Uk => view! {
+            <svg viewBox="0 0 30 30">
+                <path fill="#0057b7" d="M0 0h30v15H0z" />
+                <path fill="#ffd700" d="M0 15h30v15H0z" />
+            </svg>
+        }
+        .into_any(),
     };
     view! { <span class="flag" aria-hidden="true">{drawing}</span> }.into_any()
 }

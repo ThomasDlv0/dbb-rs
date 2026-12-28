@@ -3,7 +3,15 @@ Categories={{categories}}
 {{#if comment}}
 Comment={{comment}}
 {{/if}}
+Comment[de]=Deine Notizen und Lösungen, nur ein Tastenkürzel entfernt
+Comment[es]=Tus notas y soluciones, a un atajo de teclado
 Comment[fr]=Tes notes et tes solutions, à un raccourci clavier
+Comment[it]=Le tue note e le tue soluzioni, a portata di scorciatoia
+Comment[nl]=Je notities en oplossingen, één sneltoets ver
+Comment[pl]=Twoje notatki i rozwiązania pod jednym skrótem
+Comment[pt]=Suas notas e soluções, a um atalho de distância
+Comment[ru]=Ваши заметки и решения по одному сочетанию клавиш
+Comment[uk]=Ваші нотатки й рішення за однією комбінацією клавіш
 Exec={{exec}}
 StartupWMClass={{exec}}
 Icon={{icon}}

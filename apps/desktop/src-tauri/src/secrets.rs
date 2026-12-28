@@ -91,7 +91,8 @@ impl Vault for Keychain {
 fn error(err: keyring::Error) -> String {
     tf!(
         "Trousseau du système inaccessible : {err}",
-        "The system keychain can't be opened: {err}"
+        "The system keychain can't be opened: {err}",
+        err
     )
 }
 

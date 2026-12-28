@@ -41,8 +41,10 @@ pub(super) fn clean_url(text: &str) -> Result<String, String> {
         Ok(url)
     } else {
         Err(tf!(
-            "« {typed} » n'est pas une adresse : écris par exemple {OLLAMA_URL}.",
-            "“{typed}” isn't an address: write for example {OLLAMA_URL}."
+            "« {typed} » n'est pas une adresse : écris par exemple {example}.",
+            "“{typed}” isn't an address: write for example {example}.",
+            typed,
+            example = OLLAMA_URL
         ))
     }
 }
@@ -75,7 +77,8 @@ async fn send(
         } else {
             tf!(
                 "Ollama ne répond pas sur {url} : vérifie qu'il est installé et lancé.",
-                "Ollama isn't responding at {url}: check that it's installed and running."
+                "Ollama isn't responding at {url}: check that it's installed and running.",
+                url
             )
         };
         (None, message)
@@ -94,11 +97,15 @@ async fn send(
         )
         .into(),
         _ if message.is_empty() => tf!(
-            "Erreur d'Ollama (code {}).",
-            "Ollama error (code {}).",
-            status.as_u16()
+            "Erreur d'Ollama (code {code}).",
+            "Ollama error (code {code}).",
+            code = status.as_u16()
         ),
-        _ => tf!("Erreur d'Ollama : {message}", "Ollama error: {message}"),
+        _ => tf!(
+            "Erreur d'Ollama : {message}",
+            "Ollama error: {message}",
+            message
+        ),
     };
     Err((Some(status.as_u16()), message))
 }
@@ -131,7 +138,8 @@ pub(super) async fn models(url: &str) -> Result<Vec<OllamaModel>, String> {
     let tags: Tags = serde_json::from_str(&text).map_err(|_| {
         tf!(
             "Ce n'est pas Ollama qui répond sur {url}.",
-            "It isn't Ollama that's responding at {url}."
+            "It isn't Ollama that's responding at {url}.",
+            url
         )
     })?;
     let mut models = Vec::new();
@@ -221,7 +229,7 @@ fn body(
     request: &AiRequest,
     max_context: Option<u64>,
 ) -> Result<Value, String> {
-    let system = format!("{system}{}", PROMPT_JSON.get());
+    let system = format!("{system}{}", prompt_json());
     let (content, images) = content(request);
     let (context, reply) = context(
         &system,
@@ -251,10 +259,10 @@ fn content(request: &AiRequest) -> (String, Vec<&str>) {
         let label = attachment_label(request, index, file);
         if file.kind() == Some(AttachmentKind::Image) {
             images.push(file.data.as_str());
-            text.push_str(&tf!(
-                "{label} image n° {}\n\n",
-                "{label} image no. {}\n\n",
-                images.len()
+            text.push_str(&promptf!(
+                "{label} image n° {number}\n\n",
+                "{label} image no. {number}\n\n",
+                number = images.len()
             ));
         } else {
             text.push_str(&attachment_text(&label, file));

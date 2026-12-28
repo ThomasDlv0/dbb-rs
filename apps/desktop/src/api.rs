@@ -181,9 +181,9 @@ pub async fn add_source(entry: &str, file: &web_sys::File) -> Result<Source, Str
     }
     let content = JsFuture::from(file.array_buffer()).await.map_err(|_| {
         tf!(
-            "Impossible de lire « {} ».",
-            "Couldn't read “{}”.",
-            file.name()
+            "Impossible de lire « {name} ».",
+            "Couldn't read “{name}”.",
+            name = file.name()
         )
     })?;
     let headers = js_sys::Object::new();
@@ -1199,9 +1199,9 @@ mod demo {
                 existing: Some(known.clone()),
                 ..reply(
                     &tf!(
-                        "Tu as déjà cette fiche : « {} ».",
-                        "You already have this note: “{}”.",
-                        known.title
+                        "Tu as déjà cette fiche : « {title} ».",
+                        "You already have this note: “{title}”.",
+                        title = known.title
                     ),
                     None,
                 )
@@ -1229,9 +1229,10 @@ mod demo {
             current.title.clone()
         };
         let body = tf!(
-            "{}\n\n## Ajout de l'IA\n\n{message}\n",
-            "{}\n\n## Added by the AI\n\n{message}\n",
-            current.body.trim()
+            "{body}\n\n## Ajout de l'IA\n\n{message}\n",
+            "{body}\n\n## Added by the AI\n\n{message}\n",
+            body = current.body.trim(),
+            message
         )
         .trim_start()
         .to_string();

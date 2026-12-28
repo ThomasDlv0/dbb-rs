@@ -348,7 +348,7 @@ fn slide(number: usize, document: &Document<'_>, blocks: &mut Vec<Block>) {
         }
     }
     let title = if title.is_empty() {
-        tf!("## Diapositive {number}", "## Slide {number}")
+        tf!("## Diapositive {number}", "## Slide {number}", number)
     } else {
         format!("## {number}\\. {title}")
     };

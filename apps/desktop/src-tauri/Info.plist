@@ -8,8 +8,16 @@
 	<string>en</string>
 	<key>CFBundleLocalizations</key>
 	<array>
+		<string>de</string>
 		<string>en</string>
+		<string>es</string>
 		<string>fr</string>
+		<string>it</string>
+		<string>nl</string>
+		<string>pl</string>
+		<string>pt</string>
+		<string>ru</string>
+		<string>uk</string>
 	</array>
 	<!-- Affiché quand macOS demande l'accord ; traduit dans languages/*.strings. -->
 	<key>NSAppleEventsUsageDescription</key>

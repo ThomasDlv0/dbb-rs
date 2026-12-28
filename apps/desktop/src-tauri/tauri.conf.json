@@ -35,13 +35,32 @@
     "macOS": {
       "minimumSystemVersion": "11.0",
       "files": {
+        "Resources/de.lproj/InfoPlist.strings": "languages/de.strings",
         "Resources/en.lproj/InfoPlist.strings": "languages/en.strings",
-        "Resources/fr.lproj/InfoPlist.strings": "languages/fr.strings"
+        "Resources/es.lproj/InfoPlist.strings": "languages/es.strings",
+        "Resources/fr.lproj/InfoPlist.strings": "languages/fr.strings",
+        "Resources/it.lproj/InfoPlist.strings": "languages/it.strings",
+        "Resources/nl.lproj/InfoPlist.strings": "languages/nl.strings",
+        "Resources/pl.lproj/InfoPlist.strings": "languages/pl.strings",
+        "Resources/pt.lproj/InfoPlist.strings": "languages/pt.strings",
+        "Resources/ru.lproj/InfoPlist.strings": "languages/ru.strings",
+        "Resources/uk.lproj/InfoPlist.strings": "languages/uk.strings"
       }
     },
     "windows": {
       "nsis": {
-        "languages": ["English", "French"],
+        "languages": [
+          "English",
+          "French",
+          "German",
+          "SpanishInternational",
+          "Italian",
+          "Dutch",
+          "Polish",
+          "PortugueseBR",
+          "Russian",
+          "Ukrainian"
+        ],
         "installerHooks": "installer/hooks.nsh"
       }
     },

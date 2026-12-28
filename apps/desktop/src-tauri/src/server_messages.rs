@@ -4,90 +4,98 @@
 //! il peut être plus ancien que l'app. Ils sont donc traduits ici. Un message inconnu, celui d'un
 //! serveur plus récent, est montré tel quel.
 
-use dbb_types::{lang, Lang};
+use std::fmt::Display;
 
-/// Chaque message, avec `{}` là où le serveur écrit un nombre, une taille ou un titre.
-const MESSAGES: &[(&str, &str)] = &[
-    (
+use dbb_types::{decimal, filled, lang, tf, Lang, Text};
+
+/// Chaque message, avec un nom là où le serveur écrit un nombre, une taille ou un titre.
+const MESSAGES: &[Text] = &[
+    Text::new(
         "Cet ordinateur n'est plus connecté : reconnecte-toi dans les Réglages.",
         "This computer is no longer signed in: sign in again in Settings.",
     ),
-    (
+    Text::new(
         "Identifiant ou mot de passe incorrect.",
         "Wrong username or password.",
     ),
-    (
+    Text::new(
         "Trop d'essais ratés : réessaie dans un quart d'heure.",
         "Too many failed attempts: try again in 15 minutes.",
     ),
-    (
+    Text::new(
         "Erreur du serveur : réessaie dans un moment.",
         "Server error: try again in a moment.",
     ),
-    (
-        "Trop de fiches d'un coup : {} au plus.",
-        "Too many notes at once: {} at most.",
+    Text::new(
+        "Trop de fiches d'un coup : {count} au plus.",
+        "Too many notes at once: {count} at most.",
     ),
-    (
-        "Trop de favoris d'un coup : {} au plus.",
-        "Too many favorites at once: {} at most.",
+    Text::new(
+        "Trop de favoris d'un coup : {count} au plus.",
+        "Too many favorites at once: {count} at most.",
     ),
-    (
-        "Trop de sources d'un coup : {} au plus.",
-        "Too many sources at once: {} at most.",
+    Text::new(
+        "Trop de sources d'un coup : {count} au plus.",
+        "Too many sources at once: {count} at most.",
     ),
-    ("Favori invalide.", "Invalid favorite."),
-    (
+    Text::new("Favori invalide.", "Invalid favorite."),
+    Text::new(
         "Empreinte de fichier invalide.",
         "Invalid file fingerprint.",
     ),
-    (
-        "Fichier trop gros : {} au plus.",
-        "File too big: {} at most.",
+    Text::new(
+        "Fichier trop gros : {limit} au plus.",
+        "File too big: {limit} at most.",
     ),
-    (
+    Text::new(
         "Aucune source n'attend ce fichier.",
         "No source is waiting for this file.",
     ),
-    (
-        "Plus de place pour tes sources sur le serveur ({} au plus).",
-        "No room left for your sources on the server ({} at most).",
+    Text::new(
+        "Plus de place pour tes sources sur le serveur ({limit} au plus).",
+        "No room left for your sources on the server ({limit} at most).",
     ),
-    (
+    Text::new(
         "Fichier abîmé pendant l'envoi : il repartira au prochain échange.",
         "File damaged on the way: it will be sent again at the next sync.",
     ),
-    (
+    Text::new(
         "Ce fichier n'est pas encore sur le serveur.",
         "This file isn't on the server yet.",
     ),
-    (
+    Text::new(
         "Fiche invalide : identifiant inattendu.",
         "Invalid note: unexpected identifier.",
     ),
-    (
-        "Fiche « {} » : titre trop long.",
-        "Note “{}”: the title is too long.",
+    Text::new(
+        "Fiche « {title} » : titre trop long.",
+        "Note “{title}”: the title is too long.",
     ),
-    (
-        "Fiche « {} » : contenu trop long ({} caractères au plus).",
-        "Note “{}”: the content is too long ({} characters at most).",
+    Text::new(
+        "Fiche « {title} » : contenu trop long ({count} caractères au plus).",
+        "Note “{title}”: the content is too long ({count} characters at most).",
     ),
-    ("Fiche « {} » : trop de tags.", "Note “{}”: too many tags."),
-    ("Fiche « {} » : date invalide.", "Note “{}”: invalid date."),
-    (
+    Text::new(
+        "Fiche « {title} » : trop de tags.",
+        "Note “{title}”: too many tags.",
+    ),
+    Text::new(
+        "Fiche « {title} » : date invalide.",
+        "Note “{title}”: invalid date.",
+    ),
+    Text::new(
         "Source invalide : identifiant inattendu.",
         "Invalid source: unexpected identifier.",
     ),
-    (
+    Text::new(
         "Source invalide : empreinte inattendue.",
         "Invalid source: unexpected fingerprint.",
     ),
-    (
+    Text::new(
         "Source invalide : nom de fichier inattendu.",
         "Invalid source: unexpected file name.",
     ),
-    (
+    Text::new(
         "Source invalide : taille ou date inattendue.",
         "Invalid source: unexpected size or date.",
     ),
@@ -95,48 +103,48 @@ const MESSAGES: &[(&str, &str)] = &[
 
 /// Un message du serveur, dans la langue de l'app.
 pub fn translated(message: String) -> String {
-    match lang() {
-        Lang::Fr => message,
-        Lang::En => MESSAGES
-            .iter()
-            .find_map(|(french, english)| rewrite(&message, french, english))
-            .unwrap_or(message),
+    if lang() == Lang::Fr {
+        return message;
     }
+    MESSAGES
+        .iter()
+        .find_map(|text| rewrite(&message, *text))
+        .unwrap_or(message)
 }
 
-/// Réécrit un message en anglais s'il suit ce modèle français.
-fn rewrite(message: &str, french: &str, english: &str) -> Option<String> {
-    let mut parts = french.split("{}");
+/// Réécrit un message dans la langue de l'app s'il suit ce modèle.
+fn rewrite(message: &str, text: Text) -> Option<String> {
+    // Un morceau sur deux est le nom d'une valeur.
+    let mut parts = text.french().split(['{', '}']);
     let mut rest = message.strip_prefix(parts.next()?)?;
     let mut values = Vec::new();
-    for part in parts {
+    while let (Some(name), Some(part)) = (parts.next(), parts.next()) {
         let (value, after) = rest.split_once(part)?;
-        values.push(size_in_english(value));
+        values.push((name, translated_size(value)));
         rest = after;
     }
     if !rest.is_empty() {
         return None;
     }
-    let mut values = values.into_iter();
-    let mut written = String::new();
-    for (index, part) in english.split("{}").enumerate() {
-        if index > 0 {
-            written.push_str(&values.next()?);
-        }
-        written.push_str(part);
-    }
-    Some(written)
+    let values: Vec<(&str, &dyn Display)> = values
+        .iter()
+        .map(|(name, value)| (*name, value as &dyn Display))
+        .collect();
+    Some(filled(lang(), text.english(), &values))
 }
 
-/// « 30,0 Mo » devient « 30.0 MB ». Le reste ne change pas.
-fn size_in_english(value: &str) -> String {
+/// « 30,0 Mo » devient « 30.0 MB » en anglais. Ce qui n'est pas une taille ne change pas.
+fn translated_size(value: &str) -> String {
     let Some((number, unit)) = value.split_once(' ') else {
         return value.to_string();
     };
-    let is_number = number.chars().all(|c| c.is_ascii_digit() || c == ',');
+    if !number.chars().all(|c| c.is_ascii_digit() || c == ',') {
+        return value.to_string();
+    }
+    let number = decimal(number.replace(',', "."));
     match unit {
-        "Ko" if is_number => format!("{} KB", number.replace(',', ".")),
-        "Mo" if is_number => format!("{} MB", number.replace(',', ".")),
+        "Ko" => tf!("{kilobytes} Ko", "{kilobytes} KB", kilobytes = number),
+        "Mo" => tf!("{megabytes} Mo", "{megabytes} MB", megabytes = number),
         _ => value.to_string(),
     }
 }

@@ -68,6 +68,21 @@ jobs:
                 "Au premier lancement, ton système peut afficher un avertissement car l'app n'est pas signée par un éditeur reconnu : [voici la marche à suivre](https://thomasdlv0.github.io/dbb-rs/fr/installer.html).",
                 "",
                 "Déjà installé ? DBB se met à jour tout seul : une pastille orange apparaît sur son icône dans la barre des menus.",
+                "",
+                "## Installation",
+                "",
+                [
+                  "[Deutsch](https://thomasdlv0.github.io/dbb-rs/de/install.html)",
+                  "[English](https://thomasdlv0.github.io/dbb-rs/install.html)",
+                  "[Español](https://thomasdlv0.github.io/dbb-rs/es/install.html)",
+                  "[Français](https://thomasdlv0.github.io/dbb-rs/fr/installer.html)",
+                  "[Italiano](https://thomasdlv0.github.io/dbb-rs/it/install.html)",
+                  "[Nederlands](https://thomasdlv0.github.io/dbb-rs/nl/install.html)",
+                  "[Polski](https://thomasdlv0.github.io/dbb-rs/pl/install.html)",
+                  "[Português](https://thomasdlv0.github.io/dbb-rs/pt/install.html)",
+                  "[Русский](https://thomasdlv0.github.io/dbb-rs/ru/install.html)",
+                  "[Українська](https://thomasdlv0.github.io/dbb-rs/uk/install.html)",
+                ].join(" · "),
               ].join("\n"),
             });
             return data.id;

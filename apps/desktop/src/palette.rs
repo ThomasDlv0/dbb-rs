@@ -501,10 +501,15 @@ pub fn Palette() -> impl IntoView {
                         if favorites_only.get() {
                             tf!(
                                 "Revenir à toutes les fiches ({mod_key} F)",
-                                "Back to all notes ({mod_key} F)"
+                                "Back to all notes ({mod_key} F)",
+                                mod_key
                             )
                         } else {
-                            tf!("Tes favoris ({mod_key} F)", "Your favorites ({mod_key} F)")
+                            tf!(
+                                "Tes favoris ({mod_key} F)",
+                                "Your favorites ({mod_key} F)",
+                                mod_key
+                            )
                         }
                     }
                     aria-label=t!("Favoris", "Favorites")
@@ -517,7 +522,7 @@ pub fn Palette() -> impl IntoView {
                 <button
                     type="button"
                     class="icon-button"
-                    title=tf!("Nouvelle fiche ({mod_key} N)", "New note ({mod_key} N)")
+                    title=tf!("Nouvelle fiche ({mod_key} N)", "New note ({mod_key} N)", mod_key)
                     aria-label=t!("Nouvelle fiche", "New note")
                     on:click=move |_| new_entry(None)
                 >
@@ -528,7 +533,7 @@ pub fn Palette() -> impl IntoView {
                 <button
                     type="button"
                     class="icon-button"
-                    title=tf!("Réglages ({mod_key} ,)", "Settings ({mod_key} ,)")
+                    title=tf!("Réglages ({mod_key} ,)", "Settings ({mod_key} ,)", mod_key)
                     aria-label=t!("Réglages", "Settings")
                     on:click=move |_| {
                         spawn_local(async {
@@ -726,7 +731,8 @@ fn no_favorite(
             t!("Aucun favori pour l'instant", "No favorites yet").to_string(),
             tf!(
                 "Clique sur l'étoile à droite d'une fiche, ou appuie sur {mod_key} D : tu la retrouveras ici.",
-                "Click the star to the right of a note, or press {mod_key} D: you'll find it here."
+                "Click the star to the right of a note, or press {mod_key} D: you'll find it here.",
+                mod_key
             ),
             t!("Voir toutes les fiches", "See all notes"),
         )
@@ -734,7 +740,8 @@ fn no_favorite(
         (
             tf!(
                 "Aucun favori pour « {query} »",
-                "No favorites for “{query}”"
+                "No favorites for “{query}”",
+                query
             ),
             t!(
                 "Cette fiche existe peut-être, sans être dans tes favoris.",

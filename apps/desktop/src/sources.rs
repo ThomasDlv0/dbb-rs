@@ -50,14 +50,18 @@ thread_local! {
 pub fn hold(file: &web_sys::File) -> Result<Source, String> {
     let size = file.size().max(0.0) as u64;
     if size == 0 {
-        return Err(tf!("« {} » est vide.", "“{}” is empty.", file.name()));
+        return Err(tf!(
+            "« {name} » est vide.",
+            "“{name}” is empty.",
+            name = file.name()
+        ));
     }
     if size > SOURCE_MAX_BYTES {
         return Err(tf!(
-            "« {} » est trop gros : {} au plus par fichier.",
-            "“{}” is too big: {} at most per file.",
-            file.name(),
-            readable_size(SOURCE_MAX_BYTES)
+            "« {name} » est trop gros : {limit} au plus par fichier.",
+            "“{name}” is too big: {limit} at most per file.",
+            name = file.name(),
+            limit = readable_size(SOURCE_MAX_BYTES)
         ));
     }
     let id = format!("attente-{}", NEXT.replace(NEXT.get() + 1));
@@ -123,10 +127,12 @@ pub fn SourceStrip(
         } else {
             tf!(
                 "{name} · {size} · pas sur cet ordinateur",
-                "{name} · {size} · not on this computer"
+                "{name} · {size} · not on this computer",
+                name,
+                size
             )
         };
-        let remove_label = tf!("Retirer {name}", "Remove {name}");
+        let remove_label = tf!("Retirer {name}", "Remove {name}", name);
         view! {
             <li class="source-chip" class:current=current class:away=!source.here>
                 <button
@@ -317,9 +323,9 @@ pub fn SourceViewer(
             role="dialog"
             aria-label=move || source.with(|source| {
                 source.as_ref().map(|source| tf!(
-                    "Aperçu de {}",
-                    "Preview of {}",
-                    source.name
+                    "Aperçu de {name}",
+                    "Preview of {name}",
+                    name = source.name
                 )).unwrap_or_default()
             })
         >

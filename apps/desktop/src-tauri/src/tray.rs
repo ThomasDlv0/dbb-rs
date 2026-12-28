@@ -275,9 +275,9 @@ pub fn refresh(app: &AppHandle) {
         text("shortcut-custom")
     } else {
         tf!(
-            "Autre : {}…",
-            "Other: {}…",
-            pretty_shortcut_labeled(&current, label.as_deref(), MAC)
+            "Autre : {shortcut}…",
+            "Other: {shortcut}…",
+            shortcut = pretty_shortcut_labeled(&current, label.as_deref(), MAC)
         )
     });
     // Le raccourci actif s'affiche à droite de « Rechercher… ». Seulement pour les
@@ -308,7 +308,7 @@ pub fn entries_label(count: i64) -> String {
     match count {
         0 => t!("Aucune fiche", "No notes").to_string(),
         1 => t!("1 fiche", "1 note").to_string(),
-        count => tf!("{count} fiches", "{count} notes"),
+        count => tf!("{count} fiches", "{count} notes", count),
     }
 }
 
@@ -330,13 +330,15 @@ pub fn show_update(app: &AppHandle, badge: UpdateBadge) {
         UpdateBadge::Available(version) => {
             let _ = menu.update.set_text(tf!(
                 "Installer la mise à jour {version}…",
-                "Install update {version}…"
+                "Install update {version}…",
+                version
             ));
             let _ = menu.update.set_enabled(true);
             if let Some(tray) = &tray {
                 let _ = tray.set_tooltip(Some(tf!(
                     "DBB : version {version} disponible",
-                    "DBB: version {version} available"
+                    "DBB: version {version} available",
+                    version
                 )));
             }
         }
@@ -344,7 +346,8 @@ pub fn show_update(app: &AppHandle, badge: UpdateBadge) {
             let _ = menu.update.set_text(match percent {
                 Some(percent) => tf!(
                     "Téléchargement de la mise à jour… {percent}\u{202f}%",
-                    "Downloading the update… {percent}%"
+                    "Downloading the update… {percent}%",
+                    percent
                 ),
                 None => t!(
                     "Téléchargement de la mise à jour…",

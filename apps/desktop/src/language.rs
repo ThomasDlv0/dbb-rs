@@ -4,12 +4,30 @@
 //! le premier affichage. Dans un navigateur (mode démo), c'est `?lang=en`, le choix fait dans les
 //! Réglages, ou la langue du navigateur.
 
-use dbb_types::{set_lang, Lang};
+use dbb_types::{set_lang, t, Lang};
+use leptos::prelude::*;
 
+use crate::flags::flag;
+use crate::menu::Choice;
 use crate::util;
 
 /// Où le mode démo retient la langue choisie.
 pub const DEMO_KEY: &str = "dbb.language";
+
+/// Le choix des Réglages : une langue, ou celle du système.
+impl Choice for Option<Lang> {
+    fn name(self) -> &'static str {
+        self.map_or(t!("Automatique", "Automatic"), Lang::name)
+    }
+
+    fn icon(self) -> AnyView {
+        flag(self)
+    }
+
+    fn lang(self) -> Option<&'static str> {
+        self.map(Lang::as_str)
+    }
+}
 
 /// Met la page dans sa langue. À faire avant de l'afficher.
 pub fn apply() {

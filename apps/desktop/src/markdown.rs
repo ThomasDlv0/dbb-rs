@@ -134,13 +134,15 @@ fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) 
         );
         let label = tf!(
             "Ouvrir le bloc de code {number} dans le terminal",
-            "Open code block {number} in the terminal"
+            "Open code block {number} in the terminal",
+            number
         );
         format!(
             "<button type=\"button\" class=\"run-button\" data-run=\"{index}\" \
              title=\"{title}\" aria-label=\"{label}\">\
              <svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m5 7 5 5-5 5M13 18h6\"/></svg>\
-             Terminal</button>"
+             {button}</button>",
+            button = t!("Terminal", "Terminal")
         )
     } else {
         String::new()
@@ -148,7 +150,8 @@ fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) 
     let copy = t!("Copier", "Copy");
     let copy_label = tf!(
         "Copier le bloc de code {number}",
-        "Copy code block {number}"
+        "Copy code block {number}",
+        number
     );
     format!(
         "<div class=\"{class}\"><div class=\"code-head\"><span class=\"code-lang\">{label}</span>\

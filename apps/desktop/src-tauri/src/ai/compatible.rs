@@ -34,7 +34,7 @@ pub(super) fn body(model: &AiModel, system: &str, request: &AiRequest) -> Value 
     };
     // DeepSeek garantit du JSON, mais pas sa forme : les consignes la décrivent.
     let system = if deepseek {
-        format!("{system}{}", PROMPT_JSON.get())
+        format!("{system}{}", prompt_json())
     } else {
         system.to_string()
     };
@@ -165,13 +165,15 @@ pub(super) fn parse(text: &str, model: &AiModel) -> Result<Answer, String> {
     let response: Response = serde_json::from_str(text).map_err(|_| {
         tf!(
             "Réponse inattendue de l'API {name}.",
-            "Unexpected response from the {name} API."
+            "Unexpected response from the {name} API.",
+            name
         )
     })?;
     let no_answer = || {
         tf!(
             "{name} n'a pas répondu : réessaie.",
-            "{name} didn't reply: try again."
+            "{name} didn't reply: try again.",
+            name
         )
     };
     let choice = response.choices.into_iter().next().ok_or_else(no_answer)?;
@@ -179,13 +181,15 @@ pub(super) fn parse(text: &str, model: &AiModel) -> Result<Answer, String> {
     if choice.message.refusal.is_some() || reason == "content_filter" {
         return Err(tf!(
             "{name} a refusé de traiter ce texte. Retire les passages sensibles ou reformule.",
-            "{name} declined to process this text. Remove the sensitive parts or rephrase it."
+            "{name} declined to process this text. Remove the sensitive parts or rephrase it.",
+            name
         ));
     }
     if matches!(reason, "length" | "model_length") {
         return Err(tf!(
             "La réponse de {name} a été coupée : raccourcis le texte et réessaie.",
-            "{name}'s reply was cut off: shorten the text and try again."
+            "{name}'s reply was cut off: shorten the text and try again.",
+            name
         ));
     }
     // DeepSeek remplace par des espaces ce qui n'est pas du JSON.

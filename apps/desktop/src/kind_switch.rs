@@ -248,7 +248,8 @@ pub fn kind_switch(
     };
     let title = tf!(
         "Glisse pour changer l'ordre ({alt} ← ou →)",
-        "Drag to change the order ({alt} ← or →)"
+        "Drag to change the order ({alt} ← or →)",
+        alt
     );
     let button = move |kind: EntryKind| {
         let held = move || drag.with(|drag| drag.as_ref().is_some_and(|drag| drag.held == kind));

@@ -255,7 +255,8 @@ mod system {
             .map_err(|err| {
                 tf!(
                     "Impossible d'ouvrir PowerShell ({err}). La commande est copiée.",
-                    "Couldn't open PowerShell ({err}). The command is copied."
+                    "Couldn't open PowerShell ({err}). The command is copied.",
+                    err
                 )
             })
     }

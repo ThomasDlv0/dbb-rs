@@ -16,6 +16,7 @@ mod kinds;
 mod language;
 mod logos;
 mod markdown;
+mod menu;
 mod palette;
 mod provider_menu;
 mod settings;

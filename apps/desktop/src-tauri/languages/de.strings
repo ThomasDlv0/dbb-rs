@@ -1,0 +1,2 @@
+/* Was macOS zeigt, wenn DBB im Terminal schreiben möchte. */
+"NSAppleEventsUsageDescription" = "Die Schaltfläche „Terminal“ einer Notiz schreibt den Befehl in dein Terminal, ohne ihn auszuführen.";

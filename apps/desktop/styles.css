@@ -440,7 +440,7 @@ mark {
 /* Type de la fiche. Un type renommé avec un long nom est coupé. */
 .kind {
   flex: none;
-  max-width: 14em;
+  max-width: 17em;
   overflow: hidden;
   padding: 4px 7px;
   font-size: 11px;
@@ -1289,6 +1289,12 @@ html.route-editor body {
   border-radius: var(--radius);
 }
 
+/* La liste d'un menu ouvert passe devant les cartes suivantes. */
+.card:focus-within {
+  position: relative;
+  z-index: 1;
+}
+
 .card h2 {
   margin: 0 0 var(--s1);
   font-size: 16px;
@@ -1447,43 +1453,23 @@ html.route-editor body {
   animation: pop-in 240ms var(--ease-spring) both;
 }
 
-/* Fenêtre étroite : les noms laissent place aux icônes seules (le nom reste en bulle d'aide
-   et pour les lecteurs d'écran). Sur Mac, les six onglets et les boutons de la fenêtre
-   demandent environ 750 px ; ailleurs, les cinq onglets environ 560 px. */
-@media (max-width: 769px) {
-  html.mac .tab {
-    padding: 0 10px;
-  }
-
-  html.mac .tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  html.mac .tab-dot {
-    left: 21px;
-  }
+/* Fenêtre trop étroite pour les noms : ils laissent place aux icônes seules (le nom reste en bulle
+   d'aide et pour les lecteurs d'écran). Leur longueur change d'une langue à l'autre : c'est la page
+   qui les mesure. Sous Windows, les onglets sont en colonne, et gardent leur nom. */
+html:not(.windows) .tabs.compact .tab {
+  padding: 0 10px;
 }
 
-@media (max-width: 719px) {
-  html.linux .tab {
-    padding: 0 10px;
-  }
+html:not(.windows) .tabs.compact .tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
-  html.linux .tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  html.linux .tab-dot {
-    left: 21px;
-  }
+html:not(.windows) .tabs.compact .tab-dot {
+  left: 21px;
 }
 
 /* Titre de la rubrique : seulement sous Windows. */
@@ -2062,8 +2048,12 @@ kbd.shortcut {
   height: 18px;
 }
 
-/* Le choix de l'IA : un bouton, et la liste qu'il ouvre par-dessus la conversation. */
-.ai-provider {
+/* Un menu : un bouton, et la liste qu'il ouvre par-dessus la page. */
+.menu {
+  position: relative;
+}
+
+.menu-button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -2080,22 +2070,22 @@ kbd.shortcut {
   transition: background-color var(--fast), border-color var(--fast);
 }
 
-.ai-provider:hover:not(:disabled),
-.ai-provider[aria-expanded="true"] {
+.menu-button:hover:not(:disabled),
+.menu-button[aria-expanded="true"] {
   background: var(--bg-hover);
 }
 
-.ai-provider:disabled {
+.menu-button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-.ai-provider.by-mouse:focus-visible {
+.menu-button.by-mouse:focus-visible {
   outline: none;
 }
 
-.ai-provider-arrow,
-.ai-provider-check {
+.menu-arrow,
+.menu-check {
   flex: none;
   width: 16px;
   height: 16px;
@@ -2106,23 +2096,21 @@ kbd.shortcut {
   stroke-linejoin: round;
 }
 
-.ai-provider-arrow {
+.menu-arrow {
   color: var(--text-muted);
   transition: transform var(--fast) var(--ease-out);
 }
 
-.ai-provider[aria-expanded="true"] .ai-provider-arrow {
+.menu-button[aria-expanded="true"] .menu-arrow {
   transform: rotate(180deg);
 }
 
-/* 86 px : juste sous le bouton. La liste défile si la fenêtre est trop petite pour elle. */
-.ai-provider-list {
+.menu-list {
   position: absolute;
-  top: 86px;
-  left: var(--s4);
+  top: calc(100% + 4px);
+  left: 0;
   z-index: 20;
-  width: min(320px, calc(100% - 2 * var(--s4)));
-  max-height: calc(100% - 86px - var(--s2));
+  min-width: 220px;
   margin: 0;
   padding: var(--s1);
   overflow-y: auto;
@@ -2134,7 +2122,20 @@ kbd.shortcut {
   animation: menu-in var(--fast) var(--ease-out);
 }
 
-.ai-provider-option {
+/* Le choix de l'IA s'ouvre par-dessus la conversation, 86 px sous le haut de l'assistant. La liste
+   défile si la fenêtre est trop petite pour elle. */
+.ai-subhead .menu {
+  position: static;
+}
+
+.ai-subhead .menu-list {
+  top: 86px;
+  left: var(--s4);
+  width: min(320px, calc(100% - 2 * var(--s4)));
+  max-height: calc(100% - 86px - var(--s2));
+}
+
+.menu-option {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2147,16 +2148,16 @@ kbd.shortcut {
   -webkit-user-select: none;
 }
 
-.ai-provider-option.active {
+.menu-option.active {
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
-.ai-provider-name {
+.menu-name {
   flex: none;
   font-weight: 600;
 }
 
-.ai-provider-detail {
+.menu-detail {
   min-width: 0;
   margin-left: auto;
   overflow: hidden;
@@ -2166,12 +2167,12 @@ kbd.shortcut {
   text-overflow: ellipsis;
 }
 
-.ai-provider-check {
+.menu-check {
   color: var(--primary);
   stroke-width: 2.4;
 }
 
-.ai-provider-option[aria-selected="false"] .ai-provider-check {
+.menu-option[aria-selected="false"] .menu-check {
   visibility: hidden;
 }
 
@@ -2800,12 +2801,6 @@ kbd.shortcut {
 }
 
 /* Choix de la langue : un drapeau rond devant chaque nom, un globe pour celle du système. */
-.language-switch .segment {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
 .flag,
 .globe {
   flex: none;
@@ -2864,8 +2859,9 @@ kbd.shortcut {
   margin-bottom: var(--s4);
 }
 
+/* Un nom plus long prend plus de place, pour ne pas être coupé. */
 .kind-switch .segment {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3846,7 +3842,7 @@ html.on-glass .error-banner {
 }
 
 html.on-glass .segmented,
-html.on-glass .ai-provider,
+html.on-glass .menu-button,
 html.on-glass .tags-field input,
 html.on-glass .shortcut-input,
 html.on-glass .text-input,
@@ -3855,8 +3851,8 @@ html.on-glass .button:not(.primary) {
   border-color: var(--glass-line);
 }
 
-html.on-glass .ai-provider:hover:not(:disabled),
-html.on-glass .ai-provider[aria-expanded="true"] {
+html.on-glass .menu-button:hover:not(:disabled),
+html.on-glass .menu-button[aria-expanded="true"] {
   background: var(--glass-hover);
 }
 

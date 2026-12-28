@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use dbb_types::{lang, t};
+use dbb_types::{lang, t, Lang};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
@@ -64,11 +64,41 @@ fn title_of(label: &str) -> &'static str {
 /// La langue a changé : les titres des fenêtres ouvertes suivent. Pas sur Mac : ils y sont
 /// cachés, et en changer un remet les boutons de la fenêtre dans son coin.
 pub fn translate(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SETTINGS) {
+        widen_settings(&window);
+    }
     if cfg!(target_os = "macos") {
         return;
     }
     for (label, window) in app.webview_windows() {
         let _ = window.set_title(title_of(&label));
+    }
+}
+
+/// Largeur des Réglages, et la plus petite. Sous Windows, les rubriques sont dans une colonne à
+/// gauche, comme les Paramètres. Ailleurs, la ligne des six rubriques (et, sur Mac, les boutons de
+/// la fenêtre) tient dans cette largeur ; plus étroite, la fenêtre ne garde que leurs icônes.
+fn settings_width() -> (f64, f64) {
+    if cfg!(target_os = "windows") {
+        return (820.0, 640.0);
+    }
+    let width = match lang() {
+        Lang::Fr | Lang::En | Lang::De | Lang::Pl => 780.0,
+        Lang::It | Lang::Nl | Lang::Pt | Lang::Uk => 830.0,
+        Lang::Es | Lang::Ru => 900.0,
+    };
+    (width, 560.0)
+}
+
+/// Élargit les Réglages si les noms des rubriques sont plus longs dans la nouvelle langue.
+fn widen_settings(window: &WebviewWindow) {
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
+        return;
+    };
+    let size = size.to_logical::<f64>(scale);
+    let (width, _) = settings_width();
+    if size.width < width {
+        let _ = window.set_size(LogicalSize::new(width, size.height));
     }
 }
 
@@ -254,14 +284,7 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> ta
     }
     params.push(page_params(app));
     let url = format!("index.html#/settings?{}", params.join("&"));
-    // Sous Windows, les rubriques sont dans une colonne à gauche, comme les Paramètres.
-    // Ailleurs, la ligne des six rubriques (et, sur Mac, les boutons de la fenêtre) tient dans
-    // 780 points ; plus étroite, la fenêtre ne garde que leurs icônes.
-    let (width, min_width) = if cfg!(target_os = "windows") {
-        (820.0, 640.0)
-    } else {
-        (780.0, 560.0)
-    };
+    let (width, min_width) = settings_width();
     let builder = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
         .title(title_of(SETTINGS))
         .inner_size(width, 640.0)
