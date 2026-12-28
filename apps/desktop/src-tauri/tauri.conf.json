@@ -22,6 +22,7 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
+    "publisher": "ThomasDlv0",
     "shortDescription": "Your notes and fixes, one keyboard shortcut away",
     "longDescription": "DBB keeps your course notes, your problem → fix notes and your commands. A keyboard shortcut opens a search bar that finds them in a second.",
     "icon": [
@@ -40,7 +41,8 @@
     },
     "windows": {
       "nsis": {
-        "languages": ["English", "French"]
+        "languages": ["English", "French"],
+        "installerHooks": "installer/hooks.nsh"
       }
     },
     "linux": {
