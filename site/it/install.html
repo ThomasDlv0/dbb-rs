@@ -1,0 +1,809 @@
+<!doctype html>
+<!-- Écrit par scripts/languages.py : on change site/install.html ou sa traduction, pas ce fichier. -->
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Installare DBB su Mac, Windows o Linux</title>
+    <meta
+      name="description"
+      content="Tutti i passaggi per installare DBB: il file giusto, l’avviso alla prima apertura, la tua prima nota, l’IA, i backup e i problemi più comuni."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+    <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/it/install.html" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/install.html" />
+    <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/install.html" />
+    <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/installer.html" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/install.html" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/install.html" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/install.html" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/install.html" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/install.html" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/install.html" />
+    <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="nl_NL" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:title" content="Installare DBB su Mac, Windows o Linux" />
+    <meta property="og:description" content="Dal download al primo comando ritrovato." />
+    <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/it/install.html" />
+    <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="../images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../images/icon-180.png" />
+    <link
+      rel="preload"
+      href="../fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../doc.css" />
+    <script src="../start.js"></script>
+    <script src="../texts.it.js" defer></script>
+    <script src="../common.js" defer></script>
+    <script src="../doc.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#content">Vai al contenuto</a>
+
+    <header class="topbar">
+      <a class="brand" href="index.html">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Sezioni">
+        <a href="index.html#notes">Note</a>
+        <a href="index.html#ai">IA</a>
+        <a href="index.html#data">I tuoi dati</a>
+        <a href="index.html#questions">Domande</a>
+        <a href="install.html" aria-current="true">Guida</a>
+      </nav>
+      <details class="languages">
+        <summary aria-label="Lingua: italiano">
+          <img src="../images/flag-it.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Lingua">
+          <a href="../de/install.html" lang="de" hreflang="de"
+            ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="../install.html" lang="en" hreflang="en"
+            ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="../es/install.html" lang="es" hreflang="es"
+            ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="../fr/installer.html" lang="fr" hreflang="fr"
+            ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="install.html" lang="it" hreflang="it" aria-current="true"
+            ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="../nl/install.html" lang="nl" hreflang="nl"
+            ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="../pl/install.html" lang="pl" hreflang="pl"
+            ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="../pt/install.html" lang="pt" hreflang="pt"
+            ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="../ru/install.html" lang="ru" hreflang="ru"
+            ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="../uk/install.html" lang="uk" hreflang="uk"
+            ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
+      <a class="button small" href="index.html#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span>Scarica</span>
+      </a>
+    </header>
+
+    <div class="field doc-head">
+      <div class="container">
+        <h1>Installare <mark>l’app</mark></h1>
+        <p>Dal download al primo comando ritrovato, su Mac, Windows o Linux.</p>
+        <nav class="doc-tabs" aria-label="Documentazione">
+          <a href="install.html" aria-current="page">Installare l’app</a>
+          <a href="../server.html">Sincronizzare con il tuo server (in inglese)</a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="container doc">
+      <details class="toc" open>
+        <summary>In questa pagina</summary>
+        <nav aria-label="In questa pagina">
+          <p>Installare</p>
+          <a href="#file">Scegli il tuo file</a>
+          <a href="#mac">Su Mac</a>
+          <a href="#windows">Su Windows</a>
+          <a href="#linux">Su Linux</a>
+          <p>Iniziare</p>
+          <a href="#first-note">La tua prima nota</a>
+          <a href="#settings">Regolare DBB</a>
+          <a href="#ai">Collegare un’IA</a>
+          <a href="#shortcuts">Scorciatoie da tastiera</a>
+          <p>Ogni giorno</p>
+          <a href="#updates">Aggiornare</a>
+          <a href="#back-up">Fare il backup delle note</a>
+          <a href="#uninstall">Disinstallare</a>
+          <a href="#troubleshooting">Risolvere i problemi</a>
+        </nav>
+      </details>
+
+      <main id="content">
+        <section id="file">
+          <h2>Scegli il tuo file</h2>
+          <p>
+            Prendi quello per il tuo sistema. I link portano sempre all’ultima versione, pubblicata
+            su <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest">GitHub</a>.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">Sistema</th>
+                <th scope="col">Ti serve</th>
+                <th scope="col">File</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Mac</th>
+                <td data-label="Ti serve">macOS 11 o successivo, con chip Apple o Intel</td>
+                <td data-label="File">
+                  <a
+                    data-asset=".dmg"
+                    data-file=".dmg"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
+                    >DBB_1.0.0_universal.dmg · 11&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Windows</th>
+                <td data-label="Ti serve">Un PC a 64 bit</td>
+                <td data-label="File">
+                  <a
+                    data-asset="-setup.exe"
+                    data-file="-setup.exe"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
+                    >DBB_1.0.0_x64-setup.exe · 4,9&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, AppImage</th>
+                <td data-label="Ti serve">
+                  Un PC a 64 bit e una distribuzione del 2022 o successiva
+                </td>
+                <td data-label="File">
+                  <a
+                    data-asset=".AppImage"
+                    data-file=".AppImage"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
+                    >DBB_1.0.0_amd64.AppImage · 86&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, .deb</th>
+                <td data-label="Ti serve">
+                  Un PC a 64 bit, con almeno Debian 12 o Ubuntu 22.04
+                </td>
+                <td data-label="File">
+                  <a
+                    data-asset=".deb"
+                    data-file=".deb"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
+                    >DBB_1.0.0_amd64.deb · 7,5&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="callout">
+            <b>Perché il tuo sistema è diffidente.</b> Apple e Microsoft fanno pagare un certificato
+            a chi pubblica app, e DBB non ce l’ha. Per questo macOS e Windows mostrano un avviso
+            alla prima apertura. Lo superi una volta, e basta.
+          </p>
+        </section>
+
+        <section id="mac">
+          <h2>Su Mac</h2>
+          <ol class="walk">
+            <li>Apri il file <code>.dmg</code> e trascina DBB in Applicazioni.</li>
+            <li>
+              Apri DBB da Applicazioni. macOS lo blocca: fai clic su <b>Fine</b>, e assolutamente
+              non su “Sposta nel Cestino”.
+            </li>
+            <li>
+              Apri <b>Impostazioni di Sistema</b> → <b>Privacy e sicurezza</b>. Scorri fino in
+              fondo, fai clic su <b>Apri comunque</b>, poi conferma.
+            </li>
+            <li>
+              La barra di ricerca si apre. Da ora in poi <kbd>⌥</kbd> <kbd>Spazio</kbd> la richiama
+              da qualsiasi app.
+            </li>
+          </ol>
+          <p>
+            Non vedrai DBB nel Dock: la sua icona è nella barra dei menu, in alto a destra sullo
+            schermo.
+          </p>
+
+          <h3>Più veloce, con il Terminale</h3>
+          <p>
+            Questo comando sostituisce i passaggi 2 e 3. Toglie il contrassegno “scaricato da
+            internet” che macOS controlla alla prima apertura di un’app.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Nel Terminale <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+          </div>
+
+          <h3>Che cosa può chiederti macOS dopo</h3>
+          <ul>
+            <li>
+              <b>Accesso al portachiavi</b>, se usi l’IA o la sincronizzazione: DBB vi conserva le
+              tue chiavi. Scegli <b>Consenti sempre</b>. La domanda torna dopo ogni aggiornamento,
+              perché senza certificato macOS vede ogni versione come una nuova app.
+            </li>
+            <li>
+              <b>Controllo del Terminale</b>, la prima volta che fai clic sul pulsante “Terminale”
+              di un comando. Accetta: è quello che permette a DBB di scriverlo nella tua finestra.
+            </li>
+          </ul>
+          <p>
+            Su macOS 12 o precedente, il pulsante <b>Apri comunque</b> è in <b>Preferenze di
+            Sistema</b> → <b>Sicurezza e Privacy</b>.
+          </p>
+        </section>
+
+        <section id="windows">
+          <h2>Su Windows</h2>
+          <ol class="walk">
+            <li>Apri il file <code>-setup.exe</code>.</li>
+            <li>
+              Windows mostra “PC protetto da Windows”. Fai clic su <b>Ulteriori informazioni</b>,
+              poi su <b>Esegui comunque</b>.
+            </li>
+            <li>
+              Segui il programma di installazione. Se manca WebView2, il componente di Microsoft che
+              mostra l’interfaccia, lo scarica.
+            </li>
+            <li>
+              Premi <kbd>Alt</kbd> <kbd>Spazio</kbd>: la barra si apre, in qualsiasi app tu sia.
+            </li>
+          </ol>
+          <p>
+            L’icona di DBB è vicino all’orologio, nell’area di notifica. Windows spesso la nasconde
+            dietro la freccia <b>^</b>: trascinala accanto all’orologio per tenerla in vista, perché
+            è lei che annuncia gli aggiornamenti.
+          </p>
+        </section>
+
+        <section id="linux">
+          <h2>Su Linux</h2>
+          <h3>Con l’AppImage, la più facile da tenere aggiornata</h3>
+          <p>
+            Prima sposta il file in una cartella dove resterà: DBB lo sostituisce da solo a ogni
+            aggiornamento. Cambia <code>~/Downloads</code> se la tua cartella ha un altro nome.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>mkdir -p ~/Applications
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
+chmod +x ~/Applications/DBB.AppImage
+~/Applications/DBB.AppImage</code></pre>
+          </div>
+          <p>
+            Se il terminale risponde <code>No suitable fusermount binary found</code>, manca un
+            piccolo strumento di sistema:
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Debian e Ubuntu <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>sudo apt install fuse3</code></pre>
+          </div>
+
+          <h3>Con il .deb, per Debian e Ubuntu</h3>
+          <div class="code-block">
+            <div class="code-head">
+              In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>cd ~/Downloads
+sudo apt install ./<span data-filename=".deb">DBB_1.0.0_amd64.deb</span></code></pre>
+          </div>
+          <p>
+            DBB appare tra le tue applicazioni, e il comando <code>dbb</code> lo avvia. Con questo
+            pacchetto, ogni aggiornamento chiede la tua password.
+          </p>
+
+          <h3>Se la scorciatoia non risponde (Wayland)</h3>
+          <p>
+            <kbd>Alt</kbd> <kbd>Spazio</kbd> apre la barra. Con Wayland, alcuni desktop impediscono
+            alle app di impostare le proprie scorciatoie. In tal caso, crea la scorciatoia nelle
+            impostazioni del tuo desktop, con uno di questi comandi. Se DBB è già avviato, aprono la
+            finestra giusta.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Comando</th>
+                <th scope="col">Che cosa apre</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>dbb</code></td>
+                <td>la barra di ricerca</td>
+              </tr>
+              <tr>
+                <td><code>dbb --new</code></td>
+                <td>una nuova nota</td>
+              </tr>
+              <tr>
+                <td><code>dbb --settings</code></td>
+                <td>le impostazioni</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Con l’AppImage, sostituisci <code>dbb</code> con il suo percorso completo, per esempio
+            <code>/home/alex/Applications/DBB.AppImage</code>.
+          </p>
+        </section>
+
+        <section id="first-note">
+          <h2>La tua prima nota</h2>
+          <ol class="walk">
+            <li>
+              Apri la barra con <kbd data-key="alt">⌥</kbd> <kbd>Spazio</kbd> (<kbd>Alt</kbd>
+              <kbd>Spazio</kbd> su Windows e Linux).
+            </li>
+            <li>
+              Scrivi quello che vuoi annotare, per esempio “svuotare la cache DNS”. Non c’è ancora
+              nulla di simile: <kbd>Invio</kbd> crea una nota con questo titolo.
+            </li>
+            <li>Scegli il tipo “Comando” e scrivi il tuo nel blocco già pronto.</li>
+            <li>
+              Salva con <kbd>⌘</kbd> <kbd>S</kbd> su Mac, <kbd>Ctrl</kbd> <kbd>S</kbd> altrove. La
+              barra di ricerca ritorna.
+            </li>
+            <li>La prossima volta scrivi “dns”, poi <kbd>Invio</kbd>: il tuo comando è copiato.</li>
+          </ol>
+          <p>
+            Le note si scrivono in Markdown: <code>## Titolo</code>, <code>**grassetto**</code>,
+            <code>- elenco</code>. Puoi rilasciare un PDF, un’immagine o un documento Word su una
+            nota: resta allegato in basso, e un clic lo mostra.
+          </p>
+        </section>
+
+        <section id="settings">
+          <h2>Regolare DBB</h2>
+          <p>
+            Apri le impostazioni dalla barra, con <kbd>⌘</kbd> <kbd>,</kbd> su Mac o <kbd>Ctrl</kbd>
+            <kbd>,</kbd> altrove. Ci porta anche l’icona di DBB.
+          </p>
+          <dl class="terms">
+            <dt>Cambiare la scorciatoia</dt>
+            <dd>
+              Scheda <b>Generale</b>. Scegli una delle combinazioni proposte o registra la tua. Se
+              premendola non succede nulla, un’altra app la tiene per sé.
+            </dd>
+            <dt>Cambiare la lingua</dt>
+            <dd>
+              Scheda <b>Generale</b>. DBB segue la lingua del tuo computer, tra dieci. Puoi anche
+              sceglierne una. Le tue note non vengono mai tradotte.
+            </dd>
+            <dt>Aprire DBB all’avvio del computer</dt>
+            <dd>Scheda <b>Generale</b>, “Apri DBB all’accesso”.</dd>
+            <dt>Cambiare l’aspetto</dt>
+            <dd>
+              Scheda <b>Aspetto</b>. Liquid Glass su macOS&nbsp;26, vetro satinato sulle versioni
+              precedenti di macOS, trasparenza da 0 a 100% su Windows e Linux. Il tema chiaro o
+              scuro segue il tuo sistema.
+            </dd>
+            <dt>Adattare i tipi di nota</dt>
+            <dd>
+              Scheda <b>Note</b>. Cambia il loro nome, il loro colore e il loro template, e
+              trascinali per sceglierne l’ordine. Una nuova nota inizia con il primo.
+            </dd>
+          </dl>
+        </section>
+
+        <section id="ai">
+          <h2>Collegare un’IA</h2>
+          <p>
+            È facoltativo. Nella scheda <b>Assistente IA</b>, scegli la tua e incolla la sua chiave.
+            DBB la conserva nel portachiavi del sistema, mai con le tue note.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">IA</th>
+                <th scope="col">Dove creare la tua chiave</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Claude</td>
+                <td><a href="https://platform.claude.com/settings/keys">platform.claude.com</a></td>
+              </tr>
+              <tr>
+                <td>ChatGPT</td>
+                <td><a href="https://platform.openai.com/api-keys">platform.openai.com</a></td>
+              </tr>
+              <tr>
+                <td>Gemini</td>
+                <td><a href="https://aistudio.google.com/api-keys">aistudio.google.com</a></td>
+              </tr>
+              <tr>
+                <td>Mistral</td>
+                <td><a href="https://console.mistral.ai/api-keys">console.mistral.ai</a></td>
+              </tr>
+              <tr>
+                <td>DeepSeek</td>
+                <td><a href="https://platform.deepseek.com/api_keys">platform.deepseek.com</a></td>
+              </tr>
+              <tr>
+                <td>Kimi</td>
+                <td><a href="https://platform.kimi.ai/console/api-keys">platform.kimi.ai</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Una chiave API si paga in base all’uso, a parte rispetto agli abbonamenti. DBB mostra il
+            prezzo stimato prima dell’invio, poi il prezzo reale sotto ogni risposta.
+          </p>
+
+          <h3>Senza chiave, sul tuo computer</h3>
+          <p>
+            Installa <a href="https://ollama.com/download">Ollama</a>, scarica un modello, poi
+            scegli Ollama nella stessa scheda. È gratis, e nulla passa da internet.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>ollama pull gemma4</code></pre>
+          </div>
+        </section>
+
+        <section id="shortcuts">
+          <h2>Scorciatoie da tastiera</h2>
+          <p><kbd>⌘</kbd> su Mac, <kbd>Ctrl</kbd> su Windows e Linux.</p>
+          <h3>Nella barra di ricerca</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Tasti</th>
+                <th scope="col">Azione</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>↑</kbd> <kbd>↓</kbd></td>
+                <td>scegliere una nota</td>
+              </tr>
+              <tr>
+                <td><kbd>Invio</kbd></td>
+                <td>copiare il comando, o aprire la nota se non ne ha</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Invio</kbd></td>
+                <td>modificare la nota</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>N</kbd></td>
+                <td>nuova nota</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>D</kbd></td>
+                <td>aggiungere la nota ai preferiti, o toglierla</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>F</kbd></td>
+                <td>mostrare i preferiti, o tutte le note</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>,</kbd></td>
+                <td>aprire le impostazioni</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>cancellare la ricerca, poi uscire dai preferiti, poi chiudere</td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>Nell’editor</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Tasti</th>
+                <th scope="col">Azione</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>S</kbd></td>
+                <td>salvare</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Invio</kbd></td>
+                <td>salvare e chiudere</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>P</kbd></td>
+                <td>passare dalla scrittura all'anteprima</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>J</kbd></td>
+                <td>aprire o chiudere la conversazione con l'IA</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>chiudere la conversazione, poi la nota</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="updates">
+          <h2>Aggiornare</h2>
+          <p>
+            DBB cerca una nuova versione all’avvio, poi ogni sei ore. Quando ce n’è una, appare un
+            punto arancione sulla sua icona.
+          </p>
+          <ol class="walk">
+            <li>Fai clic sull’icona di DBB, poi su <b>Installa l’aggiornamento</b>.</li>
+            <li>DBB lo scarica, lo installa e si riavvia. Le tue note non si spostano.</li>
+          </ol>
+          <p>
+            Ogni versione è firmata: DBB rifiuta un file che non sia stato pubblicato dal progetto.
+            Per controllare a mano, apri la scheda <b>Aggiornamenti</b> nelle impostazioni.
+          </p>
+        </section>
+
+        <section id="back-up">
+          <h2>Fare il backup delle note</h2>
+          <p>
+            Sono in una sola cartella, con i loro file allegati. Nel menu dell’icona, <b>Mostra il
+            database delle note</b> la apre. Per tenerne una copia, scegli <b>Esci da DBB</b> nello
+            stesso menu, poi copia la cartella.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, nel Terminale
+              <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Windows, in PowerShell
+              <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Linux, in un terminale
+              <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
+          </div>
+          <p class="callout">
+            <b>Questa cartella non è cifrata.</b> Non mettere password o chiavi API nelle tue note,
+            e tieni la copia in un posto sicuro.
+          </p>
+
+          <h3>Passare a un altro computer</h3>
+          <ol class="walk">
+            <li>Installa DBB sul nuovo computer, aprilo una volta, poi chiudilo.</li>
+            <li>
+              Sostituisci la sua cartella con la tua copia, nello stesso posto e con lo stesso nome,
+              <code>io.github.thomasdlv0.dbb</code>.
+            </li>
+            <li>
+              Riapri DBB: le tue note sono lì. Le tue chiavi API non seguono, erano nel portachiavi
+              del vecchio computer: aggiungile di nuovo in <b>Assistente IA</b>.
+            </li>
+          </ol>
+          <p>
+            Per avere sempre le stesse note su più computer, usa piuttosto
+            <a href="../server.html">un server tutto tuo</a> (guida in inglese).
+          </p>
+        </section>
+
+        <section id="uninstall">
+          <h2>Disinstallare</h2>
+          <p>
+            Prima disattiva “Apri DBB all’accesso”, se l’avevi attivato, poi esci da DBB dalla sua
+            icona.
+          </p>
+          <dl class="terms">
+            <dt>Mac</dt>
+            <dd>Sposta DBB da Applicazioni al Cestino.</dd>
+            <dt>Windows</dt>
+            <dd><b>Impostazioni</b> → <b>App</b> → <b>App installate</b>, poi disinstalla DBB.</dd>
+            <dt>Linux</dt>
+            <dd>
+              Elimina il file AppImage, o esegui <code>sudo apt remove dbb</code> se avevi scelto il
+              .deb.
+            </dd>
+          </dl>
+          <p>
+            Le tue note restano sul computer: se reinstalli DBB, le ritrovi lì. Per eliminare anche
+            quelle, rimuovi la cartella <code>io.github.thomasdlv0.dbb</code> indicata
+            <a href="#back-up">sopra</a>. È un’azione irreversibile.
+          </p>
+          <p>Su Mac, le tue chiavi restano nel portachiavi. Questo comando le elimina:</p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, nel Terminale
+              <button type="button" class="copy-button" data-copy>Copia</button>
+            </div>
+            <pre tabindex="0"><code>security delete-generic-password -s io.github.thomasdlv0.dbb</code></pre>
+          </div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Risolvere i problemi</h2>
+          <div class="questions">
+            <details>
+              <summary>La scorciatoia non apre nulla</summary>
+              <p>
+                Controlla che l’icona di DBB ci sia: se no, riapri l’app. Poi cambia la combinazione
+                in <b>Impostazioni</b> → <b>Generale</b>, forse un’altra app usa la stessa. Su Linux
+                con Wayland, <a href="#linux">crea la scorciatoia nel tuo desktop</a>.
+              </p>
+            </details>
+            <details>
+              <summary>
+                macOS chiede di nuovo l’accesso al portachiavi dopo un aggiornamento
+              </summary>
+              <p>
+                È normale: DBB non ha un certificato Apple, quindi macOS prende ogni versione per
+                una nuova app. Scegli <b>Consenti sempre</b>.
+              </p>
+            </details>
+            <details>
+              <summary>“Impossibile aprire il portachiavi del sistema”, su Linux</summary>
+              <p>
+                DBB conserva le tue chiavi nel portachiavi del desktop. GNOME e KDE ne hanno uno. Su
+                un desktop più leggero, installa <code>gnome-keyring</code>, poi esci dalla sessione
+                e rientra.
+              </p>
+            </details>
+            <details>
+              <summary>La sfocatura non si vede</summary>
+              <p>
+                Su Windows, attiva “Effetti di trasparenza” in <b>Impostazioni</b> →
+                <b>Personalizzazione</b> → <b>Colori</b>. Windows toglie la sfocatura anche con il
+                risparmio batteria e quando la finestra non è in primo piano. Su Linux dipende dal
+                desktop: un’app non può attivarla.
+              </p>
+            </details>
+            <details>
+              <summary>Ollama non risponde</summary>
+              <p>
+                Controlla che sia avviato. Se gira su un altro computer della tua rete, indica il
+                suo indirizzo in <b>Impostazioni</b> → <b>Assistente IA</b>.
+              </p>
+            </details>
+            <details>
+              <summary>Altro</summary>
+              <p>
+                Descrivi che cosa succede su
+                <a href="https://github.com/ThomasDlv0/dbb-rs/issues">GitHub</a>, con il tuo sistema
+                e la tua versione di DBB. La trovi in <b>Impostazioni</b> → <b>Aggiornamenti</b>.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <p class="next">
+          Avanti: <a href="../server.html">le stesse note su tutti i tuoi computer</a> (in inglese)
+        </p>
+      </main>
+    </div>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="index.html">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>I tuoi comandi, le tue soluzioni e i tuoi appunti, a portata di scorciatoia.</p>
+          </div>
+          <nav aria-labelledby="footer-docs">
+            <h2 id="footer-docs">Documentazione</h2>
+            <ul>
+              <li><a href="install.html" aria-current="page">Installare l’app</a></li>
+              <li><a href="install.html#shortcuts">Scorciatoie da tastiera</a></li>
+              <li><a href="../server.html">Installare il server (in inglese)</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="footer-github">
+            <h2 id="footer-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">Il codice</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/releases">Tutte le versioni</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/issues">Segnalare un problema</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <nav class="language-choice" aria-label="Lingua">
+            <a href="../de/install.html" lang="de" hreflang="de"
+              ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
+            <a href="../install.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="../es/install.html" lang="es" hreflang="es"
+              ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+            >
+            <a href="../fr/installer.html" lang="fr" hreflang="fr"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+            <a href="install.html" lang="it" hreflang="it" aria-current="true"
+              ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="../nl/install.html" lang="nl" hreflang="nl"
+              ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="../pl/install.html" lang="pl" hreflang="pl"
+              ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="../pt/install.html" lang="pt" hreflang="pt"
+              ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="../ru/install.html" lang="ru" hreflang="ru"
+              ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="../uk/install.html" lang="uk" hreflang="uk"
+              ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
+          </nav>
+          <p>
+            DBB è gratis e open source, con la
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">licenza MIT</a>.
+          </p>
+          <p>Questa pagina è stata tradotta con un’IA. Se una frase suona male, <a href="https://github.com/ThomasDlv0/dbb-rs/issues">segnalala</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,898 @@
+<!doctype html>
+<!-- Écrit par scripts/languages.py : on change site/index.html ou sa traduction, pas ce fichier. -->
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DBB: je commando's en oplossingen, één sneltoets ver</title>
+    <meta
+      name="description"
+      content="DBB bewaart je commando's, je oplossingen en je cursusnotities. Een sneltoets, een paar letters, Enter: het is gekopieerd. Een gratis app voor Mac, Windows en Linux."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+
+    <link rel="icon" href="../images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="../images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../images/icon-180.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:title" content="DBB: nooit meer commando's zoeken" />
+    <meta
+      property="og:description"
+      content="Je commando's, je oplossingen en je cursusnotities, één sneltoets ver. Gratis, voor Mac, Windows en Linux."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- L'adresse complète est obligatoire ici : à changer dans toutes les pages si le site déménage. -->
+    <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/nl/" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/" />
+    <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/" />
+    <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/" />
+    <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/nl/" />
+    <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
+
+    <link
+      rel="preload"
+      href="../fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../style.css" />
+    <script src="../start.js"></script>
+    <script src="../texts.nl.js" defer></script>
+    <script src="../common.js" defer></script>
+    <script src="../sample-notes.nl.js" defer></script>
+    <script src="../demo.js" defer></script>
+    <script src="../download.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#content">Naar de inhoud</a>
+
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <path
+            class="brand-tile"
+            d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+          />
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Onderdelen">
+        <a href="#notes">Notities</a>
+        <a href="#ai">AI</a>
+        <a href="#data">Je gegevens</a>
+        <a href="#questions">Vragen</a>
+        <a href="install.html">Gids</a>
+      </nav>
+      <details class="languages">
+        <summary aria-label="Taal: Nederlands">
+          <img src="../images/flag-nl.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Taal">
+          <a href="../de/index.html" lang="de" hreflang="de"
+            ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="../index.html" lang="en" hreflang="en"
+            ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="../es/index.html" lang="es" hreflang="es"
+            ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="../fr/index.html" lang="fr" hreflang="fr"
+            ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="../it/index.html" lang="it" hreflang="it"
+            ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="index.html" lang="nl" hreflang="nl" aria-current="true"
+            ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="../pl/index.html" lang="pl" hreflang="pl"
+            ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="../pt/index.html" lang="pt" hreflang="pt"
+            ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="../ru/index.html" lang="ru" hreflang="ru"
+            ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="../uk/index.html" lang="uk" hreflang="uk"
+            ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
+      <a class="button small" href="#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span>Downloaden</span>
+      </a>
+    </header>
+
+    <main id="content">
+      <!-- Premier écran : le logo en grand, et il marche. -->
+      <section class="field hero" id="top" aria-labelledby="headline">
+        <div class="container hero-head">
+          <h1 id="headline">Nooit meer commando's <mark>zoeken.</mark></h1>
+          <p class="hero-text">
+            DBB bewaart je commando's, je oplossingen en je cursusnotities. Een sneltoets, een paar
+            letters, Enter: het is gekopieerd.
+          </p>
+          <div class="hero-side">
+            <!-- download.js met ici le fichier du système du visiteur. -->
+            <a class="button" id="download" href="#install">DBB downloaden</a>
+            <p class="hero-note" id="download-note">Gratis, voor Mac, Windows en Linux.</p>
+          </div>
+        </div>
+
+        <div class="container demo" id="demo">
+          <div class="demo-bar">
+            <p id="demo-try">Probeer het:</p>
+            <div class="chips" role="group" aria-labelledby="demo-try">
+              <button type="button" data-query="cert">cert</button>
+              <button type="button" data-query="docker">docker</button>
+              <button type="button" data-query="ssh">ssh</button>
+              <button type="button" data-query="cursus">cursus</button>
+              <button type="button" data-query="#nginx">#nginx</button>
+            </div>
+            <button type="button" class="playback" id="demo-playback" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+              <span>Pauze</span>
+            </button>
+          </div>
+
+          <!-- La barre de recherche de DBB, avec les styles de l'app. demo.js la fait marcher. -->
+          <div class="app palette">
+            <div class="capsule search-bar">
+              <div class="inner">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-4.2-4.2" />
+                </svg>
+                <label for="search" class="sr-only">Zoek in de voorbeeldnotities</label>
+                <input
+                  id="search"
+                  type="text"
+                  value="cert"
+                  placeholder="Zoek een notitie, een oplossing, een commando…"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls="results"
+                  aria-autocomplete="list"
+                  aria-activedescendant="result-0"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                />
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="favorites"
+                  aria-pressed="false"
+                  aria-label="Favorieten"
+                  title="Je favorieten"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="In de app opent deze knop een nieuwe notitie."
+                  aria-label="Nieuwe notitie"
+                  title="Nieuwe notitie"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="In de app opent deze knop de instellingen."
+                  aria-label="Instellingen"
+                  title="Instellingen"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                    <circle cx="15" cy="7" r="2" />
+                    <circle cx="9" cy="17" r="2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sheet palette-panel">
+              <div class="inner">
+                <div class="palette-body" id="palette-body">
+                  <ul class="results" id="results" role="listbox" aria-label="Resultaten">
+                    <li class="result" id="result-0" role="option" aria-selected="true">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Cmd</span>
+                        <span class="result-title">Een Let's Encrypt-certificaat vernieuwen</span>
+                      </div>
+                      <div class="result-snippet">
+                        sudo <mark>certbot</mark> renew · Vernieuwt de <mark>certificaten</mark> die
+                        binnen 30 dagen verlopen. <mark>Certbot</mark> herlaadt nginx vanzelf als
+                        het nginx heeft ingesteld. · sudo <mark>certbot</mark> renew …
+                      </div>
+                    </li>
+                    <li class="result" id="result-1" role="option" aria-selected="false">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Cmd</span>
+                        <span class="result-title">Nginx: HTTP omleiden naar HTTPS</span>
+                      </div>
+                      <div class="result-snippet">
+                        …Stuurt elk bezoek naar HTTPS. Het <mark>certificaat</mark> komt in het blok
+                        listen 443 ssl, met ssl_<mark>certificate</mark> en
+                        ssl_<mark>certificate</mark>_key.
+                      </div>
+                    </li>
+                  </ul>
+                  <div class="preview" id="preview" role="region" aria-label="Voorbeeld van de notitie">
+                    <p class="preview-title">Een Let's Encrypt-certificaat vernieuwen</p>
+                    <p class="preview-meta">
+                      <span class="kind kind-snippet">Commando</span>
+                      <span>#ssl</span> <span>#certbot</span> <span>#nginx</span>
+                    </p>
+                    <div class="markdown">
+                      <div class="code-block">
+                        <div class="code-head">bash</div>
+                        <pre><code><i class="cmd">sudo</i> <i class="cmd">certbot</i> <i class="sub">renew</i></code></pre>
+                      </div>
+                      <p class="heading">Waar het voor dient</p>
+                      <p>
+                        Vernieuwt de certificaten die binnen 30 dagen verlopen. Certbot herlaadt
+                        nginx vanzelf als het nginx heeft ingesteld.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="empty-state" id="empty" hidden>
+                  <p class="empty-title"></p>
+                  <p class="empty-help"></p>
+                </div>
+                <p class="hints" aria-hidden="true">
+                  <span><kbd>↑</kbd><kbd>↓</kbd> navigeren</span>
+                  <span><kbd>↵</kbd> <span id="enter-label">commando kopiëren</span></span>
+                  <span><kbd>Esc</kbd> wissen</span>
+                </p>
+              </div>
+              <p class="toast" id="toast" role="status"></p>
+            </div>
+          </div>
+        </div>
+
+        <ol class="container steps" id="steps">
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd data-key="alt">⌥</kbd><kbd>Spatie</kbd></span
+            >
+            <h2>Open de balk</h2>
+            <p>
+              <span data-shortcut>⌥&nbsp;Spatie</span> toont hem boven elke app waarin je bezig
+              bent.
+            </p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd>c</kbd><kbd>e</kbd><kbd>r</kbd><kbd>t</kbd></span
+            >
+            <h2>Typ een paar letters</h2>
+            <p>“cert” vindt “certificaat” en “certbot”.</p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"><kbd>↵ Enter</kbd></span>
+            <h2>Druk op Enter</h2>
+            <p>Het commando is gekopieerd. Je hoeft het alleen nog te plakken.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section container" id="notes" aria-labelledby="notes-title">
+        <header class="section-head">
+          <h2 id="notes-title">
+            Eén keer noteren, <span class="whole">terugvinden</span> <mark>met drie letters.</mark>
+          </h2>
+          <p>
+            Alles wat je opschrijft, is een notitie. Er zijn drie types, elk met een sjabloon dat
+            klaarstaat om in te vullen.
+          </p>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">DNS-cache legen</p>
+                <p class="preview-meta">
+                  <span class="kind kind-snippet">Commando</span> <span>#dns</span>
+                  <span>#windows</span>
+                </p>
+                <div class="code-block">
+                  <div class="code-head">
+                    cmd
+                    <span class="code-actions">
+                      <span class="run-button"
+                        ><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 18h6" /></svg
+                        >Terminal</span
+                      >
+                      <span class="copy-button">Kopiëren</span>
+                    </span>
+                  </div>
+                  <pre><code><i class="cmd">ipconfig</i> <i class="flag">/flushdns</i></code></pre>
+                </div>
+                <p class="heading">Waar het voor dient</p>
+                <p>Vergeet de onthouden adressen van websites.</p>
+              </div>
+            </div>
+            <h3>Een commando</h3>
+            <p>De juiste syntaxis, met de opties. Enter kopieert het, klaar om te plakken.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Nginx start niet: poort 80 al in gebruik</p>
+                <p class="preview-meta">
+                  <span class="kind kind-fix">Probleem → oplossing</span>
+                </p>
+                <p class="heading">Oorzaak</p>
+                <p>Apache draaide nog op de server.</p>
+                <p class="heading">Oplossing</p>
+                <div class="code-block">
+                  <pre><code><i class="cmd">sudo</i> <i class="cmd">systemctl</i> <i class="sub">disable</i> <i class="flag">--now</i> apache2</code></pre>
+                </div>
+              </div>
+            </div>
+            <h3>Een probleem en de oplossing</h3>
+            <p>De foutmelding, de oorzaak en wat werkte, voor de volgende keer.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Cursus netwerken: het OSI-model</p>
+                <p class="preview-meta">
+                  <span class="kind kind-note">Cursusnotitie</span> <span>#netwerk</span>
+                </p>
+                <p class="heading">Kernpunten</p>
+                <ul>
+                  <li>Laag 3, netwerk: IP, routering</li>
+                  <li>Laag 4, transport: TCP en UDP</li>
+                  <li>Laag 7, applicatie: HTTP, DNS</li>
+                </ul>
+                <p class="source-chip"><b class="pdf">PDF</b> cursus-netwerken.pdf</p>
+              </div>
+            </div>
+            <h3>Een cursus</h3>
+            <p>De samenvatting en de kernpunten, met de pdf of het schema bij de notitie.</p>
+          </li>
+        </ul>
+
+        <p class="aside">
+          Om er een te maken, typ je de titel in de balk: als niets overeenkomt, maakt Enter de
+          notitie. In de instellingen kun je de naam, de kleur en het sjabloon van elk type
+          wijzigen.
+        </p>
+      </section>
+
+      <section class="section container" id="ai" aria-labelledby="ai-title">
+        <header class="section-head">
+          <h2 id="ai-title">De AI schrijft, <mark>jij beslist.</mark></h2>
+          <p>
+            Geef een fout, ruwe aantekeningen of een instructie. De AI vult de notitie aan, en wat
+            erbij komt, blijft gemarkeerd tot je het behoudt of ongedaan maakt.
+          </p>
+        </header>
+
+        <div class="field pale scene" id="ai-scene">
+          <p class="sr-only">
+            Voorbeeld: de notitie “SSH: Permission denied” heeft geen oorzaak. Je geeft hem aan de
+            AI, die een gemarkeerde sectie “Oorzaak” toevoegt. Met de knoppen Behouden en Ongedaan
+            maken rond je de controle af.
+          </p>
+          <div class="app editor">
+            <div class="capsule title-bar" aria-hidden="true">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="title-text"
+                >SSH: Permission denied (publickey) <span class="ai-added">door de rechten van ~/.ssh</span></span
+              >
+            </div>
+            <div class="sheet">
+              <div class="editor-body" aria-hidden="true">
+                <div class="source-text">
+                  <p>## Probleem</p>
+                  <p>
+                    `ssh ik@server` antwoordt `Permission denied (publickey)`, terwijl mijn sleutel
+                    op de server in `~/.ssh/authorized_keys` staat.
+                  </p>
+                  <div class="ai-lines">
+                    <p>## Oorzaak</p>
+                    <p>
+                      `~/.ssh` stond op 775: sshd weigert een sleutel in een map die anderen kunnen
+                      wijzigen.
+                    </p>
+                  </div>
+                  <p>## Oplossing</p>
+                  <p>
+                    ```bash<br />chmod 700 ~/.ssh<br />chmod 600 ~/.ssh/authorized_keys<br />```
+                  </p>
+                </div>
+                <div class="assistant">
+                  <p class="assistant-title">
+                    <svg viewBox="0 0 24 24">
+                      <path
+                        d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2zM19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z"
+                      />
+                    </svg>
+                    Assistent
+                  </p>
+                  <div class="messages">
+                    <p class="message user">
+                      Oorzaak: ~/.ssh stond op 775, en sshd weigert een sleutel in een map die
+                      anderen kunnen wijzigen.
+                    </p>
+                    <p class="message typing"><i></i><i></i><i></i></p>
+                    <div class="message reply">
+                      Ik heb de sectie Oorzaak toegevoegd. <span><b>Notitie gewijzigd</b> · Claude
+                      Opus 5.5 · 1 cent</span>
+                    </div>
+                  </div>
+                  <p class="composer">
+                    <span class="composer-text">Antwoord, of vraag om nog een wijziging…</span>
+                    <span class="composer-send"
+                      ><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg
+                    ></span>
+                  </p>
+                </div>
+              </div>
+              <div class="review">
+                <p id="ai-status" role="status">Notitie gewijzigd · toevoegingen gemarkeerd</p>
+                <button type="button" id="ai-undo">Ongedaan maken</button>
+                <button type="button" id="ai-keep">Behouden</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="playback" id="ai-playback" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+            <span>Pauze</span>
+          </button>
+        </div>
+
+        <ul class="facts">
+          <li>
+            <h3>Optioneel</h3>
+            <p>Ook zonder AI zoekt, kopieert en bewaart DBB je notities.</p>
+          </li>
+          <li>
+            <h3>Met je API-sleutel</h3>
+            <p>
+              Claude, ChatGPT, Gemini, Mistral, DeepSeek of Kimi. De geschatte prijs staat er
+              voordat je verstuurt, de werkelijke prijs onder elk antwoord.
+            </p>
+          </li>
+          <li>
+            <h3>Of op je computer</h3>
+            <p>
+              Met <a href="https://ollama.com">Ollama</a> en een model op je computer is het gratis
+              en gaat er niets over internet.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container split" id="data" aria-labelledby="data-title">
+        <header class="section-head">
+          <h2 id="data-title">Je notities <mark>blijven bij jou.</mark></h2>
+          <p>
+            Ze passen in één bestand, op je computer. DBB werkt zonder account en zonder internet,
+            en verstuurt geen gebruiksstatistieken.
+          </p>
+          <p class="aside">
+            Dit bestand is niet versleuteld: zet er geen wachtwoorden of API-sleutels in.
+          </p>
+        </header>
+
+        <table class="stacked">
+          <caption>Alles wat DBB via internet verstuurt</caption>
+          <thead>
+            <tr>
+              <th scope="col">Wanneer</th>
+              <th scope="col">Wat</th>
+              <th scope="col">Naar wie</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">DBB zoekt naar een update</th>
+              <td data-label="Wat">Niets uit je notities</td>
+              <td data-label="Naar wie">GitHub</td>
+            </tr>
+            <tr>
+              <th scope="row">Je schrijft aan een online AI</th>
+              <td data-label="Wat">
+                De geopende notitie, je types notities, het gesprek en de bestanden die je toevoegt.
+                Bij een nieuwe notitie ook een glimp van de vijf meest verwante
+              </td>
+              <td data-label="Naar wie">De AI die je hebt gekozen</td>
+            </tr>
+            <tr>
+              <th scope="row">Je synchroniseert je computers</th>
+              <td data-label="Wat">Je notities, je favorieten en je toegevoegde bestanden</td>
+              <td data-label="Naar wie">Je eigen server</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section container extras" id="also" aria-labelledby="also-title">
+        <header class="section-head">
+          <h2 id="also-title">DBB kan <mark>ook…</mark></h2>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet terminal">
+                <p class="lights"><i></i><i></i><i></i></p>
+                <p class="prompt">~ % <i class="cmd">
+                  sudo
+                </i> <i class="cmd">certbot</i> <i class="sub">renew</i><b></b></p>
+              </div>
+            </div>
+            <h3>In je terminal schrijven</h3>
+            <p>
+              Op Mac en Windows typt de knop Terminal het commando daar zonder het uit te voeren. Op
+              Linux staat het klaar om te plakken.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app stack">
+                <p class="source-chip"><b class="pdf">PDF</b> cursus-netwerken.pdf</p>
+                <p class="source-chip"><b class="image">PNG</b> osi-schema.png</p>
+                <p class="source-chip"><b class="document">DOCX</b> oefening-routering.docx</p>
+              </div>
+            </div>
+            <h3>Je bestanden toevoegen</h3>
+            <p>
+              Pdf, afbeeldingen, Word of PowerPoint: <span class="whole">zet ze</span> op de notitie
+              neer, één klik toont ze.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <div class="result">
+                  <div class="result-top">
+                    <span class="kind kind-snippet">Cmd</span>
+                    <span class="result-title">Git: de laatste commit ongedaan maken</span>
+                    <svg class="star on" viewBox="0 0 24 24">
+                      <path
+                        d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                      />
+                    </svg>
+                  </div>
+                  <div class="result-snippet">
+                    git reset --soft HEAD~1 · Verwijdert de laatste commit en bewaart de
+                    wijzigingen, klaar voor een nieuwe commit.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <h3>Je favorieten bewaren</h3>
+            <p>De ster legt een notitie apart. Die van de balk toont alleen je favorieten.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app network">
+                <span>Mac</span><span>Windows</span><span>Linux</span>
+                <strong>Je server</strong>
+              </div>
+            </div>
+            <h3>Je computers volgen</h3>
+            <p>
+              Met een kleine eigen server delen ze dezelfde notities. <a href="../server.html">De
+              gids, stap voor stap</a> (in het Engels)
+            </p>
+          </li>
+          <li>
+            <div class="field tile-view glass" aria-hidden="true">
+              <div class="app-shape"><i></i><i></i></div>
+            </div>
+            <h3>Bij je systeem passen</h3>
+            <p>
+              Liquid Glass op macOS&nbsp;26, transparante vensters op Windows en Linux, licht of
+              donker thema, en jouw taal, uit tien.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet menu">
+                <p class="menu-update">Update installeren…</p>
+                <p>Nieuwe notitie</p>
+                <p>Instellingen…</p>
+              </div>
+            </div>
+            <h3>Zichzelf bijwerken</h3>
+            <p>
+              Een oranje stip kondigt elke nieuwe versie aan. DBB installeert die wanneer jij het
+              vraagt.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container" id="install" aria-labelledby="install-title">
+        <header class="section-head">
+          <h2 id="install-title">Mac, Windows of Linux: <mark>kies de jouwe.</mark></h2>
+          <p>
+            DBB heeft geen uitgeverscertificaten voor Apple en Windows, want die kosten geld. Daarom
+            waarschuwen macOS en Windows je de eerste keer dat je het opent, en alleen dan. De
+            <a href="https://github.com/ThomasDlv0/dbb-rs">code is openbaar</a>, je kunt hem lezen.
+          </p>
+          <p class="aside" id="phone-note" hidden>
+            DBB installeer je op een computer. Open deze pagina op de jouwe om het te downloaden.
+          </p>
+        </header>
+
+        <div class="field pale install">
+          <!-- download.js transforme ces trois blocs en onglets. -->
+          <div class="tabs" id="systems" hidden></div>
+
+          <div class="app sheet system" id="mac" data-name="Mac">
+            <div class="get">
+              <h3>Mac</h3>
+              <p>macOS 11 of nieuwer, met Apple-chip of Intel</p>
+              <a
+                class="button"
+                data-asset=".dmg"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
+                >Downloaden voor Mac</a
+              >
+              <p class="file"><span data-file=".dmg">DBB_1.0.0_universal.dmg · 11&nbsp;MB</span></p>
+            </div>
+            <ol>
+              <li>Open het bestand en sleep DBB naar Apps.</li>
+              <li>
+                Open DBB. Als macOS het blokkeert, sluit je de melding en open je
+                <b>Systeeminstellingen</b> → <b>Privacy en beveiliging</b>. Klik helemaal onderaan
+                op <b>Open toch</b>.
+                <details>
+                  <summary>Of met een commando, in Terminal</summary>
+                  <div class="code-block">
+                    <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+                    <button type="button" class="copy-button" data-copy>Kopiëren</button>
+                  </div>
+                </details>
+              </li>
+              <li>Druk op <kbd>⌥</kbd> <kbd>Spatie</kbd>: de balk opent.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="windows" data-name="Windows">
+            <div class="get">
+              <h3>Windows</h3>
+              <p>64-bits pc</p>
+              <a
+                class="button"
+                data-asset="-setup.exe"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
+                >Downloaden voor Windows</a
+              >
+              <p class="file">
+                <span data-file="-setup.exe">DBB_1.0.0_x64-setup.exe · 4,9&nbsp;MB</span>
+              </p>
+            </div>
+            <ol>
+              <li>Open het gedownloade bestand.</li>
+              <li>
+                Als Windows je waarschuwt, klik je op <b>Meer informatie</b> en dan op <b>Toch
+                uitvoeren</b>.
+              </li>
+              <li>Druk op <kbd>Alt</kbd> <kbd>Spatie</kbd>: de balk opent.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="linux" data-name="Linux">
+            <div class="get">
+              <h3>Linux</h3>
+              <p>64-bits pc. De AppImage is makkelijker bij te werken dan de .deb.</p>
+              <a
+                class="button"
+                data-asset=".AppImage"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
+                >Downloaden voor Linux</a
+              >
+              <p class="file">
+                <span data-file=".AppImage">DBB_1.0.0_amd64.AppImage · 86&nbsp;MB</span>
+              </p>
+              <p class="file">
+                <a
+                  data-asset=".deb"
+                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
+                  >De
+                .deb</a> voor Debian en Ubuntu
+              </p>
+            </div>
+            <ol>
+              <li>
+                Maak het bestand uitvoerbaar:
+                <div class="code-block">
+                  <pre tabindex="0"><code><i class="cmd">chmod</i> +x DBB_*.AppImage</code></pre>
+                  <button type="button" class="copy-button" data-copy>Kopiëren</button>
+                </div>
+              </li>
+              <li>Open het.</li>
+              <li>
+                Druk op <kbd>Alt</kbd> <kbd>Spatie</kbd>: de balk opent. Met Wayland blokkeren
+                sommige bureaubladen deze sneltoets: maak er een die <code>dbb</code> uitvoert.
+              </li>
+            </ol>
+          </div>
+        </div>
+        <p class="aside after">
+          Back-ups, AI, verwijderen, problemen oplossen: het staat allemaal in
+          <a href="install.html">de installatiegids</a>.
+        </p>
+      </section>
+
+      <section class="section container split" id="questions" aria-labelledby="questions-title">
+        <header class="section-head">
+          <h2 id="questions-title">Misschien <mark>vraag je je af…</mark></h2>
+        </header>
+
+        <div class="questions">
+          <details>
+            <summary>Wat kost DBB?</summary>
+            <p>
+              Niets, DBB is gratis. Alleen een online AI kost geld, naar gebruik, met je eigen
+              API-sleutel: dat is optioneel.
+            </p>
+          </details>
+          <details>
+            <summary>Is mijn abonnement op ChatGPT of Claude genoeg voor de AI?</summary>
+            <p>
+              Nee. Je hebt een API-sleutel nodig, die naar gebruik wordt afgerekend, los van
+              abonnementen. Of een model op je computer met Ollama, gratis en zonder sleutel.
+            </p>
+          </details>
+          <details>
+            <summary>Waar staan mijn notities precies?</summary>
+            <p>
+              In één bestand, <code>dbb.sqlite3</code>, met je toegevoegde bestanden ernaast, onder
+              hun echte naam.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd><code>~/Library/Application Support/io.github.thomasdlv0.dbb/</code></dd>
+              <dt>Windows</dt>
+              <dd><code>%APPDATA%\io.github.thomasdlv0.dbb\</code></dd>
+              <dt>Linux</dt>
+              <dd><code>~/.local/share/io.github.thomasdlv0.dbb/</code></dd>
+            </dl>
+          </details>
+          <details>
+            <summary>Kan ik dezelfde notities op meerdere computers hebben?</summary>
+            <p>
+              Ja, met een kleine eigen server. <a href="../server.html">De gids</a> (in het Engels)
+              geeft elk commando om hem te installeren. Daarna synchroniseert alles vanzelf. Zonder
+              verbinding werkt DBB zoals altijd en haalt het later de achterstand in.
+            </p>
+          </details>
+          <details>
+            <summary>En als de sneltoets al bezet is?</summary>
+            <p>Kies elke combinatie die je wilt in Instellingen → Algemeen.</p>
+          </details>
+          <details>
+            <summary>Is er een versie voor de telefoon?</summary>
+            <p>Nee. DBB is een desktop-app, in tien talen, voor Mac, Windows en Linux.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="footer-call">
+          <p class="closing">Druk, typ, <mark>het is gekopieerd.</mark></p>
+          <a class="button" href="#install">DBB downloaden</a>
+        </div>
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="#top">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <path
+                  class="brand-tile"
+                  d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+                />
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>Je commando's, je oplossingen en je cursusnotities, één sneltoets ver.</p>
+          </div>
+          <nav aria-labelledby="footer-docs">
+            <h2 id="footer-docs">Documentatie</h2>
+            <ul>
+              <li><a href="install.html">De app installeren</a></li>
+              <li><a href="install.html#shortcuts">Sneltoetsen</a></li>
+              <li><a href="../server.html">De server installeren (Engels)</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="footer-github">
+            <h2 id="footer-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">De code</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/releases">Alle versies</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/issues">Een probleem melden</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <nav class="language-choice" aria-label="Taal">
+            <a href="../de/index.html" lang="de" hreflang="de"
+              ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
+            <a href="../index.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="../es/index.html" lang="es" hreflang="es"
+              ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+            >
+            <a href="../fr/index.html" lang="fr" hreflang="fr"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+            <a href="../it/index.html" lang="it" hreflang="it"
+              ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="index.html" lang="nl" hreflang="nl" aria-current="true"
+              ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="../pl/index.html" lang="pl" hreflang="pl"
+              ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="../pt/index.html" lang="pt" hreflang="pt"
+              ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="../ru/index.html" lang="ru" hreflang="ru"
+              ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="../uk/index.html" lang="uk" hreflang="uk"
+              ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
+          </nav>
+          <p>
+            DBB is gratis en open source, onder de
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT-licentie</a>.
+          </p>
+          <p>Deze pagina is met een AI vertaald. Klinkt een zin verkeerd, <a href="https://github.com/ThomasDlv0/dbb-rs/issues">laat het weten</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

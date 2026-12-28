@@ -87,13 +87,15 @@
     note.replaceChildren(
       `${t("Gratuit", "Free")} · ${needs[system]} · ${size}`,
       document.createElement("br"),
-      `Version ${name.split("_")[1]} · `,
+      `${t("Version", "Version")} ${name.split("_")[1]} · `,
       others,
     );
   }
 
   if (system) {
-    main.textContent = `${t("Télécharger pour", "Download for")} ${$(system).dataset.name}`;
+    main.textContent = t("Télécharger pour {system}", "Download for {system}", {
+      system: $(system).dataset.name,
+    });
     describe();
     // Une version plus récente est arrivée (common.js).
     addEventListener("release", describe);

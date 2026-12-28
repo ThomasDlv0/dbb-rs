@@ -1,0 +1,818 @@
+<!doctype html>
+<!-- Écrit par scripts/languages.py : on change site/install.html ou sa traduction, pas ce fichier. -->
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DBB installeren op Mac, Windows of Linux</title>
+    <meta
+      name="description"
+      content="Elke stap om DBB te installeren: het juiste bestand, de waarschuwing bij de eerste keer openen, je eerste notitie, AI, back-ups en veelvoorkomende problemen."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+    <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/nl/install.html" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/install.html" />
+    <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/install.html" />
+    <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/installer.html" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/install.html" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/install.html" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/install.html" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/install.html" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/install.html" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/install.html" />
+    <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:title" content="DBB installeren op Mac, Windows of Linux" />
+    <meta property="og:description" content="Van de download tot het eerste commando dat je terugvindt." />
+    <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/nl/install.html" />
+    <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="../images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../images/icon-180.png" />
+    <link
+      rel="preload"
+      href="../fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../doc.css" />
+    <script src="../start.js"></script>
+    <script src="../texts.nl.js" defer></script>
+    <script src="../common.js" defer></script>
+    <script src="../doc.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#content">Naar de inhoud</a>
+
+    <header class="topbar">
+      <a class="brand" href="index.html">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Onderdelen">
+        <a href="index.html#notes">Notities</a>
+        <a href="index.html#ai">AI</a>
+        <a href="index.html#data">Je gegevens</a>
+        <a href="index.html#questions">Vragen</a>
+        <a href="install.html" aria-current="true">Gids</a>
+      </nav>
+      <details class="languages">
+        <summary aria-label="Taal: Nederlands">
+          <img src="../images/flag-nl.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Taal">
+          <a href="../de/install.html" lang="de" hreflang="de"
+            ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="../install.html" lang="en" hreflang="en"
+            ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="../es/install.html" lang="es" hreflang="es"
+            ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="../fr/installer.html" lang="fr" hreflang="fr"
+            ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="../it/install.html" lang="it" hreflang="it"
+            ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="install.html" lang="nl" hreflang="nl" aria-current="true"
+            ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="../pl/install.html" lang="pl" hreflang="pl"
+            ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="../pt/install.html" lang="pt" hreflang="pt"
+            ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="../ru/install.html" lang="ru" hreflang="ru"
+            ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="../uk/install.html" lang="uk" hreflang="uk"
+            ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
+      <a class="button small" href="index.html#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span>Downloaden</span>
+      </a>
+    </header>
+
+    <div class="field doc-head">
+      <div class="container">
+        <h1>De app <mark>installeren</mark></h1>
+        <p>Van de download tot het eerste commando dat je terugvindt, op Mac, Windows of Linux.</p>
+        <nav class="doc-tabs" aria-label="Documentatie">
+          <a href="install.html" aria-current="page">De app installeren</a>
+          <a href="../server.html">Synchroniseren met je eigen server (in het Engels)</a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="container doc">
+      <details class="toc" open>
+        <summary>Op deze pagina</summary>
+        <nav aria-label="Op deze pagina">
+          <p>Installeren</p>
+          <a href="#file">Kies je bestand</a>
+          <a href="#mac">Op de Mac</a>
+          <a href="#windows">Op Windows</a>
+          <a href="#linux">Op Linux</a>
+          <p>Beginnen</p>
+          <a href="#first-note">Je eerste notitie</a>
+          <a href="#settings">DBB instellen</a>
+          <a href="#ai">Een AI koppelen</a>
+          <a href="#shortcuts">Sneltoetsen</a>
+          <p>Dagelijks gebruik</p>
+          <a href="#updates">Bijwerken</a>
+          <a href="#back-up">Een back-up van je notities</a>
+          <a href="#uninstall">Verwijderen</a>
+          <a href="#troubleshooting">Problemen oplossen</a>
+        </nav>
+      </details>
+
+      <main id="content">
+        <section id="file">
+          <h2>Kies je bestand</h2>
+          <p>
+            Neem het bestand voor jouw systeem. De links leiden altijd naar de nieuwste versie,
+            uitgebracht op
+            <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest">GitHub</a>.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">Systeem</th>
+                <th scope="col">Je hebt nodig</th>
+                <th scope="col">Bestand</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Mac</th>
+                <td data-label="Je hebt nodig">macOS 11 of nieuwer, met Apple-chip of Intel</td>
+                <td data-label="Bestand">
+                  <a
+                    data-asset=".dmg"
+                    data-file=".dmg"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
+                    >DBB_1.0.0_universal.dmg · 11&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Windows</th>
+                <td data-label="Je hebt nodig">Een 64-bits pc</td>
+                <td data-label="Bestand">
+                  <a
+                    data-asset="-setup.exe"
+                    data-file="-setup.exe"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
+                    >DBB_1.0.0_x64-setup.exe · 4,9&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, AppImage</th>
+                <td data-label="Je hebt nodig">
+                  Een 64-bits pc en een distributie uit 2022 of later
+                </td>
+                <td data-label="Bestand">
+                  <a
+                    data-asset=".AppImage"
+                    data-file=".AppImage"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
+                    >DBB_1.0.0_amd64.AppImage · 86&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, .deb</th>
+                <td data-label="Je hebt nodig">
+                  Een 64-bits pc, met minstens Debian 12 of Ubuntu 22.04
+                </td>
+                <td data-label="Bestand">
+                  <a
+                    data-asset=".deb"
+                    data-file=".deb"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
+                    >DBB_1.0.0_amd64.deb · 7,5&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="callout">
+            <b>Waarom je systeem argwanend is.</b> Apple en Microsoft laten uitgevers van apps
+            betalen voor een certificaat, en DBB heeft er geen. Daarom tonen macOS en Windows een
+            waarschuwing bij de eerste keer openen. Je klikt er één keer doorheen, en dat is alles.
+          </p>
+        </section>
+
+        <section id="mac">
+          <h2>Op de Mac</h2>
+          <ol class="walk">
+            <li>Open het bestand <code>.dmg</code> en sleep DBB naar Apps.</li>
+            <li>
+              Open DBB vanuit Apps. macOS blokkeert het: klik op <b>Gereed</b>, en zeker niet op
+              “Verplaats naar prullenmand”.
+            </li>
+            <li>
+              Open <b>Systeeminstellingen</b> → <b>Privacy en beveiliging</b>. Scrol helemaal naar
+              beneden, klik op <b>Open toch</b> en bevestig.
+            </li>
+            <li>
+              De zoekbalk opent. Vanaf nu haalt <kbd>⌥</kbd> <kbd>Spatie</kbd> hem terug vanuit elke
+              app.
+            </li>
+          </ol>
+          <p>
+            Je ziet DBB niet in het Dock: het pictogram staat in de menubalk, rechtsboven op het
+            scherm.
+          </p>
+
+          <h3>Sneller, met Terminal</h3>
+          <p>
+            Dit commando vervangt stap 2 en 3. Het verwijdert de markering “van internet gedownload”
+            die macOS controleert wanneer je een app voor het eerst opent.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In Terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+          </div>
+
+          <h3>Wat macOS je daarna kan vragen</h3>
+          <ul>
+            <li>
+              <b>Toegang tot de sleutelhanger</b>, als je AI of synchronisatie gebruikt: DBB bewaart
+              je sleutels daar. Kies <b>Sta altijd toe</b>. De vraag komt na elke update terug, want
+              zonder certificaat ziet macOS elke versie als een nieuwe app.
+            </li>
+            <li>
+              <b>Besturing van Terminal</b>, de eerste keer dat je op de knop “Terminal” van een
+              commando klikt. Sta het toe: zo kan DBB het in je venster typen.
+            </li>
+          </ul>
+          <p>
+            Op macOS 12 of ouder staat de knop <b>Open toch</b> in <b>Systeemvoorkeuren</b> →
+            <b>Beveiliging en privacy</b>.
+          </p>
+        </section>
+
+        <section id="windows">
+          <h2>Op Windows</h2>
+          <ol class="walk">
+            <li>Open het bestand <code>-setup.exe</code>.</li>
+            <li>
+              Windows toont “Windows heeft uw pc beschermd”. Klik op <b>Meer informatie</b> en dan
+              op <b>Toch uitvoeren</b>.
+            </li>
+            <li>
+              Volg het installatieprogramma. Ontbreekt WebView2, het onderdeel van Microsoft dat de
+              interface toont, dan wordt het gedownload.
+            </li>
+            <li>
+              Druk op <kbd>Alt</kbd> <kbd>Spatie</kbd>: de balk opent, in welke app je ook bent.
+            </li>
+          </ol>
+          <p>
+            Het pictogram van DBB staat bij de klok, in het systeemvak. Windows verbergt het vaak
+            achter het pijltje <b>^</b>: sleep het naast de klok om het in het zicht te houden, want
+            het kondigt de updates aan.
+          </p>
+        </section>
+
+        <section id="linux">
+          <h2>Op Linux</h2>
+          <h3>Met de AppImage, het makkelijkst bij te houden</h3>
+          <p>
+            Verplaats het bestand eerst naar een map waar het blijft staan: DBB vervangt het zelf
+            bij elke update. Wijzig <code>~/Downloads</code> als je map anders heet.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>mkdir -p ~/Applications
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
+chmod +x ~/Applications/DBB.AppImage
+~/Applications/DBB.AppImage</code></pre>
+          </div>
+          <p>
+            Als de terminal <code>No suitable fusermount binary found</code> antwoordt, ontbreekt er
+            een klein systeemprogramma:
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Debian en Ubuntu <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>sudo apt install fuse3</code></pre>
+          </div>
+
+          <h3>Met de .deb, voor Debian en Ubuntu</h3>
+          <div class="code-block">
+            <div class="code-head">
+              In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>cd ~/Downloads
+sudo apt install ./<span data-filename=".deb">DBB_1.0.0_amd64.deb</span></code></pre>
+          </div>
+          <p>
+            DBB verschijnt bij je toepassingen, en het commando <code>dbb</code> start het. Met dit
+            pakket vraagt elke update om je wachtwoord.
+          </p>
+
+          <h3>Als de sneltoets niet reageert (Wayland)</h3>
+          <p>
+            <kbd>Alt</kbd> <kbd>Spatie</kbd> opent de balk. Met Wayland laten sommige bureaubladen
+            apps geen eigen sneltoetsen instellen. Maak de sneltoets dan in de instellingen van je
+            bureaublad, met een van deze commando's. Als DBB al draait, openen ze het juiste
+            venster.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Commando</th>
+                <th scope="col">Wat het opent</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>dbb</code></td>
+                <td>de zoekbalk</td>
+              </tr>
+              <tr>
+                <td><code>dbb --new</code></td>
+                <td>een nieuwe notitie</td>
+              </tr>
+              <tr>
+                <td><code>dbb --settings</code></td>
+                <td>de instellingen</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Met de AppImage vervang je <code>dbb</code> door het volledige pad, bijvoorbeeld
+            <code>/home/alex/Applications/DBB.AppImage</code>.
+          </p>
+        </section>
+
+        <section id="first-note">
+          <h2>Je eerste notitie</h2>
+          <ol class="walk">
+            <li>
+              Open de balk met <kbd data-key="alt">⌥</kbd> <kbd>Spatie</kbd> (<kbd>Alt</kbd>
+              <kbd>Spatie</kbd> op Windows en Linux).
+            </li>
+            <li>
+              Typ wat je wilt noteren, bijvoorbeeld “DNS-cache legen”. Er is nog niets wat erop
+              lijkt: <kbd>Enter</kbd> maakt een notitie met deze titel.
+            </li>
+            <li>Kies het type “Commando” en schrijf het jouwe in het blok dat er al staat.</li>
+            <li>
+              Sla op met <kbd>⌘</kbd> <kbd>S</kbd> op de Mac, elders met <kbd>Ctrl</kbd>
+              <kbd>S</kbd>. De zoekbalk komt terug.
+            </li>
+            <li>
+              Typ de volgende keer “dns” en druk op <kbd>Enter</kbd>: je commando is gekopieerd.
+            </li>
+          </ol>
+          <p>
+            Notities schrijf je in Markdown: <code>## Kop</code>, <code>**vet**</code>, <code>-
+            lijst</code>. Je kunt een pdf, een afbeelding of een Word-document op een notitie
+            neerzetten: het blijft er onderaan bij, en één klik toont het.
+          </p>
+        </section>
+
+        <section id="settings">
+          <h2>DBB instellen</h2>
+          <p>
+            Open de instellingen vanuit de balk, met <kbd>⌘</kbd> <kbd>,</kbd> op de Mac of
+            <kbd>Ctrl</kbd> <kbd>,</kbd> elders. Het pictogram van DBB brengt je er ook.
+          </p>
+          <dl class="terms">
+            <dt>De sneltoets wijzigen</dt>
+            <dd>
+              Tabblad <b>Algemeen</b>. Kies een van de voorgestelde combinaties of neem je eigen op.
+              Gebeurt er niets als je hem indrukt, dan houdt een andere app hem voor zichzelf.
+            </dd>
+            <dt>De taal wijzigen</dt>
+            <dd>
+              Tabblad <b>Algemeen</b>. DBB volgt de taal van je computer, uit tien. Je kunt er ook
+              een kiezen. Je notities worden nooit vertaald.
+            </dd>
+            <dt>DBB openen bij het opstarten van de computer</dt>
+            <dd>Tabblad <b>Algemeen</b>, “DBB openen bij het inloggen”.</dd>
+            <dt>Het uiterlijk wijzigen</dt>
+            <dd>
+              Tabblad <b>Weergave</b>. Liquid Glass op macOS&nbsp;26, matglas op oudere versies van
+              macOS, transparantie van 0 tot 100% op Windows en Linux. Het lichte of donkere thema
+              volgt je systeem.
+            </dd>
+            <dt>De types notities aanpassen</dt>
+            <dd>
+              Tabblad <b>Notities</b>. Wijzig hun naam, kleur en sjabloon, en sleep ze in de
+              volgorde die je wilt. Een nieuwe notitie begint met het eerste.
+            </dd>
+          </dl>
+        </section>
+
+        <section id="ai">
+          <h2>Een AI koppelen</h2>
+          <p>
+            Het is optioneel. Kies in het tabblad <b>AI-assistent</b> de jouwe en plak de sleutel.
+            DBB bewaart hem in de sleutelhanger van je systeem, nooit bij je notities.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">AI</th>
+                <th scope="col">Waar je je sleutel maakt</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Claude</td>
+                <td><a href="https://platform.claude.com/settings/keys">platform.claude.com</a></td>
+              </tr>
+              <tr>
+                <td>ChatGPT</td>
+                <td><a href="https://platform.openai.com/api-keys">platform.openai.com</a></td>
+              </tr>
+              <tr>
+                <td>Gemini</td>
+                <td><a href="https://aistudio.google.com/api-keys">aistudio.google.com</a></td>
+              </tr>
+              <tr>
+                <td>Mistral</td>
+                <td><a href="https://console.mistral.ai/api-keys">console.mistral.ai</a></td>
+              </tr>
+              <tr>
+                <td>DeepSeek</td>
+                <td><a href="https://platform.deepseek.com/api_keys">platform.deepseek.com</a></td>
+              </tr>
+              <tr>
+                <td>Kimi</td>
+                <td><a href="https://platform.kimi.ai/console/api-keys">platform.kimi.ai</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Een API-sleutel wordt naar gebruik afgerekend, los van abonnementen. DBB toont de
+            geschatte prijs voordat je verstuurt, en daarna de werkelijke prijs onder elk antwoord.
+          </p>
+
+          <h3>Zonder sleutel, op je computer</h3>
+          <p>
+            Installeer <a href="https://ollama.com/download">Ollama</a>, download een model en kies
+            Ollama in hetzelfde tabblad. Het is gratis, en er gaat niets over internet.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>ollama pull gemma4</code></pre>
+          </div>
+        </section>
+
+        <section id="shortcuts">
+          <h2>Sneltoetsen</h2>
+          <p><kbd>⌘</kbd> op de Mac, <kbd>Ctrl</kbd> op Windows en Linux.</p>
+          <h3>In de zoekbalk</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Toetsen</th>
+                <th scope="col">Actie</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>↑</kbd> <kbd>↓</kbd></td>
+                <td>een notitie kiezen</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd></td>
+                <td>het commando kopiëren, of de notitie openen als er geen in staat</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></td>
+                <td>de notitie bewerken</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>N</kbd></td>
+                <td>nieuwe notitie</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>D</kbd></td>
+                <td>de notitie aan je favorieten toevoegen, of eruit verwijderen</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>F</kbd></td>
+                <td>je favorieten tonen, of alle notities</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>,</kbd></td>
+                <td>de instellingen openen</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>de zoekopdracht wissen, dan de favorieten verlaten, dan sluiten</td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>In de editor</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Toetsen</th>
+                <th scope="col">Actie</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>S</kbd></td>
+                <td>opslaan</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></td>
+                <td>opslaan en sluiten</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>P</kbd></td>
+                <td>wisselen tussen schrijven en voorbeeld</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>J</kbd></td>
+                <td>het gesprek met de AI openen of sluiten</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>het gesprek sluiten, dan de notitie</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="updates">
+          <h2>Bijwerken</h2>
+          <p>
+            DBB zoekt bij het opstarten en daarna elke zes uur naar een nieuwe versie. Als er een
+            is, verschijnt er een oranje stip op het pictogram.
+          </p>
+          <ol class="walk">
+            <li>Klik op het pictogram van DBB en dan op <b>Update installeren</b>.</li>
+            <li>
+              DBB downloadt en installeert de update en start opnieuw. Je notities blijven waar ze
+              zijn.
+            </li>
+          </ol>
+          <p>
+            Elke versie is ondertekend: DBB weigert een bestand dat niet door het project is
+            uitgebracht. Zelf controleren doe je in het tabblad <b>Updates</b> van de instellingen.
+          </p>
+        </section>
+
+        <section id="back-up">
+          <h2>Een back-up van je notities</h2>
+          <p>
+            Ze staan in één map, met hun toegevoegde bestanden. In het menu van het pictogram opent
+            <b>Toon de database met notities</b> die map. Om een kopie te bewaren, kies je <b>Stop
+            DBB</b> in hetzelfde menu en kopieer je de map.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, in Terminal
+              <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Windows, in PowerShell
+              <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Linux, in een terminal
+              <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
+          </div>
+          <p class="callout">
+            <b>Deze map is niet versleuteld.</b> Zet geen wachtwoorden of API-sleutels in je
+            notities, en bewaar de kopie op een veilige plek.
+          </p>
+
+          <h3>Verhuizen naar een andere computer</h3>
+          <ol class="walk">
+            <li>Installeer DBB op de nieuwe computer, open het één keer en sluit het af.</li>
+            <li>
+              Vervang de map door je kopie, op dezelfde plek en met dezelfde naam,
+              <code>io.github.thomasdlv0.dbb</code>.
+            </li>
+            <li>
+              Open DBB opnieuw: je notities staan er. Je API-sleutels gaan niet mee, die stonden in
+              de sleutelhanger van de oude computer: voeg ze opnieuw toe in <b>AI-assistent</b>.
+            </li>
+          </ol>
+          <p>
+            Wil je altijd dezelfde notities op meerdere computers, gebruik dan liever
+            <a href="../server.html">een eigen server</a> (gids in het Engels).
+          </p>
+        </section>
+
+        <section id="uninstall">
+          <h2>Verwijderen</h2>
+          <p>
+            Zet eerst “DBB openen bij het inloggen” uit, als je het had aangezet, en sluit DBB dan
+            af via het pictogram.
+          </p>
+          <dl class="terms">
+            <dt>Mac</dt>
+            <dd>Verplaats DBB van Apps naar de prullenmand.</dd>
+            <dt>Windows</dt>
+            <dd>
+              <b>Instellingen</b> → <b>Apps</b> → <b>Geïnstalleerde apps</b>, en verwijder DBB.
+            </dd>
+            <dt>Linux</dt>
+            <dd>
+              Verwijder het AppImage-bestand, of voer <code>sudo apt remove dbb</code> uit als je de
+              .deb had gekozen.
+            </dd>
+          </dl>
+          <p>
+            Je notities blijven op de computer: als je DBB opnieuw installeert, vind je ze daar
+            terug. Wil je ze ook verwijderen, wis dan de map <code>io.github.thomasdlv0.dbb</code>
+            die <a href="#back-up">hierboven</a> staat. Dit kan niet ongedaan worden gemaakt.
+          </p>
+          <p>Op de Mac blijven je sleutels in de sleutelhanger. Dit commando verwijdert ze:</p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, in Terminal
+              <button type="button" class="copy-button" data-copy>Kopiëren</button>
+            </div>
+            <pre tabindex="0"><code>security delete-generic-password -s io.github.thomasdlv0.dbb</code></pre>
+          </div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Problemen oplossen</h2>
+          <div class="questions">
+            <details>
+              <summary>De sneltoets opent niets</summary>
+              <p>
+                Controleer of het pictogram van DBB er is: zo niet, open de app dan opnieuw. Wijzig
+                daarna de combinatie in <b>Instellingen</b> → <b>Algemeen</b>, misschien gebruikt
+                een andere app dezelfde. Op Linux met Wayland <a href="#linux">maak je de sneltoets
+                in je bureaublad</a>.
+              </p>
+            </details>
+            <details>
+              <summary>macOS vraagt na een update opnieuw om toegang tot de sleutelhanger</summary>
+              <p>
+                Dat is normaal: DBB heeft geen Apple-certificaat, dus macOS houdt elke versie voor
+                een nieuwe app. Kies <b>Sta altijd toe</b>.
+              </p>
+            </details>
+            <details>
+              <summary>
+                “De sleutelhanger van het systeem kan niet worden geopend”, op Linux
+              </summary>
+              <p>
+                DBB bewaart je sleutels in de sleutelhanger van het bureaublad. GNOME en KDE hebben
+                er een. Installeer op een lichter bureaublad <code>gnome-keyring</code>, en log dan
+                uit en weer in.
+              </p>
+            </details>
+            <details>
+              <summary>De vervaging is niet te zien</summary>
+              <p>
+                Zet op Windows “Transparantie-effecten” aan in <b>Instellingen</b> → <b>Persoonlijke
+                instellingen</b> → <b>Kleuren</b>. Windows zet de vervaging ook uit bij
+                batterijbesparing en wanneer het venster niet op de voorgrond staat. Op Linux hoort
+                ze bij het bureaublad: een app kan haar niet aanzetten.
+              </p>
+            </details>
+            <details>
+              <summary>Ollama antwoordt niet</summary>
+              <p>
+                Controleer of het draait. Draait het op een andere computer in je netwerk, vul dan
+                het adres in bij <b>Instellingen</b> → <b>AI-assistent</b>.
+              </p>
+            </details>
+            <details>
+              <summary>Iets anders</summary>
+              <p>
+                Beschrijf op <a href="https://github.com/ThomasDlv0/dbb-rs/issues">GitHub</a> wat er
+                gebeurt, met je systeem en je versie van DBB. Die vind je in <b>Instellingen</b> →
+                <b>Updates</b>.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <p class="next">
+          Verder: <a href="../server.html">dezelfde notities op al je computers</a> (in het Engels)
+        </p>
+      </main>
+    </div>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="index.html">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>Je commando's, je oplossingen en je cursusnotities, één sneltoets ver.</p>
+          </div>
+          <nav aria-labelledby="footer-docs">
+            <h2 id="footer-docs">Documentatie</h2>
+            <ul>
+              <li><a href="install.html" aria-current="page">De app installeren</a></li>
+              <li><a href="install.html#shortcuts">Sneltoetsen</a></li>
+              <li><a href="../server.html">De server installeren (Engels)</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="footer-github">
+            <h2 id="footer-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">De code</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/releases">Alle versies</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/issues">Een probleem melden</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <nav class="language-choice" aria-label="Taal">
+            <a href="../de/install.html" lang="de" hreflang="de"
+              ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
+            <a href="../install.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="../es/install.html" lang="es" hreflang="es"
+              ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+            >
+            <a href="../fr/installer.html" lang="fr" hreflang="fr"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+            <a href="../it/install.html" lang="it" hreflang="it"
+              ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="install.html" lang="nl" hreflang="nl" aria-current="true"
+              ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="../pl/install.html" lang="pl" hreflang="pl"
+              ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="../pt/install.html" lang="pt" hreflang="pt"
+              ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="../ru/install.html" lang="ru" hreflang="ru"
+              ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="../uk/install.html" lang="uk" hreflang="uk"
+              ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
+          </nav>
+          <p>
+            DBB is gratis en open source, onder de
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT-licentie</a>.
+          </p>
+          <p>Deze pagina is met een AI vertaald. Klinkt een zin verkeerd, <a href="https://github.com/ThomasDlv0/dbb-rs/issues">laat het weten</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -123,6 +123,11 @@
   }
 }
 
+/* Il manque à la police du site des lettres du polonais, et tout l'alphabet cyrillique. */
+:root:is(:lang(pl), :lang(ru), :lang(uk)) {
+  --font: var(--font-app);
+}
+
 *,
 *::before,
 *::after {
@@ -272,14 +277,14 @@ h1,
   white-space: nowrap;
 }
 
-/* Un passage surligné, comme les mots trouvés dans la recherche. */
+/* Un passage surligné, comme les mots trouvés dans la recherche. D'un bloc, il passe à la ligne en
+   entier : il ne se coupe que s'il est plus large que la page. */
 h1 mark,
 h2 mark,
 .closing mark {
   display: inline-block;
   padding: 0 0.12em 0.04em;
   line-height: 1;
-  white-space: nowrap;
   color: var(--on-highlight);
   background: var(--highlight);
   border-radius: 0.16em;
@@ -464,33 +469,95 @@ h3 {
   text-decoration: underline;
 }
 
-/* Les langues : un drapeau rond chacune. Un anneau entoure celle de la page. */
-.topbar .languages {
-  gap: 0;
+/* Les langues : le drapeau de celle de la page ouvre la liste. */
+.languages {
+  position: relative;
 }
 
-.topbar .languages a {
-  justify-content: center;
-  width: 44px;
-  padding: 0;
+.languages summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  list-style: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background-color var(--fast);
 }
 
-/* L'anneau est une bordure : il laisse voir la barre entre lui et le drapeau. */
-.languages img {
-  width: 30px;
-  height: 30px;
-  padding: 2px;
-  border: 2px solid transparent;
+.languages summary::-webkit-details-marker {
+  display: none;
+}
+
+.languages summary:hover,
+.languages[open] summary {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.languages summary img {
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  transition: border-color var(--fast);
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
-.languages a:hover img {
-  border-color: rgb(255 255 255 / 0.55);
+.languages summary svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--fast);
 }
 
-.languages [aria-current] img {
-  border-color: #ffffff;
+.languages[open] summary svg {
+  transform: rotate(180deg);
+}
+
+/* Cinq langues par colonne. */
+.topbar .languages nav {
+  position: absolute;
+  top: calc(100% + 16px);
+  right: 0;
+  display: grid;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(152px, 1fr);
+  gap: 2px 4px;
+  max-height: calc(100vh - 124px);
+  padding: 8px;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.languages nav a {
+  gap: 10px;
+  padding: 0 16px 0 12px;
+  border-radius: 16px;
+}
+
+.topbar .languages nav a:hover {
+  text-decoration: none;
+  background: var(--bg-hover);
+}
+
+.topbar .languages nav [aria-current] {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.languages nav img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.16);
 }
 
 /* L'icône remplace le mot sur un petit écran. */
@@ -2148,12 +2215,12 @@ td:last-child {
 }
 
 /* Le même choix que dans les Réglages de l'app : un drapeau, un nom, et la langue de la page en relief. */
+/* Les dix langues, cinq par ligne, au-dessus de la licence. */
 .language-choice {
-  display: flex;
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  padding: 4px;
-  background: rgb(0 0 0 / 0.2);
-  border-radius: var(--radius-full);
 }
 
 .language-choice a {
@@ -2246,8 +2313,12 @@ td:last-child {
 
 /* Il reste la doc dans la barre : les autres rubriques sont sur la page. */
 @media (max-width: 860px) {
-  .topbar nav:not(.languages) a:not(:last-child) {
+  .topbar > nav a:not(:last-child) {
     display: none;
+  }
+
+  .language-choice {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -2264,8 +2335,19 @@ td:last-child {
     transform: none;
   }
 
-  .topbar nav:not(.languages) {
+  .topbar > nav {
     margin-left: auto;
+  }
+
+  /* La liste prend la largeur de la barre. */
+  .topbar .languages {
+    position: static;
+  }
+
+  .topbar .languages nav {
+    top: calc(100% + 8px);
+    left: 0;
+    grid-auto-columns: minmax(0, 1fr);
   }
 
   .field:not(.tile-view) {
@@ -2463,11 +2545,11 @@ td:last-child {
   .stacked td::before {
     font-weight: 500;
     color: var(--text-muted);
-    content: attr(data-label) " : ";
+    content: attr(data-label) ": ";
   }
 
-  .stacked:lang(en) td::before {
-    content: attr(data-label) ": ";
+  .stacked:lang(fr) td::before {
+    content: attr(data-label) " : ";
   }
 
   .site-footer {
@@ -2494,26 +2576,24 @@ td:last-child {
     grid-column: 1 / -1;
   }
 
-  /* La langue d'abord : c'est elle qu'on vient chercher ici. */
   .footer-end {
-    flex-direction: column-reverse;
-    align-items: flex-start;
     margin-top: 32px;
   }
 }
 
-/* Un téléphone : le drapeau de l'autre langue, et une icône pour télécharger. */
+/* Un téléphone : une icône pour télécharger. */
 @media (max-width: 480px) {
   .topbar {
     gap: 8px;
   }
 
-  .topbar .languages [aria-current] {
-    display: none;
+  .topbar > nav a {
+    padding: 0 8px;
   }
 
-  .topbar nav:not(.languages) a {
-    padding: 0 8px;
+  .languages summary {
+    gap: 2px;
+    padding: 0 6px;
   }
 
   .topbar .button {

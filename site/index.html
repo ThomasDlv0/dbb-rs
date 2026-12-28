@@ -17,7 +17,15 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
     <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="nl_NL" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="uk_UA" />
     <meta property="og:title" content="DBB: stop looking up your commands" />
     <meta
       property="og:description"
@@ -26,8 +34,16 @@
     <meta name="twitter:card" content="summary_large_image" />
     <!-- L'adresse complète est obligatoire ici : à changer dans toutes les pages si le site déménage. -->
     <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/" />
     <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/" />
     <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/" />
     <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/" />
     <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/" />
     <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
@@ -40,14 +56,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css" />
-    <script>
-      // Sans JavaScript, la page montre tout d'emblée : la démo déjà remplie, les trois systèmes.
-      document.documentElement.classList.add("js");
-      // Le visiteur a choisi l'autre langue (common.js) : il la retrouve en revenant.
-      try {
-        if (localStorage.getItem("dbb-language") === "fr") location.replace("fr/index.html");
-      } catch {}
-    </script>
+    <script src="start.js"></script>
     <script src="common.js" defer></script>
     <script src="sample-notes.en.js" defer></script>
     <script src="demo.js" defer></script>
@@ -76,14 +85,44 @@
         <a href="#questions">Questions</a>
         <a href="install.html">Docs</a>
       </nav>
-      <nav class="languages" aria-label="Language">
-        <a href="index.html" lang="en" hreflang="en" title="English" aria-current="true"
-          ><img src="images/flag-en.svg" width="22" height="22" alt="English"
-        /></a>
-        <a href="fr/index.html" lang="fr" hreflang="fr" title="Français"
-          ><img src="images/flag-fr.svg" width="22" height="22" alt="Français"
-        /></a>
-      </nav>
+      <details class="languages">
+        <summary aria-label="Language: English">
+          <img src="images/flag-en.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Language">
+          <a href="de/index.html" lang="de" hreflang="de"
+            ><img src="images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="index.html" lang="en" hreflang="en" aria-current="true"
+            ><img src="images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="es/index.html" lang="es" hreflang="es"
+            ><img src="images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="fr/index.html" lang="fr" hreflang="fr"
+            ><img src="images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="it/index.html" lang="it" hreflang="it"
+            ><img src="images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="nl/index.html" lang="nl" hreflang="nl"
+            ><img src="images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="pl/index.html" lang="pl" hreflang="pl"
+            ><img src="images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="pt/index.html" lang="pt" hreflang="pt"
+            ><img src="images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="ru/index.html" lang="ru" hreflang="ru"
+            ><img src="images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="uk/index.html" lang="uk" hreflang="uk"
+            ><img src="images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
       <a class="button small" href="#install">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
         <span>Download</span>
@@ -576,7 +615,7 @@
             <h3>Match your system</h3>
             <p>
               Liquid Glass on macOS&nbsp;26, transparent windows on Windows and Linux, light or dark
-              theme, in English or in French.
+              theme, and your language, among ten.
             </p>
           </li>
           <li>
@@ -617,10 +656,10 @@
               <a
                 class="button"
                 data-asset=".dmg"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.6.2/DBB_0.6.2_universal.dmg"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
                 >Download for Mac</a
               >
-              <p class="file"><span data-file=".dmg">DBB_0.6.2_universal.dmg · 11&nbsp;MB</span></p>
+              <p class="file"><span data-file=".dmg">DBB_1.0.0_universal.dmg · 11&nbsp;MB</span></p>
             </div>
             <ol>
               <li>Open the file and drag DBB into Applications.</li>
@@ -646,11 +685,11 @@
               <a
                 class="button"
                 data-asset="-setup.exe"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.6.2/DBB_0.6.2_x64-setup.exe"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
                 >Download for Windows</a
               >
               <p class="file">
-                <span data-file="-setup.exe">DBB_0.6.2_x64-setup.exe · 4.7&nbsp;MB</span>
+                <span data-file="-setup.exe">DBB_1.0.0_x64-setup.exe · 4.9&nbsp;MB</span>
               </p>
             </div>
             <ol>
@@ -667,16 +706,16 @@
               <a
                 class="button"
                 data-asset=".AppImage"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.6.2/DBB_0.6.2_amd64.AppImage"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
                 >Download for Linux</a
               >
               <p class="file">
-                <span data-file=".AppImage">DBB_0.6.2_amd64.AppImage · 85&nbsp;MB</span>
+                <span data-file=".AppImage">DBB_1.0.0_amd64.AppImage · 86&nbsp;MB</span>
               </p>
               <p class="file">
                 <a
                   data-asset=".deb"
-                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v0.6.2/DBB_0.6.2_amd64.deb"
+                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
                   >The .deb</a
                 >
                 for Debian and Ubuntu
@@ -753,7 +792,7 @@
           </details>
           <details>
             <summary>Is there a phone version?</summary>
-            <p>No. DBB is a desktop app, in English and in French, for Mac, Windows and Linux.</p>
+            <p>No. DBB is a desktop app, in ten languages, for Mac, Windows and Linux.</p>
           </details>
         </div>
       </section>
@@ -798,18 +837,42 @@
           </nav>
         </div>
         <div class="footer-end">
-          <p>
-            DBB is free and open source, under the
-            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT license</a>.
-          </p>
           <nav class="language-choice" aria-label="Language">
+            <a href="de/index.html" lang="de" hreflang="de"
+              ><img src="images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
             <a href="index.html" lang="en" hreflang="en" aria-current="true"
               ><img src="images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="es/index.html" lang="es" hreflang="es"
+              ><img src="images/flag-es.svg" width="22" height="22" alt="" />Español</a
             >
             <a href="fr/index.html" lang="fr" hreflang="fr"
               ><img src="images/flag-fr.svg" width="22" height="22" alt="" />Français</a
             >
+            <a href="it/index.html" lang="it" hreflang="it"
+              ><img src="images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="nl/index.html" lang="nl" hreflang="nl"
+              ><img src="images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="pl/index.html" lang="pl" hreflang="pl"
+              ><img src="images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="pt/index.html" lang="pt" hreflang="pt"
+              ><img src="images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="ru/index.html" lang="ru" hreflang="ru"
+              ><img src="images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="uk/index.html" lang="uk" hreflang="uk"
+              ><img src="images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
           </nav>
+          <p>
+            DBB is free and open source, under the
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT license</a>.
+          </p>
         </div>
       </div>
     </footer>

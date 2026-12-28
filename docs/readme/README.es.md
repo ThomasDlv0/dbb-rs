@@ -1,0 +1,258 @@
+<!-- Écrit par scripts/languages.py : on change README.md ou sa traduction, pas ce fichier. -->
+
+<p align="center">
+  <img src="../../assets/icon.svg" width="130" alt="Logotipo de DBB: una barra de búsqueda y su panel">
+</p>
+
+<h1 align="center">DBB</h1>
+
+<p align="center">
+  <strong>Tus comandos, tus soluciones y tus apuntes, a un atajo de teclado.</strong><br>
+  Una aplicación de escritorio en diez idiomas, para macOS, Windows y Linux.
+</p>
+
+<p align="center">
+  <a href="README.de.md"><img src="../../site/images/flag-de.svg" width="20" align="absmiddle" alt=""> Deutsch</a>
+  &nbsp;·&nbsp;
+  <a href="../../README.md"><img src="../../site/images/flag-en.svg" width="20" align="absmiddle" alt=""> English</a>
+  &nbsp;·&nbsp;
+  <img src="../../site/images/flag-es.svg" width="20" align="absmiddle" alt=""> <strong>Español</strong>
+  &nbsp;·&nbsp;
+  <a href="../../README.fr.md"><img src="../../site/images/flag-fr.svg" width="20" align="absmiddle" alt=""> Français</a>
+  &nbsp;·&nbsp;
+  <a href="README.it.md"><img src="../../site/images/flag-it.svg" width="20" align="absmiddle" alt=""> Italiano</a>
+  &nbsp;·&nbsp;
+  <a href="README.nl.md"><img src="../../site/images/flag-nl.svg" width="20" align="absmiddle" alt=""> Nederlands</a>
+  &nbsp;·&nbsp;
+  <a href="README.pl.md"><img src="../../site/images/flag-pl.svg" width="20" align="absmiddle" alt=""> Polski</a>
+  &nbsp;·&nbsp;
+  <a href="README.pt.md"><img src="../../site/images/flag-pt.svg" width="20" align="absmiddle" alt=""> Português</a>
+  &nbsp;·&nbsp;
+  <a href="README.ru.md"><img src="../../site/images/flag-ru.svg" width="20" align="absmiddle" alt=""> Русский</a>
+  &nbsp;·&nbsp;
+  <a href="README.uk.md"><img src="../../site/images/flag-uk.svg" width="20" align="absmiddle" alt=""> Українська</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest"><strong>Descargar</strong></a> ·
+  <a href="https://thomasdlv0.github.io/dbb-rs/es/">Sitio web</a> ·
+  <a href="#dbb-en-imágenes">Demos</a> ·
+  <a href="#qué-sabe-hacer-dbb">Funciones</a> ·
+  <a href="#atajos-de-teclado">Atajos</a> ·
+  <a href="#tus-datos">Tus datos</a> ·
+  <a href="#para-desarrolladores">Desarrollar</a>
+</p>
+
+DBB guarda lo que siempre acabas buscando otra vez: un comando, un problema y su solución, un apunte de curso. Cada uno es una **nota**.
+
+Pulsa <kbd>⌥ Espacio</kbd> (<kbd>Alt+Espacio</kbd> en Windows y Linux): se abre una barra de búsqueda encima de la aplicación en la que estás. Escribe unas letras, aparece la nota, e <kbd>Intro</kbd> copia el comando.
+
+- **Tus notas se quedan contigo.** Están en tu equipo, y DBB funciona sin internet y sin cuenta.
+- **Una IA puede escribirlas contigo**, en línea o directamente en tu equipo. Es opcional.
+- **Tus equipos pueden compartir las mismas notas**, con un servidor propio. También es opcional.
+
+## DBB en imágenes
+
+### Encontrar un comando con unas letras
+
+![La barra de búsqueda de DBB: al escribir “cert” aparece la nota “Renew a Let's Encrypt certificate” con su vista previa, y después Intro copia el comando](../demos/en/search.gif)
+
+“cert” encuentra “certificate” y “certbot”. La vista previa muestra la nota, e <kbd>Intro</kbd> copia su primer bloque de código, listo para pegar en el terminal.
+
+### Escribir una nota
+
+![El editor de DBB: una nota nueva del tipo Comando, con su título, un bloque de código, la vista previa en Markdown y el guardado](../demos/en/editor.gif)
+
+<kbd>⌘ N</kbd> abre una nota nueva. Elige su tipo y se coloca una plantilla. Escribes en Markdown, <kbd>⌘ P</kbd> muestra la vista previa y <kbd>⌘ S</kbd> guarda.
+
+### Dejar que la IA complete una nota
+
+![El asistente de IA de DBB: al darle la causa de un error de SSH, añade un apartado a la nota; lo añadido queda resaltado y después se conserva](../demos/en/assistant.gif)
+
+<kbd>⌘ J</kbd> abre la conversación con la IA. Dale un error, unos apuntes sin ordenar o una instrucción: modifica la nota, y lo que ha escrito queda resaltado hasta que lo conservas o lo deshaces.
+
+### Ajustar DBB a tu manera
+
+![Los ajustes de DBB: el tipo “Course note” pasa a ser “Study sheet”, y la búsqueda muestra el nuevo nombre](../demos/en/settings.gif)
+
+Cambia el nombre de los tipos de notas: aquí, “Course note” pasa a ser “Study sheet”, y la búsqueda lo sigue. En macOS 26 y posteriores también se puede ajustar el cristal de las ventanas, esmerilado o transparente.
+
+<sub>Las demos usan la interfaz real de la aplicación, en inglés y con notas de ejemplo. La escritura está acelerada, y la respuesta de la IA es un ejemplo.</sub>
+
+## Instalar DBB
+
+Descarga el archivo para tu sistema desde la [última versión](https://github.com/ThomasDlv0/dbb-rs/releases/latest):
+
+| Sistema | Archivo |
+| --- | --- |
+| **Mac**, con chip de Apple o Intel (macOS 11 o posterior) | `DBB_…_universal.dmg`: ábrelo y arrastra DBB a Aplicaciones |
+| **Windows** | `DBB_…_x64-setup.exe`: ejecútalo |
+| **Linux** | `DBB_…_amd64.AppImage`: hazlo ejecutable y ábrelo |
+
+Para Debian y Ubuntu también hay un `.deb`. El AppImage es la mejor opción: con él, las actualizaciones automáticas son más sencillas.
+
+### La primera vez que lo abres
+
+Tu sistema desconfiará, porque DBB no está firmado por un editor reconocido: para eso hace falta una cuenta de Apple de pago y un certificado para Windows. Solo lo haces una vez:
+
+- **Mac**: cierra el mensaje, abre Ajustes del Sistema → Privacidad y seguridad y haz clic en “Abrir igualmente”, abajo del todo. O bien, en el Terminal: `xattr -dr com.apple.quarantine /Applications/DBB.app`.
+- **Windows**: haz clic en “Más información” y después en “Ejecutar de todas formas”.
+
+[La guía de instalación](https://thomasdlv0.github.io/dbb-rs/es/install.html) explica cada paso, sistema por sistema.
+
+### Actualizaciones
+
+DBB busca una nueva versión al iniciarse y después cada 6 horas. Cuando hay una, aparece un **punto naranja** en su icono, en la barra de menús en Mac y en el área de notificación en los demás sistemas. Haz clic en el icono y después en “Instalar la actualización…”: DBB la descarga, la instala y se reinicia.
+
+Cada versión está firmada: la aplicación rechaza un archivo que no haya publicado el proyecto.
+
+## Tus primeros pasos
+
+1. Abre la barra de búsqueda con <kbd>⌥ Espacio</kbd> o <kbd>Alt+Espacio</kbd>.
+2. Escribe lo que quieras anotar, por ejemplo “vaciar la caché DNS”. Aún no hay nada parecido, así que <kbd>Intro</kbd> crea una nota con ese título.
+3. Elige el tipo “Comando” y escribe el tuyo en el bloque de código que ya está ahí.
+4. Guarda con <kbd>⌘ S</kbd> o <kbd>Ctrl+S</kbd>. La barra de búsqueda vuelve.
+5. La próxima vez, escribe “dns” y pulsa <kbd>Intro</kbd>: tu comando está copiado.
+
+## Qué sabe hacer DBB
+
+### Encontrar
+
+- **Búsqueda instantánea** en los títulos, los contenidos y las etiquetas, sin importar las tildes ni las mayúsculas. `#docker` solo muestra las notas que tienen esa etiqueta.
+- **Primero, tus últimas notas.** Antes de que escribas nada, la barra propone las que has mirado últimamente.
+- **Una barra que se abre tal como la dejaste**: la misma búsqueda, la misma nota seleccionada.
+- **Favoritos.** La estrella de una nota la añade a tus favoritos, y la estrella de la barra solo muestra tus favoritos.
+- **Un botón “Terminal”** en cada comando. Escribe el comando en tu terminal sin ejecutarlo: lo revisas y pulsas <kbd>Intro</kbd>. En Mac es Terminal, o iTerm si está abierto; en Windows, PowerShell; en Linux, se abre el terminal y el comando queda listo para pegar.
+- **Colores útiles**: el comando, sus opciones y sus rutas se distinguen, y los errores de un mensaje destacan.
+
+### Escribir
+
+- **Tres tipos de notas**, cada uno con su plantilla: problema → solución, apunte de curso y comando. En Ajustes → Notas cambias su nombre, su color y su plantilla, y los arrastras para cambiar su orden. Una nota nueva empieza con el primero.
+- **Markdown con vista previa**: títulos, listas, negrita, bloques de código.
+- **Archivos adjuntos**, que DBB llama fuentes: PDF, imágenes, Word, PowerPoint o cualquier otra cosa. Suéltalos sobre la nota, pega una captura de pantalla o haz clic en “Adjuntar”. Un clic muestra su vista previa: imágenes, PDF, archivos de texto, documentos de Word y PowerPoint. Un programa nunca se ejecuta, solo se muestra en su carpeta.
+
+### Recibir ayuda de una IA
+
+En el editor, <kbd>⌘ J</kbd> o <kbd>Ctrl+J</kbd> abre una conversación junto a tu nota. Puedes:
+
+- pegar apuntes sin ordenar, un mensaje de error o la salida de un comando, y dejar que la IA haga una nota con ello;
+- pedir un cambio, como “añade la causa” o “más corta”;
+- hacer una pregunta, sin tocar la nota;
+- adjuntar imágenes, PDF o archivos de texto, según lo que el modelo pueda leer.
+
+Lo que escribe la IA queda resaltado: lo conservas o lo deshaces con un clic. Y si pides una nota que ya tienes, te lo dice y te propone abrirla.
+
+Elige tu IA en Ajustes → Asistente de IA:
+
+| IA | Lo que necesitas |
+| --- | --- |
+| Claude | una [clave de API de Anthropic](https://platform.claude.com/settings/keys) |
+| ChatGPT | una [clave de API de OpenAI](https://platform.openai.com/api-keys) |
+| Gemini | una [clave de API de Google](https://aistudio.google.com/api-keys) |
+| Mistral | una [clave de API de Mistral](https://console.mistral.ai/api-keys) |
+| DeepSeek | una [clave de API de DeepSeek](https://platform.deepseek.com/api_keys) |
+| Kimi | una [clave de API de Kimi](https://platform.kimi.ai/console/api-keys) |
+| **Un modelo en tu equipo** | [Ollama](https://ollama.com) y un modelo, por ejemplo con `ollama pull gemma4`. Es gratis, y nada pasa por internet |
+
+Una clave de API se paga según el uso, aparte de las suscripciones de Claude o ChatGPT. DBB muestra el precio estimado de un mensaje y después el precio real debajo de cada respuesta.
+
+### Adaptarlo a tu gusto
+
+- **El atajo** se cambia en Ajustes → General, o desde el icono de DBB. Puedes grabar la combinación que quieras.
+- **El aspecto** se ajusta en Ajustes → Apariencia:
+
+  | Sistema | Lo que puedes ajustar |
+  | --- | --- |
+  | macOS 26 y posteriores | el verdadero Liquid Glass, esmerilado o transparente, y su tinte |
+  | macOS más antiguos | un cristal esmerilado, activado o no |
+  | Windows | la transparencia de las ventanas, del 0 al 100 %, y el desenfoque |
+  | Linux | la transparencia de las ventanas, del 0 al 100 % |
+
+- **El tema**, claro u oscuro, sigue a tu sistema.
+- **El idioma** también, entre diez: alemán, español, francés, inglés, italiano, neerlandés, polaco, portugués, ruso y ucraniano. Puedes elegir uno en Ajustes → General. Tus notas nunca se traducen, y la IA responde en el idioma en que le escribes. Las traducciones están escritas con una IA: si una frase suena mal, [avísanos](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **El icono de DBB**, en la barra de menús o en el área de notificación, abre la búsqueda, una nota nueva o los ajustes, y permite abrir DBB al iniciar sesión.
+
+## Atajos de teclado
+
+<kbd>⌘</kbd> en Mac, <kbd>Ctrl</kbd> en Windows y Linux. Toda la aplicación se maneja con el teclado.
+
+**En la barra de búsqueda**
+
+| Teclas | Acción |
+| --- | --- |
+| <kbd>↑</kbd> <kbd>↓</kbd> | elegir una nota |
+| <kbd>Intro</kbd> | copiar el comando, o abrir la nota si no tiene ninguno |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Intro</kbd> | editar la nota |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nueva nota |
+| <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | añadir la nota a tus favoritos, o quitarla |
+| <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | mostrar tus favoritos, o todas las notas |
+| <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | abrir los ajustes |
+| <kbd>Esc</kbd> | borrar la búsqueda, luego salir de los favoritos, luego cerrar |
+
+**En el editor**
+
+| Teclas | Acción |
+| --- | --- |
+| <kbd>⌘/Ctrl</kbd> + <kbd>S</kbd> | guardar |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Intro</kbd> | guardar y cerrar |
+| <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | pasar de la escritura a la vista previa |
+| <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | abrir o cerrar la conversación con la IA |
+| <kbd>Intro</kbd>, en la conversación | enviar el mensaje (<kbd>Mayús</kbd> + <kbd>Intro</kbd> para una nueva línea) |
+| <kbd>Esc</kbd> | cerrar la conversación, luego la nota |
+
+## Sincronizar tus equipos
+
+Si tienes varios equipos, un pequeño servidor propio puede darles las mismas notas.
+
+1. **Instala el servidor** siguiendo [su guía](https://thomasdlv0.github.io/dbb-rs/server.html) (en inglés): Docker, PostgreSQL, HTTPS y copias de seguridad. Nadie puede registrarse por su cuenta: las cuentas las creas tú.
+2. **Conecta cada equipo** en Ajustes → Sincronización, con la dirección del servidor, tu usuario y tu contraseña.
+
+El resto es automático:
+
+- Lo que cambias se envía en unos segundos. Lo que viene de tus otros equipos llega al iniciar, al abrir la barra de búsqueda y cada 5 minutos.
+- Las notas, los favoritos y los archivos adjuntos se sincronizan, hasta 30 MB por archivo. Tus ajustes y las últimas notas que has mirado se quedan en cada equipo.
+- Si una nota cambia en dos equipos a la vez, gana el cambio más reciente.
+- Sin conexión, DBB funciona como siempre y se pone al día después.
+
+Acuérdate de mantener tu servidor actualizado: los archivos adjuntos necesitan la versión 0.4.8, y los favoritos la 0.5.2.
+
+## Tus datos
+
+Tus notas están en un solo archivo, `dbb.sqlite3` (una base de datos SQLite). Los archivos adjuntos están al lado, en la carpeta `sources`, con sus nombres reales.
+
+| Sistema | Carpeta |
+| --- | --- |
+| macOS | `~/Library/Application Support/io.github.thomasdlv0.dbb/` |
+| Windows | `%APPDATA%\io.github.thomasdlv0.dbb\` |
+| Linux | `~/.local/share/io.github.thomasdlv0.dbb/` |
+
+Tus claves de API y tu conexión al servidor están en el llavero de tu sistema, nunca en ese archivo. **No está cifrado: no pongas contraseñas ni claves de API en tus notas.**
+
+Esto es todo lo que DBB envía por internet:
+
+| Cuándo | Qué | A quién |
+| --- | --- | --- |
+| busca una actualización | nada de tus notas | GitHub |
+| escribes a una IA en línea | la nota abierta, tus tipos de notas, la conversación y los archivos que le adjuntas. Para una nota nueva, también un vistazo a las 5 notas más parecidas, para ver si ya existe | la IA que has elegido |
+| inicias sesión en un servidor DBB | tus notas, tus favoritos y tus archivos adjuntos | tu servidor |
+
+DBB no envía ninguna estadística de uso.
+
+## Si algo falla
+
+- **macOS pide acceso al llavero después de una actualización.** Elige “Permitir siempre”. DBB no tiene certificado de Apple, así que macOS ve cada versión como una aplicación nueva.
+- **macOS pregunta si DBB puede controlar Terminal.** Es para el botón “Terminal”, solo la primera vez.
+- **El atajo no responde en Linux.** Con Wayland, algunos escritorios bloquean los atajos de las aplicaciones. En los ajustes de tu escritorio, crea un atajo que ejecute `dbb`: si la aplicación ya está abierta, muestra la barra de búsqueda. `dbb --new` abre una nota nueva, y `dbb --settings`, los ajustes.
+- **No hay desenfoque en Linux.** Depende del escritorio (GNOME, KDE…): una aplicación no puede activarlo por sí sola.
+- **El desenfoque no se ve en Windows.** Comprueba “Efectos de transparencia” en Configuración → Personalización → Colores. Windows también lo desactiva con el ahorro de batería y cuando la ventana no está en primer plano.
+- **Ollama no responde.** Comprueba que está en marcha. Si funciona en otro equipo de tu red, indica su dirección en Ajustes → Asistente de IA.
+
+## Para desarrolladores
+
+Cómo compilar, probar y publicar DBB se explica [en el README en inglés](../../README.md#for-developers).
+
+## Licencia
+
+DBB es de código abierto, con la [licencia MIT](../../LICENSE). Puedes usar, modificar y compartir su código, incluso en un producto de pago, siempre que conserves el aviso de copyright y el texto de la licencia.
+
+Dos cosas quedan fuera: los logotipos de los proveedores de IA, que pertenecen a sus marcas ([detalles](../../apps/desktop/src/logos.rs)), y la tipografía del sitio web, [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), con la [SIL Open Font License](../../site/fonts/OFL.txt).

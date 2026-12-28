@@ -1,0 +1,887 @@
+<!doctype html>
+<!-- Écrit par scripts/languages.py : on change site/index.html ou sa traduction, pas ce fichier. -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DBB: ваши команды и решения по одному сочетанию клавиш</title>
+    <meta
+      name="description"
+      content="DBB хранит ваши команды, решения и конспекты. Сочетание клавиш, несколько букв, Enter — и всё скопировано. Бесплатное приложение для Mac, Windows и Linux."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+
+    <link rel="icon" href="../images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="../images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../images/icon-180.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="nl_NL" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:title" content="DBB: хватит искать свои команды" />
+    <meta
+      property="og:description"
+      content="Ваши команды, решения и конспекты по одному сочетанию клавиш. Бесплатно, для Mac, Windows и Linux."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- L'adresse complète est obligatoire ici : à changer dans toutes les pages si le site déménage. -->
+    <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/ru/" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/" />
+    <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/" />
+    <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/" />
+    <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/" />
+    <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/ru/" />
+    <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
+
+    <link rel="stylesheet" href="../style.css" />
+    <script src="../start.js"></script>
+    <script src="../texts.ru.js" defer></script>
+    <script src="../common.js" defer></script>
+    <script src="../sample-notes.ru.js" defer></script>
+    <script src="../demo.js" defer></script>
+    <script src="../download.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#content">Перейти к содержанию</a>
+
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <path
+            class="brand-tile"
+            d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+          />
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Разделы">
+        <a href="#notes">Заметки</a>
+        <a href="#ai">ИИ</a>
+        <a href="#data">Ваши данные</a>
+        <a href="#questions">Вопросы</a>
+        <a href="install.html">Справка</a>
+      </nav>
+      <details class="languages">
+        <summary aria-label="Язык: русский">
+          <img src="../images/flag-ru.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Язык">
+          <a href="../de/index.html" lang="de" hreflang="de"
+            ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="../index.html" lang="en" hreflang="en"
+            ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="../es/index.html" lang="es" hreflang="es"
+            ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="../fr/index.html" lang="fr" hreflang="fr"
+            ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="../it/index.html" lang="it" hreflang="it"
+            ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="../nl/index.html" lang="nl" hreflang="nl"
+            ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="../pl/index.html" lang="pl" hreflang="pl"
+            ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="../pt/index.html" lang="pt" hreflang="pt"
+            ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="index.html" lang="ru" hreflang="ru" aria-current="true"
+            ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="../uk/index.html" lang="uk" hreflang="uk"
+            ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
+      <a class="button small" href="#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span>Скачать</span>
+      </a>
+    </header>
+
+    <main id="content">
+      <!-- Premier écran : le logo en grand, et il marche. -->
+      <section class="field hero" id="top" aria-labelledby="headline">
+        <div class="container hero-head">
+          <h1 id="headline">Хватит искать <mark>свои команды.</mark></h1>
+          <p class="hero-text">
+            DBB хранит ваши команды, решения и конспекты. Сочетание клавиш, несколько букв, Enter —
+            и всё скопировано.
+          </p>
+          <div class="hero-side">
+            <!-- download.js met ici le fichier du système du visiteur. -->
+            <a class="button" id="download" href="#install">Скачать DBB</a>
+            <p class="hero-note" id="download-note">Бесплатно, для Mac, Windows и Linux.</p>
+          </div>
+        </div>
+
+        <div class="container demo" id="demo">
+          <div class="demo-bar">
+            <p id="demo-try">Попробуйте:</p>
+            <div class="chips" role="group" aria-labelledby="demo-try">
+              <button type="button" data-query="серт">серт</button>
+              <button type="button" data-query="docker">docker</button>
+              <button type="button" data-query="ssh">ssh</button>
+              <button type="button" data-query="конспект">конспект</button>
+              <button type="button" data-query="#nginx">#nginx</button>
+            </div>
+            <button type="button" class="playback" id="demo-playback" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+              <span>Пауза</span>
+            </button>
+          </div>
+
+          <!-- La barre de recherche de DBB, avec les styles de l'app. demo.js la fait marcher. -->
+          <div class="app palette">
+            <div class="capsule search-bar">
+              <div class="inner">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-4.2-4.2" />
+                </svg>
+                <label for="search" class="sr-only">Поиск по заметкам для примера</label>
+                <input
+                  id="search"
+                  type="text"
+                  value="серт"
+                  placeholder="Найти заметку, решение, команду…"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls="results"
+                  aria-autocomplete="list"
+                  aria-activedescendant="result-0"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                />
+                <button
+                  type="button"
+                  class="icon-button"
+                  id="favorites"
+                  aria-pressed="false"
+                  aria-label="Избранное"
+                  title="Избранное"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="В приложении эта кнопка открывает новую заметку."
+                  aria-label="Новая заметка"
+                  title="Новая заметка"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  data-say="В приложении эта кнопка открывает настройки."
+                  aria-label="Настройки"
+                  title="Настройки"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                    <circle cx="15" cy="7" r="2" />
+                    <circle cx="9" cy="17" r="2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sheet palette-panel">
+              <div class="inner">
+                <div class="palette-body" id="palette-body">
+                  <ul class="results" id="results" role="listbox" aria-label="Результаты">
+                    <li class="result" id="result-0" role="option" aria-selected="true">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Команда</span>
+                        <span class="result-title">Обновить сертификат Let's Encrypt</span>
+                      </div>
+                      <div class="result-snippet">
+                        …Обновляет <mark>сертификаты</mark>, срок которых истекает меньше чем через
+                        30 дней. Certbot сам перезагружает nginx, если он его настраивал. · sudo
+                        certbot renew --dry-run д…
+                      </div>
+                    </li>
+                    <li class="result" id="result-1" role="option" aria-selected="false">
+                      <div class="result-top">
+                        <span class="kind kind-snippet">Команда</span>
+                        <span class="result-title">Nginx: перенаправить HTTP на HTTPS</span>
+                      </div>
+                      <div class="result-snippet">
+                        …каждый запрос на HTTPS. <mark>Сертификат</mark> указывают в блоке listen
+                        443 ssl с помощью ssl_certificate и ssl_certificate_key.
+                      </div>
+                    </li>
+                  </ul>
+                  <div class="preview" id="preview" role="region" aria-label="Просмотр заметки">
+                    <p class="preview-title">Обновить сертификат Let's Encrypt</p>
+                    <p class="preview-meta">
+                      <span class="kind kind-snippet">Команда</span>
+                      <span>#ssl</span> <span>#certbot</span> <span>#nginx</span>
+                    </p>
+                    <div class="markdown">
+                      <div class="code-block">
+                        <div class="code-head">bash</div>
+                        <pre><code><i class="cmd">sudo</i> <i class="cmd">certbot</i> <i class="sub">renew</i></code></pre>
+                      </div>
+                      <p class="heading">Для чего это</p>
+                      <p>
+                        Обновляет сертификаты, срок которых истекает меньше чем через 30 дней.
+                        Certbot сам перезагружает nginx, если он его настраивал.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="empty-state" id="empty" hidden>
+                  <p class="empty-title"></p>
+                  <p class="empty-help"></p>
+                </div>
+                <p class="hints" aria-hidden="true">
+                  <span><kbd>↑</kbd><kbd>↓</kbd> выбрать</span>
+                  <span><kbd>↵</kbd> <span id="enter-label">скопировать команду</span></span>
+                  <span><kbd>Esc</kbd> очистить</span>
+                </p>
+              </div>
+              <p class="toast" id="toast" role="status"></p>
+            </div>
+          </div>
+        </div>
+
+        <ol class="container steps" id="steps">
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd data-key="alt">⌥</kbd><kbd>Пробел</kbd></span
+            >
+            <h2>Откройте строку</h2>
+            <p><span data-shortcut>⌥&nbsp;Пробел</span> показывает её поверх любого приложения.</p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"
+              ><kbd>с</kbd><kbd>е</kbd><kbd>р</kbd><kbd>т</kbd></span
+            >
+            <h2>Введите несколько букв</h2>
+            <p>«серт» находит «сертификат» и «сертификаты».</p>
+          </li>
+          <li>
+            <span class="keys" aria-hidden="true"><kbd>↵ Enter</kbd></span>
+            <h2>Нажмите Enter</h2>
+            <p>Команда скопирована. Осталось её вставить.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section container" id="notes" aria-labelledby="notes-title">
+        <header class="section-head">
+          <h2 id="notes-title">
+            Записали один раз, <span class="whole">нашли</span> <mark>по трём буквам.</mark>
+          </h2>
+          <p>
+            Всё, что вы записываете, — это заметки. Их три типа, у каждого свой готовый шаблон.
+          </p>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Очистить кэш DNS</p>
+                <p class="preview-meta">
+                  <span class="kind kind-snippet">Команда</span> <span>#dns</span>
+                  <span>#windows</span>
+                </p>
+                <div class="code-block">
+                  <div class="code-head">
+                    cmd
+                    <span class="code-actions">
+                      <span class="run-button"
+                        ><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 18h6" /></svg
+                        >Терминал</span
+                      >
+                      <span class="copy-button">Копировать</span>
+                    </span>
+                  </div>
+                  <pre><code><i class="cmd">ipconfig</i> <i class="flag">/flushdns</i></code></pre>
+                </div>
+                <p class="heading">Для чего это</p>
+                <p>Забывает запомненные адреса сайтов.</p>
+              </div>
+            </div>
+            <h3>Команда</h3>
+            <p>Правильный синтаксис с параметрами. Enter копирует её — остаётся вставить.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Nginx не запускается: порт 80 уже занят</p>
+                <p class="preview-meta">
+                  <span class="kind kind-fix">Проблема → решение</span>
+                </p>
+                <p class="heading">Причина</p>
+                <p>На сервере ещё работал Apache.</p>
+                <p class="heading">Решение</p>
+                <div class="code-block">
+                  <pre><code><i class="cmd">sudo</i> <i class="cmd">systemctl</i> <i class="sub">disable</i> <i class="flag">--now</i> apache2</code></pre>
+                </div>
+              </div>
+            </div>
+            <h3>Проблема и её решение</h3>
+            <p>Сообщение об ошибке, причина и то, что помогло, — на следующий раз.</p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <p class="preview-title">Конспект по сетям: модель OSI</p>
+                <p class="preview-meta">
+                  <span class="kind kind-note">Конспект</span> <span>#сеть</span>
+                </p>
+                <p class="heading">Главное</p>
+                <ul>
+                  <li>Уровень 3, сетевой: IP, маршрутизация</li>
+                  <li>Уровень 4, транспортный: TCP и UDP</li>
+                  <li>Уровень 7, прикладной: HTTP, DNS</li>
+                </ul>
+                <p class="source-chip"><b class="pdf">PDF</b> konspekt-seti.pdf</p>
+              </div>
+            </div>
+            <h3>Конспект</h3>
+            <p>Краткое содержание и главное, а PDF или схема прикреплены к заметке.</p>
+          </li>
+        </ul>
+
+        <p class="aside">
+          Чтобы создать заметку, введите её название в строке: если ничего не найдено, Enter создаст
+          её. В настройках можно изменить название, цвет и шаблон каждого типа.
+        </p>
+      </section>
+
+      <section class="section container" id="ai" aria-labelledby="ai-title">
+        <header class="section-head">
+          <h2 id="ai-title">ИИ пишет, <mark>решаете вы.</mark></h2>
+          <p>
+            Дайте ему ошибку, черновые записи или указание. Он дополнит заметку, и добавленное
+            останется выделенным, пока вы не оставите его или не отмените.
+          </p>
+        </header>
+
+        <div class="field pale scene" id="ai-scene">
+          <p class="sr-only">
+            Пример: в заметке «SSH: Permission denied» нет причины. Вы сообщаете её ИИ, и он
+            добавляет выделенный раздел «Причина». Кнопки «Оставить» и «Отменить» завершают
+            проверку.
+          </p>
+          <div class="app editor">
+            <div class="capsule title-bar" aria-hidden="true">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="title-text"
+                >SSH: Permission denied (publickey) <span class="ai-added">из-за прав на ~/.ssh</span></span
+              >
+            </div>
+            <div class="sheet">
+              <div class="editor-body" aria-hidden="true">
+                <div class="source-text">
+                  <p>## Проблема</p>
+                  <p>
+                    `ssh me@server` отвечает `Permission denied (publickey)`, хотя мой ключ есть на
+                    сервере в `~/.ssh/authorized_keys`.
+                  </p>
+                  <div class="ai-lines">
+                    <p>## Причина</p>
+                    <p>
+                      У `~/.ssh` были права 775: sshd не принимает ключ из папки, которую могут
+                      менять другие.
+                    </p>
+                  </div>
+                  <p>## Решение</p>
+                  <p>
+                    ```bash<br />chmod 700 ~/.ssh<br />chmod 600 ~/.ssh/authorized_keys<br />```
+                  </p>
+                </div>
+                <div class="assistant">
+                  <p class="assistant-title">
+                    <svg viewBox="0 0 24 24">
+                      <path
+                        d="M12 2.5l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2zM19 15l.9 2.3 2.3.9-2.3.9-.9 2.4-.9-2.4-2.3-.9 2.3-.9z"
+                      />
+                    </svg>
+                    Помощник
+                  </p>
+                  <div class="messages">
+                    <p class="message user">
+                      Причина: у ~/.ssh были права 775, а sshd не принимает ключ из папки, которую
+                      могут менять другие.
+                    </p>
+                    <p class="message typing"><i></i><i></i><i></i></p>
+                    <div class="message reply">
+                      Добавлен раздел «Причина». <span><b>Заметка изменена</b> · Claude Opus 5.5 · 1
+                      цент</span>
+                    </div>
+                  </div>
+                  <p class="composer">
+                    <span class="composer-text">Ответьте или попросите что-нибудь ещё изменить…</span>
+                    <span class="composer-send"
+                      ><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg
+                    ></span>
+                  </p>
+                </div>
+              </div>
+              <div class="review">
+                <p id="ai-status" role="status">Заметка изменена · добавленное выделено</p>
+                <button type="button" id="ai-undo">Отменить</button>
+                <button type="button" id="ai-keep">Оставить</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="playback" id="ai-playback" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+            <span>Пауза</span>
+          </button>
+        </div>
+
+        <ul class="facts">
+          <li>
+            <h3>По желанию</h3>
+            <p>И без ИИ DBB ищет, копирует и хранит ваши заметки.</p>
+          </li>
+          <li>
+            <h3>С вашим API-ключом</h3>
+            <p>
+              Claude, ChatGPT, Gemini, Mistral, DeepSeek или Kimi. Примерная цена видна до отправки,
+              настоящая — под каждым ответом.
+            </p>
+          </li>
+          <li>
+            <h3>Или на вашем компьютере</h3>
+            <p>
+              С <a href="https://ollama.com">Ollama</a> и моделью на вашем компьютере это бесплатно,
+              и ничего не уходит в интернет.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container split" id="data" aria-labelledby="data-title">
+        <header class="section-head">
+          <h2 id="data-title">Ваши заметки <mark>остаются у вас.</mark></h2>
+          <p>
+            Они помещаются в один файл на вашем компьютере. DBB работает без учётной записи и без
+            интернета и не отправляет никакой статистики использования.
+          </p>
+          <p class="aside">Этот файл не зашифрован: не записывайте в него пароли и API-ключи.</p>
+        </header>
+
+        <table class="stacked">
+          <caption>Всё, что DBB отправляет через интернет</caption>
+          <thead>
+            <tr>
+              <th scope="col">Когда</th>
+              <th scope="col">Что</th>
+              <th scope="col">Кому</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">DBB проверяет обновления</th>
+              <td data-label="Что">Ничего из ваших заметок</td>
+              <td data-label="Кому">GitHub</td>
+            </tr>
+            <tr>
+              <th scope="row">Вы пишете онлайн-ИИ</th>
+              <td data-label="Что">
+                Открытая заметка, ваши типы заметок, беседа и прикреплённые к ней файлы. Для новой
+                заметки — ещё и фрагменты пяти самых похожих
+              </td>
+              <td data-label="Кому">Выбранный вами ИИ</td>
+            </tr>
+            <tr>
+              <th scope="row">Вы синхронизируете компьютеры</th>
+              <td data-label="Что">Ваши заметки, избранное и прикреплённые файлы</td>
+              <td data-label="Кому">Ваш собственный сервер</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section container extras" id="also" aria-labelledby="also-title">
+        <header class="section-head">
+          <h2 id="also-title">DBB <mark>ещё умеет…</mark></h2>
+        </header>
+
+        <ul class="tiles">
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet terminal">
+                <p class="lights"><i></i><i></i><i></i></p>
+                <p class="prompt">~ % <i class="cmd">
+                  sudo
+                </i> <i class="cmd">certbot</i> <i class="sub">renew</i><b></b></p>
+              </div>
+            </div>
+            <h3>Писать в ваш терминал</h3>
+            <p>
+              На Mac и в Windows кнопка «Терминал» вводит туда команду, но не выполняет её. В Linux
+              её остаётся вставить.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app stack">
+                <p class="source-chip"><b class="pdf">PDF</b> konspekt-seti.pdf</p>
+                <p class="source-chip"><b class="image">PNG</b> skhema-osi.png</p>
+                <p class="source-chip">
+                  <b class="document">DOCX</b> praktika-marshrutizatsiya.docx
+                </p>
+              </div>
+            </div>
+            <h3>Прикреплять ваши файлы</h3>
+            <p>
+              PDF, изображения, Word или PowerPoint: <span class="whole">перетащите их</span> на
+              заметку, и одно нажатие покажет их.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet mini">
+                <div class="result">
+                  <div class="result-top">
+                    <span class="kind kind-snippet">Команда</span>
+                    <span class="result-title">Git: отменить последний коммит</span>
+                    <svg class="star on" viewBox="0 0 24 24">
+                      <path
+                        d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"
+                      />
+                    </svg>
+                  </div>
+                  <div class="result-snippet">
+                    git reset --soft HEAD~1 · Убирает последний коммит и сохраняет его изменения,
+                    готовые к новому коммиту.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <h3>Хранить избранное</h3>
+            <p>
+              Звёздочка откладывает заметку. Звёздочка строки поиска показывает только избранное.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app network">
+                <span>Mac</span><span>Windows</span><span>Linux</span>
+                <strong>Ваш сервер</strong>
+              </div>
+            </div>
+            <h3>Следовать за вашими компьютерами</h3>
+            <p>
+              С небольшим собственным сервером у них одни и те же заметки.
+              <a href="../server.html">Пошаговое руководство</a> (на английском)
+            </p>
+          </li>
+          <li>
+            <div class="field tile-view glass" aria-hidden="true">
+              <div class="app-shape"><i></i><i></i></div>
+            </div>
+            <h3>Подстраиваться под вашу систему</h3>
+            <p>
+              Liquid Glass в macOS&nbsp;26, прозрачные окна в Windows и Linux, светлая или тёмная
+              тема и ваш язык — один из десяти.
+            </p>
+          </li>
+          <li>
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app sheet menu">
+                <p class="menu-update">Установить обновление…</p>
+                <p>Новая заметка</p>
+                <p>Настройки…</p>
+              </div>
+            </div>
+            <h3>Обновляться самостоятельно</h3>
+            <p>
+              Оранжевая точка сообщает о каждой новой версии. DBB установит её, когда вы попросите.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section container" id="install" aria-labelledby="install-title">
+        <header class="section-head">
+          <h2 id="install-title">Mac, Windows или Linux: <mark>что у вас?</mark></h2>
+          <p>
+            У DBB нет сертификатов издателя для Apple и Windows: они платные. Поэтому macOS и
+            Windows предупредят вас при первом запуске, и только при нём.
+            <a href="https://github.com/ThomasDlv0/dbb-rs">Код открыт</a>, его можно прочитать.
+          </p>
+          <p class="aside" id="phone-note" hidden>
+            DBB устанавливается на компьютер. Откройте эту страницу на своём, чтобы скачать его.
+          </p>
+        </header>
+
+        <div class="field pale install">
+          <!-- download.js transforme ces trois blocs en onglets. -->
+          <div class="tabs" id="systems" hidden></div>
+
+          <div class="app sheet system" id="mac" data-name="Mac">
+            <div class="get">
+              <h3>Mac</h3>
+              <p>macOS 11 и новее, чип Apple или Intel</p>
+              <a
+                class="button"
+                data-asset=".dmg"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
+                >Скачать для Mac</a
+              >
+              <p class="file"><span data-file=".dmg">DBB_1.0.0_universal.dmg · 11&nbsp;МБ</span></p>
+            </div>
+            <ol>
+              <li>Откройте файл и перетащите DBB в папку «Программы».</li>
+              <li>
+                Откройте DBB. Когда macOS заблокирует его, закройте сообщение и откройте
+                <b>Системные настройки</b> → <b>Конфиденциальность и безопасность</b>. В самом низу
+                нажмите <b>Все равно открыть</b>.
+                <details>
+                  <summary>Или командой в Терминале</summary>
+                  <div class="code-block">
+                    <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+                    <button type="button" class="copy-button" data-copy>Копировать</button>
+                  </div>
+                </details>
+              </li>
+              <li>Нажмите <kbd>⌥</kbd> <kbd>Пробел</kbd>: строка откроется.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="windows" data-name="Windows">
+            <div class="get">
+              <h3>Windows</h3>
+              <p>64-битный ПК</p>
+              <a
+                class="button"
+                data-asset="-setup.exe"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
+                >Скачать для Windows</a
+              >
+              <p class="file">
+                <span data-file="-setup.exe">DBB_1.0.0_x64-setup.exe · 4,9&nbsp;МБ</span>
+              </p>
+            </div>
+            <ol>
+              <li>Откройте скачанный файл.</li>
+              <li>
+                Когда Windows предупредит вас, нажмите <b>Подробнее</b>, затем <b>Выполнить в любом
+                случае</b>.
+              </li>
+              <li>Нажмите <kbd>Alt</kbd> <kbd>Пробел</kbd>: строка откроется.</li>
+            </ol>
+          </div>
+
+          <div class="app sheet system" id="linux" data-name="Linux">
+            <div class="get">
+              <h3>Linux</h3>
+              <p>64-битный ПК. AppImage проще обновлять, чем .deb.</p>
+              <a
+                class="button"
+                data-asset=".AppImage"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
+                >Скачать для Linux</a
+              >
+              <p class="file">
+                <span data-file=".AppImage">DBB_1.0.0_amd64.AppImage · 86&nbsp;МБ</span>
+              </p>
+              <p class="file">
+                <a
+                  data-asset=".deb"
+                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
+                  >Файл
+                .deb</a> для Debian и Ubuntu
+              </p>
+            </div>
+            <ol>
+              <li>
+                Сделайте файл исполняемым:
+                <div class="code-block">
+                  <pre tabindex="0"><code><i class="cmd">chmod</i> +x DBB_*.AppImage</code></pre>
+                  <button type="button" class="copy-button" data-copy>Копировать</button>
+                </div>
+              </li>
+              <li>Откройте его.</li>
+              <li>
+                Нажмите <kbd>Alt</kbd> <kbd>Пробел</kbd>: строка откроется. В Wayland некоторые
+                рабочие столы блокируют это сочетание: создайте своё, которое запускает
+                <code>dbb</code>.
+              </li>
+            </ol>
+          </div>
+        </div>
+        <p class="aside after">
+          Резервные копии, ИИ, удаление, неполадки — всё это в <a href="install.html">руководстве по
+          установке</a>.
+        </p>
+      </section>
+
+      <section class="section container split" id="questions" aria-labelledby="questions-title">
+        <header class="section-head">
+          <h2 id="questions-title">Возможно, <mark>вы спросите…</mark></h2>
+        </header>
+
+        <div class="questions">
+          <details>
+            <summary>Сколько стоит DBB?</summary>
+            <p>
+              Нисколько, DBB бесплатен. Денег стоит только онлайн-ИИ, по факту использования, с
+              вашим собственным API-ключом, и это по желанию.
+            </p>
+          </details>
+          <details>
+            <summary>Хватит ли для ИИ моей подписки ChatGPT или Claude?</summary>
+            <p>
+              Нет. Нужен API-ключ, который оплачивается по факту использования, отдельно от
+              подписок. Или модель на вашем компьютере с Ollama — бесплатно и без ключа.
+            </p>
+          </details>
+          <details>
+            <summary>Где именно лежат мои заметки?</summary>
+            <p>
+              В одном файле, <code>dbb.sqlite3</code>, а прикреплённые файлы — рядом, под своими
+              настоящими именами.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd><code>~/Library/Application Support/io.github.thomasdlv0.dbb/</code></dd>
+              <dt>Windows</dt>
+              <dd><code>%APPDATA%\io.github.thomasdlv0.dbb\</code></dd>
+              <dt>Linux</dt>
+              <dd><code>~/.local/share/io.github.thomasdlv0.dbb/</code></dd>
+            </dl>
+          </details>
+          <details>
+            <summary>Можно ли иметь одни и те же заметки на нескольких компьютерах?</summary>
+            <p>
+              Да, с небольшим собственным сервером. <a href="../server.html">Его руководство</a> (на
+              английском) даёт все команды для установки. Дальше всё синхронизируется само. Без
+              подключения DBB работает как обычно и навёрстывает потом.
+            </p>
+          </details>
+          <details>
+            <summary>А если сочетание клавиш уже занято?</summary>
+            <p>Выберите любое другое в разделе Настройки → Основные.</p>
+          </details>
+          <details>
+            <summary>Есть ли версия для телефона?</summary>
+            <p>Нет. DBB — приложение для компьютера, на десяти языках, для Mac, Windows и Linux.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="footer-call">
+          <p class="closing">Нажали, ввели, <mark>скопировано.</mark></p>
+          <a class="button" href="#install">Скачать DBB</a>
+        </div>
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="#top">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <path
+                  class="brand-tile"
+                  d="M640.6 100C722.2 100 763 100 806.9 113.9 854.9 131.3 892.7 169.1 910.1 217.1 924 261 924 301.8 924 383.4V640.6C924 722.2 924 763 910.1 806.9 892.7 854.9 854.9 892.7 806.9 910.1 763 924 722.2 924 640.6 924H383.4C301.8 924 261 924 217.1 910.1 169.1 892.7 131.3 854.9 113.9 806.9 100 763 100 722.2 100 640.6V383.4C100 301.8 100 261 113.9 217.1 131.3 169.1 169.1 131.3 217.1 113.9 261 100 301.8 100 383.4 100Z"
+                />
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>Ваши команды, решения и конспекты по одному сочетанию клавиш.</p>
+          </div>
+          <nav aria-labelledby="footer-docs">
+            <h2 id="footer-docs">Документация</h2>
+            <ul>
+              <li><a href="install.html">Установить приложение</a></li>
+              <li><a href="install.html#shortcuts">Сочетания клавиш</a></li>
+              <li><a href="../server.html">Установить сервер (на английском)</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="footer-github">
+            <h2 id="footer-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">Код</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/releases">Все версии</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/issues">Сообщить о проблеме</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <nav class="language-choice" aria-label="Язык">
+            <a href="../de/index.html" lang="de" hreflang="de"
+              ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
+            <a href="../index.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="../es/index.html" lang="es" hreflang="es"
+              ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+            >
+            <a href="../fr/index.html" lang="fr" hreflang="fr"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+            <a href="../it/index.html" lang="it" hreflang="it"
+              ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="../nl/index.html" lang="nl" hreflang="nl"
+              ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="../pl/index.html" lang="pl" hreflang="pl"
+              ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="../pt/index.html" lang="pt" hreflang="pt"
+              ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="index.html" lang="ru" hreflang="ru" aria-current="true"
+              ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="../uk/index.html" lang="uk" hreflang="uk"
+              ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
+          </nav>
+          <p>
+            DBB — бесплатный проект с открытым кодом под
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">лицензией MIT</a>.
+          </p>
+          <p>Эта страница переведена с помощью ИИ. Если какая-то фраза звучит неправильно, <a href="https://github.com/ThomasDlv0/dbb-rs/issues">сообщите об этом</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -21,7 +21,7 @@
   // -----------------------------------------------------------------------------------------
 
   const BUTTONS = {
-    playing: ["Pause", "M8 5v14M16 5v14"],
+    playing: [t("Pause", "Pause"), "M8 5v14M16 5v14"],
     paused: [t("Reprendre", "Resume"), "M8 5l11 7-11 7z"],
     done: [t("Rejouer", "Replay"), "M4 5v5h5M4.6 14.5a8 8 0 1 0 1.6-8.3L4 10"],
   };
@@ -103,7 +103,7 @@
   const code = (language, html, terminal = true) => `
     <div class="code-block">
       <div class="code-head">${language}<span class="code-actions">
-        ${terminal ? '<button type="button" class="run-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 18h6"/></svg>Terminal</button>' : ""}
+        ${terminal ? '<button type="button" class="run-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 18h6"/></svg>' + t("Terminal", "Terminal") + "</button>" : ""}
         <button type="button" class="copy-button">${t("Copier", "Copy")}</button>
       </span></div>
       <pre><code>${html}</code></pre>
@@ -113,7 +113,7 @@
   const KINDS = {
     fix: [t("Solution", "Fix"), t("Problème → solution", "Problem → fix")],
     note: [t("Cours", "Course"), t("Note de cours", "Course note")],
-    snippet: ["Cmd", t("Commande", "Command")],
+    snippet: [t("Cmd", "Cmd"), t("Commande", "Command")],
   };
 
   // Les fiches d'exemple, dans la langue de la page (sample-notes.*.js).
@@ -145,6 +145,8 @@
   const preview = $("preview");
   const toast = $("toast");
   const chips = [...document.querySelectorAll("[data-query]")];
+  /** Le mot que tape la démo : le premier des essais proposés. */
+  const WORD = chips[0].dataset.query;
   const stars = new Set();
   let favoritesOnly = false;
   let hits = [];
@@ -317,9 +319,9 @@
     if (empty) {
       const text = query.trim();
       $("empty").querySelector(".empty-title").textContent = !favoritesOnly
-        ? t(`Aucun résultat pour « ${text} »`, `No results for “${text}”`)
+        ? t("Aucun résultat pour « {text} »", "No results for “{text}”", { text })
         : text
-          ? t(`Aucun favori pour « ${text} »`, `No favorites for “${text}”`)
+          ? t("Aucun favori pour « {text} »", "No favorites for “{text}”", { text })
           : t("Aucun favori pour l'instant", "No favorites yet");
       $("empty").querySelector(".empty-help").textContent = favoritesOnly
         ? t(
@@ -391,7 +393,7 @@
         await wait(opening ? 1900 : 900);
         opening = false;
         press();
-        for (const [index, letter] of [..."cert"].entries()) {
+        for (const [index, letter] of [...WORD].entries()) {
           show(input.value + letter);
           press(steps[1][index]);
           await wait(190);
@@ -480,7 +482,7 @@
   }
 
   if (calm) {
-    show("cert");
+    show(WORD);
   } else {
     show("");
     whenSeen($("demo"), demo.play);

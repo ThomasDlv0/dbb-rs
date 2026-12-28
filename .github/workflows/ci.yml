@@ -25,6 +25,9 @@ jobs:
       - name: Tests du stockage et de la recherche
         run: cargo test
 
+      - name: Site et README dans les dix langues
+        run: python3 scripts/languages.py --check
+
       - name: Analyse de l'interface (WebAssembly)
         run: cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
 

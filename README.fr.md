@@ -6,13 +6,29 @@
 
 <p align="center">
   <strong>Tes commandes, tes solutions et tes cours, à un raccourci clavier.</strong><br>
-  Une app de bureau en français et en anglais, pour macOS, Windows et Linux.
+  Une app de bureau en dix langues, pour macOS, Windows et Linux.
 </p>
 
 <p align="center">
+  <a href="docs/readme/README.de.md"><img src="site/images/flag-de.svg" width="20" align="absmiddle" alt=""> Deutsch</a>
+  &nbsp;·&nbsp;
   <a href="README.md"><img src="site/images/flag-en.svg" width="20" align="absmiddle" alt=""> English</a>
   &nbsp;·&nbsp;
+  <a href="docs/readme/README.es.md"><img src="site/images/flag-es.svg" width="20" align="absmiddle" alt=""> Español</a>
+  &nbsp;·&nbsp;
   <img src="site/images/flag-fr.svg" width="20" align="absmiddle" alt=""> <strong>Français</strong>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.it.md"><img src="site/images/flag-it.svg" width="20" align="absmiddle" alt=""> Italiano</a>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.nl.md"><img src="site/images/flag-nl.svg" width="20" align="absmiddle" alt=""> Nederlands</a>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.pl.md"><img src="site/images/flag-pl.svg" width="20" align="absmiddle" alt=""> Polski</a>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.pt.md"><img src="site/images/flag-pt.svg" width="20" align="absmiddle" alt=""> Português</a>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.ru.md"><img src="site/images/flag-ru.svg" width="20" align="absmiddle" alt=""> Русский</a>
+  &nbsp;·&nbsp;
+  <a href="docs/readme/README.uk.md"><img src="site/images/flag-uk.svg" width="20" align="absmiddle" alt=""> Українська</a>
 </p>
 
 <p align="center">
@@ -151,7 +167,7 @@ Une clé d'API se paie à l'usage, à part des abonnements à Claude ou à ChatG
   | Linux | la transparence des fenêtres, de 0 à 100 % |
 
 - **Le thème**, clair ou sombre, suit celui de ton système.
-- **La langue** aussi, français ou anglais. Tu peux en choisir une dans Réglages → Général. Tes fiches ne sont jamais traduites, et l'IA répond dans la langue où tu lui écris.
+- **La langue** aussi, parmi dix : allemand, anglais, espagnol, français, italien, néerlandais, polonais, portugais, russe et ukrainien. Tu peux en choisir une dans Réglages → Général. Tes fiches ne sont jamais traduites, et l'IA répond dans la langue où tu lui écris. Les traductions sont écrites avec une IA : si une phrase sonne faux, [signale-la](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **L'icône de DBB**, dans la barre des menus ou la zone de notification, ouvre la recherche, une nouvelle fiche ou les Réglages, et permet de lancer DBB à l'ouverture de ta session.
 
 ## Raccourcis clavier
@@ -241,9 +257,10 @@ DBB est écrit entièrement en Rust, interface comprise.
 | `crates/dbb-types` | les types partagés par l'app et le serveur |
 | `crates/dbb-server` | le serveur de synchronisation, avec [axum](https://github.com/tokio-rs/axum) et PostgreSQL |
 | `deploy` | l'installation du serveur : Docker Compose, nginx, sauvegardes |
-| `site` | [le site](https://thomasdlv0.github.io/dbb-rs/) et sa documentation, en anglais, et en français dans `site/fr` : du HTML, du CSS et du JavaScript, sans rien à compiler |
-| `docs` | les démos, et un [exemple d'utilisation de l'API du serveur](docs/lifeos-recuperer-les-fiches-dbb.md) par une autre app |
+| `site` | [le site](https://thomasdlv0.github.io/dbb-rs/) et sa documentation, avec un dossier par langue, sauf l'anglais : du HTML, du CSS et du JavaScript, sans rien à compiler |
+| `docs` | le README dans les autres langues, les démos, et un [exemple d'utilisation de l'API du serveur](docs/lifeos-recuperer-les-fiches-dbb.md) par une autre app |
 | `assets` | le logo et l'icône de la barre des menus |
+| `scripts` | l'outil qui écrit le site et le README dans les autres langues, et ses traductions |
 
 L'interface ne parle qu'aux [commandes de l'app native](apps/desktop/src-tauri/src/commands.rs). Le Markdown des fiches s'affiche sans jamais exécuter de HTML ni de script.
 
@@ -270,15 +287,22 @@ trunk serve          # l'interface seule dans le navigateur, avec des fiches d'e
 ```
 
 - `cargo tauri dev` utilise les mêmes fiches que ton DBB installé : quitte-le d'abord.
-- `trunk serve` répond sur <http://localhost:1420>. Ajoute `?platform=windows` ou `?platform=linux` à l'adresse pour voir l'allure des autres systèmes. `?lang=en` affiche l'anglais.
+- `trunk serve` répond sur <http://localhost:1420>. Ajoute `?platform=windows` ou `?platform=linux` à l'adresse pour voir l'allure des autres systèmes. `?lang=en` ou `?lang=de`, par exemple, choisit la langue.
 
 ### Écrire un texte de l'app
 
-DBB existe en français et en anglais. Chaque texte est écrit dans les deux langues au même endroit, avec les macros de [`dbb-types`](crates/dbb-types/src/lang.rs) : `t!("Fermer", "Close")`, ou `tf!("{count} fiches", "{count} notes")` quand il contient des valeurs.
+DBB existe en dix langues. Le français et l'anglais sont écrits côte à côte dans le code, avec les macros de [`dbb-types`](crates/dbb-types/src/lang.rs) : `t!("Fermer", "Close")`, ou `tf!("{count} fiches", "{count} notes", count)` quand il contient des valeurs.
+
+Les huit autres langues ont chacune [leur fichier](crates/dbb-types/src/lang), où le texte anglais est suivi de sa traduction : `("Close", "Schließen")`. Un mot qui s'accorde avec un nombre donne chacune de ses formes : `{count|Notiz|Notizen}`. Un texte pas encore traduit s'affiche en anglais, et `cargo test -p dbb-types` le signale.
 
 Le serveur, lui, répond toujours en français : l'app [traduit ses messages](apps/desktop/src-tauri/src/server_messages.rs), et un test vérifie qu'il n'en manque aucun.
 
-Le site et ce README existent aussi dans les deux langues : une correction se fait dans les deux.
+### Corriger une traduction
+
+- **Dans l'app** : change la phrase dans le fichier de sa langue, dans [`crates/dbb-types/src/lang`](crates/dbb-types/src/lang).
+- **Sur le site ou dans le README** : change-la dans [`scripts/languages`](scripts/languages), puis lance `python3 scripts/languages.py`. Il réécrit les pages à partir des pages anglaises, et dit s'il manque une traduction.
+
+Le site et le README français s'écrivent à la main, comme les anglais : un changement se fait dans les deux. Le guide du serveur et cette partie n'existent qu'en français et en anglais.
 
 ### Tester
 
@@ -306,6 +330,8 @@ git push origin main vX.Y.Z
 ```
 
 Le workflow [Release](.github/workflows/release.yml) construit DBB pour les trois systèmes, signe les paquets et publie la version quand tout est prêt. Les DBB installés la proposent d'eux-mêmes.
+
+Une fois la version en ligne, `python3 scripts/site_version.py` écrit son numéro et la taille de ses fichiers dans les pages du site, pour les visiteurs sans JavaScript.
 
 La clé privée qui signe les mises à jour n'est pas dans le dépôt. Elle est dans le secret GitHub `TAURI_SIGNING_PRIVATE_KEY`, avec une copie de secours ailleurs : sans elle, les apps installées refuseraient toute mise à jour.
 

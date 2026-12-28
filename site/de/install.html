@@ -1,0 +1,836 @@
+<!doctype html>
+<!-- Écrit par scripts/languages.py : on change site/install.html ou sa traduction, pas ce fichier. -->
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DBB auf Mac, Windows oder Linux installieren</title>
+    <meta
+      name="description"
+      content="Jeder Schritt, um DBB zu installieren: die richtige Datei, die Warnung beim ersten Öffnen, deine erste Notiz, KI, Sicherungen und häufige Probleme."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4f46e5" />
+    <link rel="canonical" href="https://thomasdlv0.github.io/dbb-rs/de/install.html" />
+    <link rel="alternate" hreflang="de" href="https://thomasdlv0.github.io/dbb-rs/de/install.html" />
+    <link rel="alternate" hreflang="en" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <link rel="alternate" hreflang="es" href="https://thomasdlv0.github.io/dbb-rs/es/install.html" />
+    <link rel="alternate" hreflang="fr" href="https://thomasdlv0.github.io/dbb-rs/fr/installer.html" />
+    <link rel="alternate" hreflang="it" href="https://thomasdlv0.github.io/dbb-rs/it/install.html" />
+    <link rel="alternate" hreflang="nl" href="https://thomasdlv0.github.io/dbb-rs/nl/install.html" />
+    <link rel="alternate" hreflang="pl" href="https://thomasdlv0.github.io/dbb-rs/pl/install.html" />
+    <link rel="alternate" hreflang="pt" href="https://thomasdlv0.github.io/dbb-rs/pt/install.html" />
+    <link rel="alternate" hreflang="ru" href="https://thomasdlv0.github.io/dbb-rs/ru/install.html" />
+    <link rel="alternate" hreflang="uk" href="https://thomasdlv0.github.io/dbb-rs/uk/install.html" />
+    <link rel="alternate" hreflang="x-default" href="https://thomasdlv0.github.io/dbb-rs/install.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="nl_NL" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:title" content="DBB auf Mac, Windows oder Linux installieren" />
+    <meta property="og:description" content="Vom Herunterladen bis zum ersten wiedergefundenen Befehl." />
+    <meta property="og:url" content="https://thomasdlv0.github.io/dbb-rs/de/install.html" />
+    <meta property="og:image" content="https://thomasdlv0.github.io/dbb-rs/images/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../images/icon-64.png" sizes="64x64" type="image/png" />
+    <link rel="icon" href="../images/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../images/icon-180.png" />
+    <link
+      rel="preload"
+      href="../fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../doc.css" />
+    <script src="../start.js"></script>
+    <script src="../texts.de.js" defer></script>
+    <script src="../common.js" defer></script>
+    <script src="../doc.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#content">Zum Inhalt springen</a>
+
+    <header class="topbar">
+      <a class="brand" href="index.html">
+        <svg viewBox="68 68 888 888" aria-hidden="true">
+          <rect x="284" y="312" width="456" height="104" rx="52" />
+          <rect x="284" y="460" width="456" height="252" rx="80" />
+        </svg>
+        DBB
+      </a>
+      <nav aria-label="Bereiche">
+        <a href="index.html#notes">Notizen</a>
+        <a href="index.html#ai">KI</a>
+        <a href="index.html#data">Deine Daten</a>
+        <a href="index.html#questions">Fragen</a>
+        <a href="install.html" aria-current="true">Doku</a>
+      </nav>
+      <details class="languages">
+        <summary aria-label="Sprache: Deutsch">
+          <img src="../images/flag-de.svg" width="22" height="22" alt="" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="Sprache">
+          <a href="install.html" lang="de" hreflang="de" aria-current="true"
+            ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+          >
+          <a href="../install.html" lang="en" hreflang="en"
+            ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+          >
+          <a href="../es/install.html" lang="es" hreflang="es"
+            ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+          >
+          <a href="../fr/installer.html" lang="fr" hreflang="fr"
+            ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+          >
+          <a href="../it/install.html" lang="it" hreflang="it"
+            ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+          >
+          <a href="../nl/install.html" lang="nl" hreflang="nl"
+            ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+          >
+          <a href="../pl/install.html" lang="pl" hreflang="pl"
+            ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+          >
+          <a href="../pt/install.html" lang="pt" hreflang="pt"
+            ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+          >
+          <a href="../ru/install.html" lang="ru" hreflang="ru"
+            ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+          >
+          <a href="../uk/install.html" lang="uk" hreflang="uk"
+            ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+          >
+        </nav>
+      </details>
+      <a class="button small" href="index.html#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span>Herunterladen</span>
+      </a>
+    </header>
+
+    <div class="field doc-head">
+      <div class="container">
+        <h1>Die App <mark>installieren</mark></h1>
+        <p>
+          Vom Herunterladen bis zum ersten wiedergefundenen Befehl, auf Mac, Windows oder Linux.
+        </p>
+        <nav class="doc-tabs" aria-label="Dokumentation">
+          <a href="install.html" aria-current="page">Die App installieren</a>
+          <a href="../server.html">Mit deinem Server synchronisieren (auf Englisch)</a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="container doc">
+      <details class="toc" open>
+        <summary>Auf dieser Seite</summary>
+        <nav aria-label="Auf dieser Seite">
+          <p>Installieren</p>
+          <a href="#file">Wähle deine Datei</a>
+          <a href="#mac">Auf dem Mac</a>
+          <a href="#windows">Unter Windows</a>
+          <a href="#linux">Unter Linux</a>
+          <p>Loslegen</p>
+          <a href="#first-note">Deine erste Notiz</a>
+          <a href="#settings">DBB einrichten</a>
+          <a href="#ai">Eine KI verbinden</a>
+          <a href="#shortcuts">Tastenkürzel</a>
+          <p>Im Alltag</p>
+          <a href="#updates">Aktualisieren</a>
+          <a href="#back-up">Deine Notizen sichern</a>
+          <a href="#uninstall">Deinstallieren</a>
+          <a href="#troubleshooting">Fehlersuche</a>
+        </nav>
+      </details>
+
+      <main id="content">
+        <section id="file">
+          <h2>Wähle deine Datei</h2>
+          <p>
+            Nimm die für dein System. Die Links führen immer zur neuesten Version, veröffentlicht
+            auf <a href="https://github.com/ThomasDlv0/dbb-rs/releases/latest">GitHub</a>.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">System</th>
+                <th scope="col">Du brauchst</th>
+                <th scope="col">Datei</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Mac</th>
+                <td data-label="Du brauchst">ab macOS 11, mit Apple-Chip oder Intel</td>
+                <td data-label="Datei">
+                  <a
+                    data-asset=".dmg"
+                    data-file=".dmg"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_universal.dmg"
+                    >DBB_1.0.0_universal.dmg · 11&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Windows</th>
+                <td data-label="Du brauchst">Einen 64-Bit-PC</td>
+                <td data-label="Datei">
+                  <a
+                    data-asset="-setup.exe"
+                    data-file="-setup.exe"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_x64-setup.exe"
+                    >DBB_1.0.0_x64-setup.exe · 4,9&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, AppImage</th>
+                <td data-label="Du brauchst">Einen 64-Bit-PC und eine Distribution ab 2022</td>
+                <td data-label="Datei">
+                  <a
+                    data-asset=".AppImage"
+                    data-file=".AppImage"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.AppImage"
+                    >DBB_1.0.0_amd64.AppImage · 86&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux, .deb</th>
+                <td data-label="Du brauchst">
+                  Einen 64-Bit-PC, mindestens mit Debian 12 oder Ubuntu 22.04
+                </td>
+                <td data-label="Datei">
+                  <a
+                    data-asset=".deb"
+                    data-file=".deb"
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.0/DBB_1.0.0_amd64.deb"
+                    >DBB_1.0.0_amd64.deb · 7,5&nbsp;MB</a
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="callout">
+            <b>Warum dein System misstrauisch ist.</b> Apple und Microsoft lassen Herausgeber von
+            Programmen für ein Zertifikat bezahlen, und DBB hat keines. Deshalb zeigen macOS und
+            Windows beim ersten Öffnen eine Warnung. Du bestätigst sie einmal, und das war’s.
+          </p>
+        </section>
+
+        <section id="mac">
+          <h2>Auf dem Mac</h2>
+          <ol class="walk">
+            <li>Öffne die Datei <code>.dmg</code> und zieh DBB in den Ordner „Programme“.</li>
+            <li>
+              Öffne DBB im Ordner „Programme“. macOS blockiert es: Klick auf <b>Fertig</b> und auf
+              keinen Fall auf „In den Papierkorb legen“.
+            </li>
+            <li>
+              Öffne <b>Systemeinstellungen</b> → <b>Datenschutz &amp; Sicherheit</b>. Scroll ganz
+              nach unten, klick auf <b>Dennoch öffnen</b> und bestätige.
+            </li>
+            <li>
+              Die Suchleiste öffnet sich. Von nun an holt <kbd>⌥</kbd> <kbd>Leertaste</kbd> sie aus
+              jedem Programm zurück.
+            </li>
+          </ol>
+          <p>
+            Im Dock siehst du DBB nicht: Sein Symbol ist in der Menüleiste, oben rechts auf dem
+            Bildschirm.
+          </p>
+
+          <h3>Schneller, mit dem Terminal</h3>
+          <p>
+            Dieser Befehl ersetzt die Schritte 2 und 3. Er entfernt die Markierung „aus dem Internet
+            geladen“, die macOS prüft, wenn du ein Programm zum ersten Mal öffnest.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Im Terminal <button type="button" class="copy-button" data-copy>Kopieren</button>
+            </div>
+            <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/DBB.app</code></pre>
+          </div>
+
+          <h3>Was macOS dich danach fragen kann</h3>
+          <ul>
+            <li>
+              <b>Zugriff auf den Schlüsselbund</b>, wenn du die KI oder die Synchronisierung
+              benutzt: Dort bewahrt DBB deine Schlüssel auf. Wähle <b>Immer erlauben</b>. Die Frage
+              kommt nach jedem Update wieder, denn ohne Zertifikat sieht macOS in jeder Version ein
+              neues Programm.
+            </li>
+            <li>
+              <b>Steuerung des Terminals</b>, wenn du zum ersten Mal auf die Schaltfläche „Terminal“
+              eines Befehls klickst. Stimm zu: Nur so kann DBB ihn in dein Fenster schreiben.
+            </li>
+          </ul>
+          <p>
+            Unter macOS 12 oder älter ist die Schaltfläche <b>Dennoch öffnen</b> unter
+            <b>Systemeinstellungen</b> → <b>Sicherheit</b>.
+          </p>
+        </section>
+
+        <section id="windows">
+          <h2>Unter Windows</h2>
+          <ol class="walk">
+            <li>Öffne die Datei <code>-setup.exe</code>.</li>
+            <li>
+              Windows zeigt „Der Computer wurde durch Windows geschützt“. Klick auf <b>Weitere
+              Informationen</b>, dann auf <b>Trotzdem ausführen</b>.
+            </li>
+            <li>
+              Folge dem Installationsprogramm. Wenn WebView2 fehlt, die Komponente von Microsoft,
+              die die Oberfläche anzeigt, lädt es sie herunter.
+            </li>
+            <li>
+              Drück <kbd>Alt</kbd> <kbd>Leertaste</kbd>: Die Leiste öffnet sich, egal in welchem
+              Programm du bist.
+            </li>
+          </ol>
+          <p>
+            Das Symbol von DBB ist neben der Uhr, im Infobereich. Windows versteckt es oft hinter
+            dem Pfeil <b>^</b>: Zieh es neben die Uhr, damit es sichtbar bleibt, denn es kündigt die
+            Updates an.
+          </p>
+        </section>
+
+        <section id="linux">
+          <h2>Unter Linux</h2>
+          <h3>Mit dem AppImage, am einfachsten aktuell zu halten</h3>
+          <p>
+            Leg die Datei zuerst in einen Ordner, in dem sie bleibt: DBB ersetzt sie bei jedem
+            Update selbst. Ändere <code>~/Downloads</code>, wenn dein Ordner anders heißt.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In einem Terminal <button type="button" class="copy-button" data-copy>
+                Kopieren
+              </button>
+            </div>
+            <pre tabindex="0"><code>mkdir -p ~/Applications
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
+chmod +x ~/Applications/DBB.AppImage
+~/Applications/DBB.AppImage</code></pre>
+          </div>
+          <p>
+            Wenn das Terminal <code>No suitable fusermount binary found</code> antwortet, fehlt ein
+            kleines Systemwerkzeug:
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Debian und Ubuntu <button type="button" class="copy-button" data-copy>
+                Kopieren
+              </button>
+            </div>
+            <pre tabindex="0"><code>sudo apt install fuse3</code></pre>
+          </div>
+
+          <h3>Mit dem .deb, für Debian und Ubuntu</h3>
+          <div class="code-block">
+            <div class="code-head">
+              In einem Terminal <button type="button" class="copy-button" data-copy>
+                Kopieren
+              </button>
+            </div>
+            <pre tabindex="0"><code>cd ~/Downloads
+sudo apt install ./<span data-filename=".deb">DBB_1.0.0_amd64.deb</span></code></pre>
+          </div>
+          <p>
+            DBB erscheint in deinen Programmen, und der Befehl <code>dbb</code> startet es. Mit
+            diesem Paket fragt jedes Update nach deinem Passwort.
+          </p>
+
+          <h3>Wenn das Tastenkürzel nicht reagiert (Wayland)</h3>
+          <p>
+            <kbd>Alt</kbd> <kbd>Leertaste</kbd> öffnet die Leiste. Mit Wayland lassen manche
+            Desktops Programme keine eigenen Tastenkürzel festlegen. Leg es dann in den
+            Einstellungen deines Desktops an, mit einem dieser Befehle. Wenn DBB schon läuft, öffnen
+            sie das richtige Fenster.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Befehl</th>
+                <th scope="col">Was er öffnet</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>dbb</code></td>
+                <td>die Suchleiste</td>
+              </tr>
+              <tr>
+                <td><code>dbb --new</code></td>
+                <td>eine neue Notiz</td>
+              </tr>
+              <tr>
+                <td><code>dbb --settings</code></td>
+                <td>die Einstellungen</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Mit dem AppImage ersetzt du <code>dbb</code> durch den vollständigen Pfad, zum Beispiel
+            <code>/home/alex/Applications/DBB.AppImage</code>.
+          </p>
+        </section>
+
+        <section id="first-note">
+          <h2>Deine erste Notiz</h2>
+          <ol class="walk">
+            <li>
+              Öffne die Leiste mit <kbd data-key="alt">⌥</kbd> <kbd>Leertaste</kbd> (<kbd>Alt</kbd>
+              <kbd>Leertaste</kbd> unter Windows und Linux).
+            </li>
+            <li>
+              Schreib, was du notieren möchtest, zum Beispiel „DNS-Cache leeren“. Noch passt nichts
+              dazu: <kbd>Eingabe</kbd> erstellt eine Notiz mit diesem Titel.
+            </li>
+            <li>Wähle die Art „Befehl“ und schreib deinen in den Block, der schon da ist.</li>
+            <li>
+              Speichere mit <kbd>⌘</kbd> <kbd>S</kbd> auf dem Mac, sonst mit <kbd>Strg</kbd>
+              <kbd>S</kbd>. Die Suchleiste kommt zurück.
+            </li>
+            <li>
+              Beim nächsten Mal tippst du „dns“, dann <kbd>Eingabe</kbd>: Dein Befehl ist kopiert.
+            </li>
+          </ol>
+          <p>
+            Notizen schreibst du in Markdown: <code>## Überschrift</code>, <code>**fett**</code>,
+            <code>- Liste</code>. Du kannst ein PDF, ein Bild oder ein Word-Dokument auf einer Notiz
+            ablegen: Es bleibt unten angehängt, und ein Klick zeigt es.
+          </p>
+        </section>
+
+        <section id="settings">
+          <h2>DBB einrichten</h2>
+          <p>
+            Öffne die Einstellungen aus der Leiste, mit <kbd>⌘</kbd> <kbd>,</kbd> auf dem Mac, sonst
+            mit <kbd>Strg</kbd> <kbd>,</kbd>. Auch das Symbol von DBB führt dorthin.
+          </p>
+          <dl class="terms">
+            <dt>Das Tastenkürzel ändern</dt>
+            <dd>
+              Rubrik <b>Allgemein</b>. Wähle eine der vorgeschlagenen Kombinationen oder nimm deine
+              eigene auf. Wenn beim Drücken nichts passiert, behält ein anderes Programm sie für
+              sich.
+            </dd>
+            <dt>Die Sprache ändern</dt>
+            <dd>
+              Rubrik <b>Allgemein</b>. DBB folgt der Sprache deines Computers, unter zehn. Du kannst
+              auch eine wählen. Deine Notizen werden nie übersetzt.
+            </dd>
+            <dt>DBB beim Start des Computers öffnen</dt>
+            <dd>Rubrik <b>Allgemein</b>, „DBB bei der Anmeldung öffnen“.</dd>
+            <dt>Das Aussehen ändern</dt>
+            <dd>
+              Rubrik <b>Darstellung</b>. Liquid Glass unter macOS&nbsp;26, Milchglas unter älteren
+              Versionen von macOS, Transparenz von 0 bis 100 % unter Windows und Linux. Das helle
+              oder dunkle Design folgt deinem System.
+            </dd>
+            <dt>Die Arten von Notizen anpassen</dt>
+            <dd>
+              Rubrik <b>Notizen</b>. Ändere ihren Namen, ihre Farbe und ihre Vorlage, und zieh sie
+              in die Reihenfolge, die du willst. Eine neue Notiz beginnt mit der ersten.
+            </dd>
+          </dl>
+        </section>
+
+        <section id="ai">
+          <h2>Eine KI verbinden</h2>
+          <p>
+            Das ist freiwillig. Wähle deine KI in der Rubrik <b>KI-Assistent</b> und füg ihren
+            Schlüssel ein. DBB bewahrt ihn im Schlüsselbund deines Systems auf, nie bei deinen
+            Notizen.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">KI</th>
+                <th scope="col">Wo du deinen Schlüssel erstellst</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Claude</td>
+                <td><a href="https://platform.claude.com/settings/keys">platform.claude.com</a></td>
+              </tr>
+              <tr>
+                <td>ChatGPT</td>
+                <td><a href="https://platform.openai.com/api-keys">platform.openai.com</a></td>
+              </tr>
+              <tr>
+                <td>Gemini</td>
+                <td><a href="https://aistudio.google.com/api-keys">aistudio.google.com</a></td>
+              </tr>
+              <tr>
+                <td>Mistral</td>
+                <td><a href="https://console.mistral.ai/api-keys">console.mistral.ai</a></td>
+              </tr>
+              <tr>
+                <td>DeepSeek</td>
+                <td><a href="https://platform.deepseek.com/api_keys">platform.deepseek.com</a></td>
+              </tr>
+              <tr>
+                <td>Kimi</td>
+                <td><a href="https://platform.kimi.ai/console/api-keys">platform.kimi.ai</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Ein API-Schlüssel wird nach Verbrauch abgerechnet, getrennt von den Abos. DBB zeigt den
+            geschätzten Preis, bevor du sendest, dann den echten Preis unter jeder Antwort.
+          </p>
+
+          <h3>Ohne Schlüssel, auf deinem Computer</h3>
+          <p>
+            Installiere <a href="https://ollama.com/download">Ollama</a>, lade ein Modell herunter
+            und wähle dann Ollama in derselben Rubrik. Es ist kostenlos, und nichts geht über das
+            Internet.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              In einem Terminal <button type="button" class="copy-button" data-copy>
+                Kopieren
+              </button>
+            </div>
+            <pre tabindex="0"><code>ollama pull gemma4</code></pre>
+          </div>
+        </section>
+
+        <section id="shortcuts">
+          <h2>Tastenkürzel</h2>
+          <p><kbd>⌘</kbd> auf dem Mac, <kbd>Strg</kbd> unter Windows und Linux.</p>
+          <h3>In der Suchleiste</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Tasten</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>↑</kbd> <kbd>↓</kbd></td>
+                <td>eine Notiz auswählen</td>
+              </tr>
+              <tr>
+                <td><kbd>Eingabe</kbd></td>
+                <td>den Befehl kopieren, oder die Notiz öffnen, wenn sie keinen hat</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>Eingabe</kbd></td>
+                <td>die Notiz bearbeiten</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>N</kbd></td>
+                <td>neue Notiz</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>D</kbd></td>
+                <td>die Notiz zu den Favoriten hinzufügen oder daraus entfernen</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>F</kbd></td>
+                <td>deine Favoriten oder alle Notizen zeigen</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>,</kbd></td>
+                <td>die Einstellungen öffnen</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>die Suche leeren, dann die Favoriten verlassen, dann schließen</td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>Im Editor</h3>
+          <table class="keyboard">
+            <thead>
+              <tr>
+                <th scope="col">Tasten</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>S</kbd></td>
+                <td>speichern</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>Eingabe</kbd></td>
+                <td>speichern und schließen</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>P</kbd></td>
+                <td>zwischen Schreiben und Vorschau wechseln</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>J</kbd></td>
+                <td>die Unterhaltung mit der KI öffnen oder schließen</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>die Unterhaltung schließen, dann die Notiz</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="updates">
+          <h2>Aktualisieren</h2>
+          <p>
+            DBB sucht beim Start und dann alle sechs Stunden nach einer neuen Version. Wenn es eine
+            gibt, erscheint ein orangefarbener Punkt auf dem Symbol.
+          </p>
+          <ol class="walk">
+            <li>Klick auf das Symbol von DBB, dann auf <b>Update installieren</b>.</li>
+            <li>
+              DBB lädt es, installiert es und startet neu. Deine Notizen bleiben, wo sie sind.
+            </li>
+          </ol>
+          <p>
+            Jede Version ist signiert: DBB lehnt eine Datei ab, die nicht vom Projekt veröffentlicht
+            wurde. Um selbst nachzusehen, öffne die Rubrik <b>Updates</b> in den Einstellungen.
+          </p>
+        </section>
+
+        <section id="back-up">
+          <h2>Deine Notizen sichern</h2>
+          <p>
+            Sie liegen in einem einzigen Ordner, zusammen mit den angehängten Dateien. Im Menü des
+            Symbols öffnet ihn <b>Datenbank der Notizen anzeigen</b>. Um eine Kopie zu machen, wähle
+            im selben Menü <b>DBB beenden</b> und kopiere dann den Ordner.
+          </p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, im Terminal
+              <button type="button" class="copy-button" data-copy>Kopieren</button>
+            </div>
+            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Windows, in PowerShell
+              <button type="button" class="copy-button" data-copy>Kopieren</button>
+            </div>
+            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              Linux, in einem Terminal
+              <button type="button" class="copy-button" data-copy>Kopieren</button>
+            </div>
+            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
+          </div>
+          <p class="callout">
+            <b>Dieser Ordner ist nicht verschlüsselt.</b> Schreib keine Passwörter oder
+            API-Schlüssel in deine Notizen, und bewahr die Kopie an einem sicheren Ort auf.
+          </p>
+
+          <h3>Auf einen anderen Computer umziehen</h3>
+          <ol class="walk">
+            <li>Installiere DBB auf dem neuen Computer, öffne es einmal und beende es dann.</li>
+            <li>
+              Ersetze seinen Ordner durch deine Kopie, am selben Ort und mit demselben Namen,
+              <code>io.github.thomasdlv0.dbb</code>.
+            </li>
+            <li>
+              Öffne DBB wieder: Deine Notizen sind da. Deine API-Schlüssel kommen nicht mit, sie
+              lagen im Schlüsselbund des alten Computers: Füge sie unter <b>KI-Assistent</b> wieder
+              hinzu.
+            </li>
+          </ol>
+          <p>
+            Um immer dieselben Notizen auf mehreren Computern zu haben, benutze stattdessen
+            <a href="../server.html">einen eigenen Server</a> (Anleitung auf Englisch).
+          </p>
+        </section>
+
+        <section id="uninstall">
+          <h2>Deinstallieren</h2>
+          <p>
+            Schalte zuerst „DBB bei der Anmeldung öffnen“ aus, falls du es eingeschaltet hattest,
+            und beende dann DBB über sein Symbol.
+          </p>
+          <dl class="terms">
+            <dt>Mac</dt>
+            <dd>Leg DBB aus dem Ordner „Programme“ in den Papierkorb.</dd>
+            <dt>Windows</dt>
+            <dd>
+              <b>Einstellungen</b> → <b>Apps</b> → <b>Installierte Apps</b>, dann DBB
+              deinstallieren.
+            </dd>
+            <dt>Linux</dt>
+            <dd>
+              Lösch die AppImage-Datei, oder führ <code>sudo apt remove dbb</code> aus, wenn du das
+              .deb gewählt hattest.
+            </dd>
+          </dl>
+          <p>
+            Deine Notizen bleiben auf dem Computer: Wenn du DBB wieder installierst, findest du sie
+            dort. Um sie auch zu löschen, entferne den Ordner <code>io.github.thomasdlv0.dbb</code>,
+            der <a href="#back-up">oben</a> gezeigt wird. Das lässt sich nicht rückgängig machen.
+          </p>
+          <p>Auf dem Mac bleiben deine Schlüssel im Schlüsselbund. Dieser Befehl löscht sie:</p>
+          <div class="code-block">
+            <div class="code-head">
+              Mac, im Terminal
+              <button type="button" class="copy-button" data-copy>Kopieren</button>
+            </div>
+            <pre tabindex="0"><code>security delete-generic-password -s io.github.thomasdlv0.dbb</code></pre>
+          </div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Fehlersuche</h2>
+          <div class="questions">
+            <details>
+              <summary>Das Tastenkürzel öffnet nichts</summary>
+              <p>
+                Prüf, ob das Symbol von DBB da ist: Wenn nicht, öffne die App wieder. Ändere dann
+                die Kombination unter <b>Einstellungen</b> → <b>Allgemein</b>, vielleicht benutzt
+                ein anderes Programm dieselbe. Unter Linux mit Wayland <a href="#linux">leg das
+                Tastenkürzel in deinem Desktop an</a>.
+              </p>
+            </details>
+            <details>
+              <summary>
+                macOS fragt nach einem Update wieder nach dem Zugriff auf den Schlüsselbund
+              </summary>
+              <p>
+                Das ist normal: DBB hat kein Apple-Zertifikat, deshalb hält macOS jede Version für
+                ein neues Programm. Wähle <b>Immer erlauben</b>.
+              </p>
+            </details>
+            <details>
+              <summary>
+                „Der Schlüsselbund des Systems lässt sich nicht öffnen“, unter Linux
+              </summary>
+              <p>
+                DBB bewahrt deine Schlüssel im Schlüsselbund des Desktops auf. GNOME und KDE haben
+                einen. Installiere auf einem schlankeren Desktop <code>gnome-keyring</code>, melde
+                dich dann ab und wieder an.
+              </p>
+            </details>
+            <details>
+              <summary>Die Unschärfe ist nicht zu sehen</summary>
+              <p>
+                Schalte unter Windows „Transparenzeffekte“ in <b>Einstellungen</b> →
+                <b>Personalisierung</b> → <b>Farben</b> ein. Windows schaltet die Unschärfe auch im
+                Stromsparmodus aus und wenn das Fenster nicht im Vordergrund ist. Unter Linux ist
+                sie Sache des Desktops: Ein Programm kann sie nicht einschalten.
+              </p>
+            </details>
+            <details>
+              <summary>Ollama antwortet nicht</summary>
+              <p>
+                Prüf, ob es läuft. Wenn es auf einem anderen Computer in deinem Netzwerk läuft, gib
+                dessen Adresse unter <b>Einstellungen</b> → <b>KI-Assistent</b> an.
+              </p>
+            </details>
+            <details>
+              <summary>Etwas anderes</summary>
+              <p>
+                Beschreib auf <a href="https://github.com/ThomasDlv0/dbb-rs/issues">GitHub</a>, was
+                passiert, mit deinem System und deiner Version von DBB. Du findest sie unter
+                <b>Einstellungen</b> → <b>Updates</b>.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <p class="next">
+          Weiter: <a href="../server.html">dieselben Notizen auf all deinen Computern</a> (auf
+          Englisch)
+        </p>
+      </main>
+    </div>
+
+    <footer class="field site-footer">
+      <div class="container">
+        <div class="footer-links">
+          <div class="footer-about">
+            <a class="brand" href="index.html">
+              <svg viewBox="68 68 888 888" aria-hidden="true">
+                <rect x="284" y="312" width="456" height="104" rx="52" />
+                <rect x="284" y="460" width="456" height="252" rx="80" />
+              </svg>
+              DBB
+            </a>
+            <p>
+              Deine Befehle, deine Lösungen und deine Kursnotizen, nur ein Tastenkürzel entfernt.
+            </p>
+          </div>
+          <nav aria-labelledby="footer-docs">
+            <h2 id="footer-docs">Dokumentation</h2>
+            <ul>
+              <li><a href="install.html" aria-current="page">Die App installieren</a></li>
+              <li><a href="install.html#shortcuts">Tastenkürzel</a></li>
+              <li><a href="../server.html">Den Server installieren (Englisch)</a></li>
+            </ul>
+          </nav>
+          <nav aria-labelledby="footer-github">
+            <h2 id="footer-github">GitHub</h2>
+            <ul>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs">Der Code</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/releases">Alle Versionen</a></li>
+              <li><a href="https://github.com/ThomasDlv0/dbb-rs/issues">Ein Problem melden</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-end">
+          <nav class="language-choice" aria-label="Sprache">
+            <a href="install.html" lang="de" hreflang="de" aria-current="true"
+              ><img src="../images/flag-de.svg" width="22" height="22" alt="" />Deutsch</a
+            >
+            <a href="../install.html" lang="en" hreflang="en"
+              ><img src="../images/flag-en.svg" width="22" height="22" alt="" />English</a
+            >
+            <a href="../es/install.html" lang="es" hreflang="es"
+              ><img src="../images/flag-es.svg" width="22" height="22" alt="" />Español</a
+            >
+            <a href="../fr/installer.html" lang="fr" hreflang="fr"
+              ><img src="../images/flag-fr.svg" width="22" height="22" alt="" />Français</a
+            >
+            <a href="../it/install.html" lang="it" hreflang="it"
+              ><img src="../images/flag-it.svg" width="22" height="22" alt="" />Italiano</a
+            >
+            <a href="../nl/install.html" lang="nl" hreflang="nl"
+              ><img src="../images/flag-nl.svg" width="22" height="22" alt="" />Nederlands</a
+            >
+            <a href="../pl/install.html" lang="pl" hreflang="pl"
+              ><img src="../images/flag-pl.svg" width="22" height="22" alt="" />Polski</a
+            >
+            <a href="../pt/install.html" lang="pt" hreflang="pt"
+              ><img src="../images/flag-pt.svg" width="22" height="22" alt="" />Português</a
+            >
+            <a href="../ru/install.html" lang="ru" hreflang="ru"
+              ><img src="../images/flag-ru.svg" width="22" height="22" alt="" />Русский</a
+            >
+            <a href="../uk/install.html" lang="uk" hreflang="uk"
+              ><img src="../images/flag-uk.svg" width="22" height="22" alt="" />Українська</a
+            >
+          </nav>
+          <p>
+            DBB ist kostenlos und Open Source, unter der
+            <a href="https://github.com/ThomasDlv0/dbb-rs/blob/main/LICENSE">MIT-Lizenz</a>.
+          </p>
+          <p>Diese Seite wurde mit einer KI übersetzt. Wenn ein Satz falsch klingt, <a href="https://github.com/ThomasDlv0/dbb-rs/issues">melde ihn</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

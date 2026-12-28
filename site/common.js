@@ -6,12 +6,20 @@
   "use strict";
 
   // -----------------------------------------------------------------------------------------
-  // La langue : une page par langue, et ces scripts servent aux deux
+  // La langue : une page par langue, et ces scripts servent à toutes
   // -----------------------------------------------------------------------------------------
 
-  const english = document.documentElement.lang === "en";
-  /** Le texte dans la langue de la page : `t("Copié", "Copied")`. */
-  const t = (fr, en) => (english ? en : fr);
+  const language = document.documentElement.lang;
+
+  /**
+   * Le texte dans la langue de la page : `t("Copié", "Copied")`, ou avec une valeur
+   * `t("Télécharger pour {system}", "Download for {system}", { system })`. Les autres langues ont
+   * leur fichier (texts.de.js…), où l'on cherche le texte anglais.
+   */
+  const t = (fr, en, values = {}) => {
+    const text = language === "fr" ? fr : (window.dbbTexts?.[en] ?? en);
+    return text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  };
   window.dbb = { t };
 
   /** Les rubriques sont les mêmes, dans le même ordre, d'une langue à l'autre. */
@@ -39,6 +47,21 @@
   } catch {
     // Rien à retrouver.
   }
+
+  // Le menu des langues se referme comme les autres menus : un clic à côté, Échap, ou le clavier qui
+  // en sort.
+  const menu = document.querySelector(".languages");
+  addEventListener("click", (event) => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  });
+  menu.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
 
   // -----------------------------------------------------------------------------------------
   // La barre de navigation : noire au-dessus de l'indigo, indigo au-dessus de la page
@@ -80,7 +103,7 @@
   // La dernière version publiée
   // -----------------------------------------------------------------------------------------
 
-  const megabytes = new Intl.NumberFormat(t("fr-FR", "en-US"), { maximumSignificantDigits: 2 });
+  const megabytes = new Intl.NumberFormat(language, { maximumSignificantDigits: 2 });
 
   /** Écrit la version, les noms de fichiers et leurs liens partout où la page les donne. */
   async function update() {
