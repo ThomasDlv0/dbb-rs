@@ -130,12 +130,14 @@
   for (const entry of ENTRIES) {
     const page = document.createElement("template");
     page.innerHTML = entry.html;
-    // Le texte brut de la fiche, pour y chercher et en montrer un extrait.
-    entry.text = [...page.content.querySelectorAll("p, li, pre")]
-      .map((block) => block.textContent.trim().replace(/\s+/g, " "))
-      .join(" · ");
+    // Les lignes de la fiche, sans mise en forme, pour y chercher et en montrer un extrait.
+    entry.lines = [...page.content.querySelectorAll("p, li, pre")].flatMap((block) => {
+      const lines = block.matches("pre") ? block.textContent.trim().split("\n") : [block.textContent];
+      const heading = block.matches(".heading");
+      return lines.map((line) => ({ heading, text: line.trim().replace(/\s+/g, " ") }));
+    });
     entry.command = page.content.querySelector("pre")?.textContent;
-    entry.words = { title: words(entry.title), tags: words(entry.tags.join(" ")), text: words(entry.text) };
+    entry.words = { title: words(entry.title), tags: words(entry.tags.join(" ")), text: entry.lines.flatMap(({ text }) => words(text)) };
   }
 
   const input = $("search");
@@ -175,18 +177,61 @@
       .map((hit) => hit.entry);
   }
 
-  /** Un extrait de la fiche, à partir du premier mot trouvé, avec ces mots surlignés. */
+  /** Comme dans l'app : ce qu'on voit à coup sûr d'un extrait, en octets, et sa longueur. */
+  const VISIBLE = 60;
+  const LONGEST = 160;
+  const isVisible = (text) => new TextEncoder().encode(text).length <= VISIBLE;
+
+  /** Où commence un extrait : au plus tôt, tant que les mots trouvés se voient. */
+  function beginning(text, lineStarts, found, asked) {
+    // Le premier groupe de mots proches qui réunit le plus de mots cherchés.
+    let best;
+    for (const first of found) {
+      const near = found.filter(({ to }) => to > first.from && isVisible(text.slice(first.from, to)));
+      const seen = asked.flatMap((start) => near.find(({ word }) => word.startsWith(start)) ?? []);
+      const to = Math.max(first.to, ...seen.map((passage) => passage.to));
+      if (!best || seen.length > best.count) best = { from: first.from, to, count: seen.length };
+    }
+    if (!best) return 0;
+    const isClose = (at) => at <= best.from && isVisible(text.slice(at, best.to));
+    const wordStarts = [...text.matchAll(/ (?=\S*[\p{L}\p{N}])/gu)].map(({ index }) => index + 1);
+    return lineStarts.find(isClose) ?? wordStarts.find(isClose) ?? best.from;
+  }
+
+  /**
+   * Un extrait de la fiche, comme dans l'app : ses lignes à la suite, avec les mots trouvés
+   * surlignés. Un titre de section n'y est que si l'un d'eux s'y trouve.
+   */
   function snippet(entry, query) {
     const asked = query.split(/\s+/).filter((word) => !word.startsWith("#")).flatMap(words);
+    const isFound = (piece) => words(piece).some((word) => asked.some((start) => word.startsWith(start)));
     // Un mot sur deux morceaux : les autres sont les espaces et la ponctuation entre eux.
-    const pieces = entry.text.split(/([\p{L}\p{N}]+)/u);
-    const found = (piece) => words(piece).some((word) => asked.some((start) => word.startsWith(start)));
-    const first = pieces.findIndex(found);
-    const from = first > 9 ? first - 6 : 0;
-    const nodes = pieces
-      .slice(from, from + 40)
-      .map((piece) => (found(piece) ? make("mark", "", piece) : piece));
-    return make("div", "result-snippet", from ? "… " : "", ...nodes);
+    const pieces = (text) => text.split(/([\p{L}\p{N}]+)/u);
+
+    let text = "";
+    const lineStarts = [];
+    for (const line of entry.lines) {
+      if (line.heading && !pieces(line.text).some(isFound)) continue;
+      if (text) text += " · ";
+      if (words(line.text).length) lineStarts.push(text.length);
+      text += line.text;
+    }
+
+    let at = 0;
+    const parts = pieces(text).map((piece) => {
+      const from = at;
+      at += piece.length;
+      return { isFound: isFound(piece), word: words(piece)[0], from, to: at };
+    });
+    const start = beginning(text, lineStarts, parts.filter((part) => part.isFound), asked);
+    const end = start + LONGEST;
+    const nodes = parts
+      .filter(({ from, to }) => to > start && from < end)
+      .map(({ isFound, from, to }) => {
+        const shown = text.slice(Math.max(from, start), Math.min(to, end));
+        return isFound ? make("mark", "", shown) : shown;
+      });
+    return make("div", "result-snippet", start ? "…" : "", ...nodes, text.length > end ? "…" : "");
   }
 
   const STAR =
