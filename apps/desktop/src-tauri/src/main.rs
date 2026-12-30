@@ -22,7 +22,7 @@ mod tray;
 mod updater;
 mod windows;
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_global_shortcut::ShortcutState;
 
@@ -63,7 +63,7 @@ fn main() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        windows::toggle_palette(app);
+                        windows::toggle(app);
                     }
                 })
                 .build(),
@@ -153,13 +153,16 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")
-        .run(|_app, event| {
+        .run(|app, event| match event {
             // Fermer les fenêtres ne quitte pas DBB : on quitte depuis l'icône du menu.
-            if let tauri::RunEvent::ExitRequested {
+            RunEvent::ExitRequested {
                 code: None, api, ..
-            } = event
-            {
-                api.prevent_exit();
-            }
+            } => api.prevent_exit(),
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Focused(focused),
+                ..
+            } => windows::note_focus(app, &label, focused),
+            _ => {}
         });
 }

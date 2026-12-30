@@ -236,7 +236,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("Some combinations are reserved by macOS, such as ⌘ Space (Spotlight) or ⌃ Space (keyboard language): if nothing shows up when you press one, the system is keeping it for itself.", "Sommige combinaties zijn gereserveerd voor macOS, zoals ⌘ Spatie (Spotlight) of ⌃ Spatie (toetsenbordtaal): als er niets verschijnt wanneer je er een indrukt, houdt het systeem die voor zichzelf."),
     ("Some combinations are reserved by the system, such as Win+L or Ctrl+Alt+Delete: if nothing shows up when you press one, the system is keeping it for itself.", "Sommige combinaties zijn gereserveerd voor het systeem, zoals Win+L of Ctrl+Alt+Delete: als er niets verschijnt wanneer je er een indrukt, houdt het systeem die voor zichzelf."),
     ("Keyboard shortcut", "Sneltoets"),
-    ("It opens the search bar from any app. Your choice applies right away.", "Hiermee open je de zoekbalk vanuit elke app. Je keuze geldt meteen."),
+    ("It opens the search bar from any app. When Settings or notes are open, it hides them, then brings them back. Your choice applies right away.", "Hiermee open je de zoekbalk vanuit elke app. Staan Instellingen of notities open, dan verberg je ze ermee en haal je ze daarna weer terug. Je keuze geldt meteen."),
     ("Choose the shortcut", "Kies de sneltoets"),
     ("default", "standaard"),
     ("Another combination", "Andere combinatie"),

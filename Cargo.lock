@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "argon2",
  "axum",
@@ -1211,7 +1211,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-store"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "dbb-types",
  "rusqlite",
@@ -1221,14 +1221,14 @@ dependencies = [
 
 [[package]]
 name = "dbb-types"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "dbb-ui"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.22.1",
  "console_error_panic_hook",

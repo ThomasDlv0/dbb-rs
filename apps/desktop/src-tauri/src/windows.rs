@@ -32,6 +32,10 @@ const SETTINGS_TAB_EVENT: &str = "settings-tab";
 /// systèmes envoient un « focus perdu » parasite au moment où la fenêtre apparaît.
 const BLUR_GRACE_MS: i64 = 300;
 
+/// Sous Linux, appuyer sur le raccourci retire le focus à la fenêtre avant que DBB n'en soit
+/// averti : pendant ce délai, elle compte encore comme celle de devant.
+const SHORTCUT_BLUR_MS: i64 = 200;
+
 /// Taille de la barre de recherche, et sa hauteur la plus grande pendant un aperçu.
 const PALETTE_SIZE: (f64, f64) = (780.0, 500.0);
 const PALETTE_LARGE_HEIGHT: f64 = 860.0;
@@ -198,16 +202,112 @@ pub fn hide_palette(app: &AppHandle) {
     }
 }
 
-/// Le raccourci global ouvre la barre, ou la referme si elle est déjà au premier plan.
-pub fn toggle_palette(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(PALETTE) else {
+/// Le raccourci global ouvre la barre de recherche, ou la referme si elle est devant.
+///
+/// Quand les Réglages ou des fiches sont ouverts, c'est eux qu'il cache tous ensemble, puis qu'il
+/// ramène comme on les a laissés. Rien n'est fermé : un texte en cours d'écriture attend là.
+pub fn toggle(app: &AppHandle) {
+    let Some(palette) = app.get_webview_window(PALETTE) else {
         return;
     };
-    let in_front = window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false);
-    if in_front {
+    if in_front(&palette) {
         hide_palette(app);
-    } else {
+        return;
+    }
+    let windows = open_windows(app);
+    if windows.is_empty() || palette.is_visible().unwrap_or(false) {
         show_palette(app);
+        return;
+    }
+    // La dernière regardée passe après les autres : le focus quitte DBB en une fois, et c'est elle
+    // qui revient devant.
+    let hide = windows.last().is_some_and(in_front);
+    for window in &windows {
+        let _ = if hide {
+            window.hide()
+        } else {
+            bring_to_front(window)
+        };
+    }
+}
+
+/// Les Réglages et les fiches, même cachés ou derrière une autre app, la dernière regardée à la
+/// fin. Pas ceux qu'on a réduits : on les a mis de côté, et le raccourci ouvre alors la recherche.
+fn open_windows(app: &AppHandle) -> Vec<WebviewWindow> {
+    let mut windows: Vec<_> = app
+        .webview_windows()
+        .into_values()
+        .filter(|window| window.label() != PALETTE && !window.is_minimized().unwrap_or(false))
+        .collect();
+    if let Ok(focus) = app.state::<AppState>().focus.lock() {
+        windows.sort_by_key(|window| focus.rank(window.label()));
+    }
+    windows
+}
+
+/// Les fenêtres de DBB dans l'ordre où on les a regardées.
+///
+/// On le retient ici au lieu de demander à une fenêtre si elle a le focus : sous Windows, elle
+/// répond non quand c'est sa page qui l'a.
+#[derive(Default)]
+pub struct Focus {
+    /// La dernière regardée est à la fin.
+    order: Vec<String>,
+    /// Moment (en ms) où elle a perdu le focus. `None` : elle l'a encore.
+    lost_at: Option<i64>,
+}
+
+impl Focus {
+    fn gained(&mut self, label: &str) {
+        self.order.retain(|known| known != label);
+        self.order.push(label.to_string());
+        self.lost_at = None;
+    }
+
+    /// Sans effet si une autre fenêtre de DBB a déjà pris le focus.
+    fn lost(&mut self, label: &str, at: i64) {
+        if self.order.last().is_some_and(|last| last == label) {
+            self.lost_at = Some(at);
+        }
+    }
+
+    fn rank(&self, label: &str) -> Option<usize> {
+        self.order.iter().position(|known| known == label)
+    }
+}
+
+/// Une fenêtre de DBB a pris ou perdu le focus.
+pub fn note_focus(app: &AppHandle, label: &str, focused: bool) {
+    let state = app.state::<AppState>();
+    let Ok(mut focus) = state.focus.lock() else {
+        return;
+    };
+    if focused {
+        // Les fenêtres fermées depuis sont oubliées.
+        focus
+            .order
+            .retain(|known| app.get_webview_window(known).is_some());
+        focus.gained(label);
+    } else {
+        focus.lost(label, now_ms());
+    }
+}
+
+/// Vrai si cette fenêtre est devant les autres, avec le focus.
+fn in_front(window: &WebviewWindow) -> bool {
+    // Avant de prendre le verrou : la réponse vient du fil principal, qui l'attend peut-être pour
+    // noter un changement de focus.
+    let visible = window.is_visible().unwrap_or(false);
+    let state = window.state::<AppState>();
+    let Ok(focus) = state.focus.lock() else {
+        return false;
+    };
+    if focus.order.last().is_none_or(|last| last != window.label()) {
+        return false;
+    }
+    match focus.lost_at {
+        None => visible,
+        Some(at) => cfg!(target_os = "linux") && now_ms() - at < SHORTCUT_BLUR_MS,
     }
 }
 
@@ -447,6 +547,27 @@ mod tests {
         assert_eq!(english(SETTINGS), "Settings — DBB");
         assert_eq!(english("editor-new-1766700000000"), "New note — DBB");
         assert_eq!(english(PALETTE), "DBB");
+    }
+
+    #[test]
+    fn windows_come_back_in_the_order_they_were_used() {
+        let mut focus = Focus::default();
+        focus.gained("editor-1");
+        focus.gained(SETTINGS);
+        // En retard : les Réglages ont déjà pris le focus, ils l'ont toujours.
+        focus.lost("editor-1", 10);
+        assert_eq!(focus.lost_at, None);
+        assert!(focus.rank("editor-1") < focus.rank(SETTINGS));
+
+        focus.lost(SETTINGS, 20);
+        assert_eq!(focus.lost_at, Some(20));
+
+        // On revient à la fiche : elle passe devant.
+        focus.gained("editor-1");
+        assert_eq!(focus.order, [SETTINGS, "editor-1"]);
+        assert_eq!(focus.lost_at, None);
+        // Une fenêtre jamais regardée passe derrière.
+        assert!(focus.rank("editor-2") < focus.rank(SETTINGS));
     }
 
     #[test]

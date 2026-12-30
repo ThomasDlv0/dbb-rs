@@ -236,7 +236,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("Some combinations are reserved by macOS, such as ⌘ Space (Spotlight) or ⌃ Space (keyboard language): if nothing shows up when you press one, the system is keeping it for itself.", "Niektóre kombinacje są zarezerwowane dla macOS, na przykład ⌘ Spacja (Spotlight) lub ⌃ Spacja (język klawiatury): jeśli po naciśnięciu nic się nie pojawia, system zachowuje je dla siebie."),
     ("Some combinations are reserved by the system, such as Win+L or Ctrl+Alt+Delete: if nothing shows up when you press one, the system is keeping it for itself.", "Niektóre kombinacje są zarezerwowane dla systemu, na przykład Win+L lub Ctrl+Alt+Delete: jeśli po naciśnięciu nic się nie pojawia, system zachowuje je dla siebie."),
     ("Keyboard shortcut", "Skrót klawiszowy"),
-    ("It opens the search bar from any app. Your choice applies right away.", "Otwiera pasek wyszukiwania z każdej aplikacji. Twój wybór działa od razu."),
+    ("It opens the search bar from any app. When Settings or notes are open, it hides them, then brings them back. Your choice applies right away.", "Otwiera pasek wyszukiwania z każdej aplikacji. Gdy otwarte są Ustawienia lub notatki, ukrywa je, a potem przywraca. Twój wybór działa od razu."),
     ("Choose the shortcut", "Wybierz skrót"),
     ("default", "domyślny"),
     ("Another combination", "Inna kombinacja"),

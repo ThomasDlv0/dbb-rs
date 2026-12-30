@@ -817,8 +817,8 @@ pub fn SettingsPage() -> impl IntoView {
             <section class="card" aria-labelledby="shortcut-title">
                 <h2 id="shortcut-title">{t!("Raccourci clavier", "Keyboard shortcut")}</h2>
                 <p class="help">{t!(
-                    "Il ouvre la barre de recherche depuis n'importe quelle app. Le choix s'applique tout de suite.",
-                    "It opens the search bar from any app. Your choice applies right away."
+                    "Il ouvre la barre de recherche depuis n'importe quelle app. Quand les Réglages ou des fiches sont ouverts, il les cache, puis les ramène. Le choix s'applique tout de suite.",
+                    "It opens the search bar from any app. When Settings or notes are open, it hides them, then brings them back. Your choice applies right away."
                 )}</p>
                 <fieldset class="choices">
                     <legend class="sr-only">{t!("Choisir le raccourci", "Choose the shortcut")}</legend>
