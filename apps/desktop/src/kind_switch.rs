@@ -154,7 +154,8 @@ pub fn kind_switch(
     let settle = move |focus: bool| {
         set_timeout(
             move || {
-                let Some(done) = drag.get_untracked() else {
+                // On a pu changer d'onglet entre-temps.
+                let Some(done) = drag.try_get_untracked().flatten() else {
                     return;
                 };
                 drag.set(None);
