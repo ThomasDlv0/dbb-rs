@@ -119,12 +119,16 @@
   // Les fiches d'exemple, dans la langue de la page (sample-notes.*.js).
   const ENTRIES = window.dbb.sampleNotes({ code, heading });
 
+  // Des lettres que l'on tape souvent autrement, et qui ne sont pas un simple accent.
+  const LETTERS = { ł: "l", ґ: "г", ß: "ss", œ: "oe", æ: "ae" };
+
   /** Les mots d'un texte, sans accents ni majuscules, comme la recherche de l'app. */
   const words = (text) =>
     text
+      .toLowerCase()
+      .replace(/[łґßœæ]/g, (letter) => LETTERS[letter])
       .normalize("NFD")
       .replace(/\p{M}/gu, "")
-      .toLowerCase()
       .match(/[\p{L}\p{N}]+/gu) ?? [];
 
   for (const entry of ENTRIES) {

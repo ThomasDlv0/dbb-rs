@@ -176,8 +176,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -188,8 +188,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -202,8 +202,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -216,8 +216,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -317,7 +317,7 @@
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -338,7 +338,7 @@ chmod +x ~/Applications/DBB.AppImage
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB verschijnt bij je toepassingen, en het commando <code>dbb</code> start het. Met dit
@@ -347,10 +347,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
 
           <h3>Als de sneltoets niet reageert (Wayland)</h3>
           <p>
-            <kbd>Alt</kbd> <kbd>Spatie</kbd> opent de balk. Met Wayland laten sommige bureaubladen
-            apps geen eigen sneltoetsen instellen. Maak de sneltoets dan in de instellingen van je
-            bureaublad, met een van deze commando's. Als DBB al draait, openen ze het juiste
-            venster.
+            <kbd>Alt</kbd> <kbd>Spatie</kbd> opent de balk. Met Wayland laten sommige
+            bureaubladomgevingen apps geen eigen sneltoetsen instellen. Maak de sneltoets dan in de
+            instellingen van je bureaubladomgeving, met een van deze commando’s. Als DBB al draait,
+            openen ze het juiste venster.
           </p>
           <table>
             <thead>
@@ -421,8 +421,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>De taal wijzigen</dt>
             <dd>
-              Tabblad <b>Algemeen</b>. DBB volgt de taal van je computer, uit tien. Je kunt er ook
-              een kiezen. Je notities worden nooit vertaald.
+              Tabblad <b>Algemeen</b>. DBB spreekt tien talen en volgt die van je computer. Je kunt
+              ook een andere kiezen. Je notities worden nooit vertaald.
             </dd>
             <dt>DBB openen bij het opstarten van de computer</dt>
             <dd>Tabblad <b>Algemeen</b>, “DBB openen bij het inloggen”.</dd>
@@ -690,7 +690,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 Controleer of het pictogram van DBB er is: zo niet, open de app dan opnieuw. Wijzig
                 daarna de combinatie in <b>Instellingen</b> → <b>Algemeen</b>, misschien gebruikt
                 een andere app dezelfde. Op Linux met Wayland <a href="#linux">maak je de sneltoets
-                in je bureaublad</a>.
+                in je bureaubladomgeving</a>.
               </p>
             </details>
             <details>
@@ -705,9 +705,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 “De sleutelhanger van het systeem kan niet worden geopend”, op Linux
               </summary>
               <p>
-                DBB bewaart je sleutels in de sleutelhanger van het bureaublad. GNOME en KDE hebben
-                er een. Installeer op een lichter bureaublad <code>gnome-keyring</code>, en log dan
-                uit en weer in.
+                DBB bewaart je sleutels in de sleutelhanger van de bureaubladomgeving. GNOME en KDE
+                hebben er een. Installeer in een lichtere omgeving <code>gnome-keyring</code>, en
+                log dan uit en weer in.
               </p>
             </details>
             <details>
@@ -716,7 +716,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 Zet op Windows “Transparantie-effecten” aan in <b>Instellingen</b> → <b>Persoonlijke
                 instellingen</b> → <b>Kleuren</b>. Windows zet de vervaging ook uit bij
                 batterijbesparing en wanneer het venster niet op de voorgrond staat. Op Linux hoort
-                ze bij het bureaublad: een app kan haar niet aanzetten.
+                ze bij de bureaubladomgeving: een app kan haar niet aanzetten.
               </p>
             </details>
             <details>

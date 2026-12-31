@@ -121,7 +121,7 @@ Elke versie is ondertekend: de app weigert een bestand dat niet door het project
 - **Direct zoeken** in titels, inhoud en tags, ongeacht accenten en hoofdletters. `#docker` toont alleen de notities met deze tag.
 - **Je laatste notities eerst.** Voordat je iets typt, toont de balk de notities die je het laatst hebt bekeken.
 - **Een balk die opent zoals je hem achterliet**: dezelfde zoekopdracht, dezelfde notitie geselecteerd.
-- **Favorieten.** De ster van een notitie voegt haar toe aan je favorieten, en de ster van de balk toont alleen je favorieten.
+- **Favorieten.** De ster van een notitie voegt hem toe aan je favorieten, en de ster van de balk toont alleen je favorieten.
 - **Een knop “Terminal”** bij elk commando. Hij typt het commando in je terminal zonder het uit te voeren: je leest het na en drukt dan op <kbd>Enter</kbd>. Op de Mac is dat Terminal, of iTerm als die open is; op Windows PowerShell; op Linux opent de terminal en staat het commando klaar om te plakken.
 - **Handige kleuren**: het commando, de opties en de paden zijn goed te onderscheiden, en de fouten in een melding vallen op.
 
@@ -169,7 +169,7 @@ Een API-sleutel wordt naar gebruik afgerekend, los van de abonnementen van Claud
   | Linux | de transparantie van de vensters, van 0 tot 100% |
 
 - **Het thema**, licht of donker, volgt je systeem.
-- **De taal** ook, uit tien: Duits, Engels, Frans, Italiaans, Nederlands, Oekraïens, Pools, Portugees, Russisch en Spaans. Je kunt er een kiezen in Instellingen → Algemeen. Je notities worden nooit vertaald, en de AI antwoordt in de taal waarin je schrijft. De vertalingen zijn met een AI geschreven: klinkt een zin verkeerd, [laat het weten](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **De taal** ook, en er zijn er tien: Duits, Engels, Frans, Italiaans, Nederlands, Oekraïens, Pools, Portugees, Russisch en Spaans. Je kunt een andere kiezen in Instellingen → Algemeen. Je notities worden nooit vertaald, en de AI antwoordt in de taal waarin je schrijft. De vertalingen zijn met een AI geschreven: klinkt een zin verkeerd, [laat het weten](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **Het pictogram van DBB**, in de menubalk of het systeemvak, opent de zoekbalk, een nieuwe notitie of de instellingen, en laat je DBB openen bij het inloggen.
 
 ## Sneltoetsen
@@ -233,7 +233,7 @@ Dit is alles wat DBB via internet verstuurt:
 | Wanneer | Wat | Naar wie |
 | --- | --- | --- |
 | er wordt naar een update gezocht | niets uit je notities | GitHub |
-| je schrijft aan een online AI | de geopende notitie, je types notities, het gesprek en de bestanden die je toevoegt. Bij een nieuwe notitie ook een glimp van de 5 meest verwante notities, om te zien of ze al bestaat | de AI die je hebt gekozen |
+| je schrijft aan een online AI | de geopende notitie, je types notities, het gesprek en de bestanden die je toevoegt. Bij een nieuwe notitie ook fragmenten van de 5 meest verwante notities, om te zien of hij al bestaat | de AI die je hebt gekozen |
 | je logt in op een DBB-server | je notities, je favorieten en je toegevoegde bestanden | je server |
 
 DBB verstuurt geen gebruiksstatistieken.
@@ -242,8 +242,8 @@ DBB verstuurt geen gebruiksstatistieken.
 
 - **macOS vraagt na een update om toegang tot de sleutelhanger.** Kies “Sta altijd toe”. DBB heeft geen Apple-certificaat, dus macOS ziet elke versie als een nieuwe app.
 - **macOS vraagt of DBB Terminal mag besturen.** Dat is voor de knop “Terminal”, alleen de eerste keer.
-- **De sneltoets reageert niet op Linux.** Met Wayland blokkeren sommige bureaubladen de sneltoetsen van apps. Maak in de instellingen van je bureaublad een sneltoets die `dbb` uitvoert: als de app al draait, opent dat de zoekbalk. `dbb --new` opent een nieuwe notitie, en `dbb --settings` de instellingen.
-- **Er is geen vervaging op Linux.** Die hoort bij het bureaublad (GNOME, KDE…): een app kan haar niet zelf aanzetten.
+- **De sneltoets reageert niet op Linux.** Met Wayland blokkeren sommige bureaubladomgevingen de sneltoetsen van apps. Maak in de instellingen van je bureaubladomgeving een sneltoets die `dbb` uitvoert: als de app al draait, opent dat de zoekbalk. `dbb --new` opent een nieuwe notitie, en `dbb --settings` de instellingen.
+- **Er is geen vervaging op Linux.** Die hoort bij de bureaubladomgeving (GNOME, KDE…): een app kan haar niet zelf aanzetten.
 - **De vervaging is niet te zien op Windows.** Controleer “Transparantie-effecten” in Instellingen → Persoonlijke instellingen → Kleuren. Windows zet het ook uit bij batterijbesparing en wanneer het venster niet op de voorgrond staat.
 - **Ollama antwoordt niet.** Controleer of het draait. Draait het op een andere computer in je netwerk, vul dan het adres in bij Instellingen → AI-assistent.
 

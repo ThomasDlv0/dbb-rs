@@ -9,8 +9,8 @@ window.dbbTexts = {
   "Replay": "Repetir",
   "Fix": "Solución",
   "Problem → fix": "Problema → solución",
-  "Course": "Curso",
-  "Course note": "Apunte de curso",
+  "Course": "Clase",
+  "Course note": "Apuntes de clase",
   "Command": "Comando",
   "Remove from favorites": "Quitar de favoritos",
   "Add to favorites": "Añadir a favoritos",
@@ -38,6 +38,6 @@ window.dbbTexts = {
   "Other systems": "Otros sistemas",
   "Free": "Gratis",
   "Version": "Versión",
-  "Free, to install on a computer: Mac, Windows or Linux.": "Gratis, para tu equipo de escritorio: Mac, Windows o Linux.",
+  "Free, to install on a computer: Mac, Windows or Linux.": "Gratis, para tu ordenador: Mac, Windows o Linux.",
   "Alt\u00a0+\u00a0Space": "Alt + Espacio",
 };

@@ -48,8 +48,8 @@ DBB bewahrt auf, was du am Ende doch immer wieder suchst: einen Befehl, ein Prob
 Drück <kbd>⌥ Leertaste</kbd> (<kbd>Alt+Leertaste</kbd> unter Windows und Linux): Eine Suchleiste öffnet sich über dem Programm, in dem du gerade bist. Tipp ein paar Buchstaben, die Notiz erscheint, und <kbd>Eingabe</kbd> kopiert den Befehl.
 
 - **Deine Notizen bleiben bei dir.** Sie liegen auf deinem Computer, und DBB funktioniert ohne Internet und ohne Konto.
-- **Eine KI kann sie mit dir schreiben**, online oder direkt auf deinem Computer. Das ist freiwillig.
-- **Deine Computer können dieselben Notizen haben**, mit einem eigenen Server. Auch das ist freiwillig.
+- **Eine KI kann sie mit dir schreiben**, online oder direkt auf deinem Computer. Das ist optional.
+- **Deine Computer können dieselben Notizen haben**, mit einem eigenen Server. Auch das ist optional.
 
 ## DBB in Bildern
 
@@ -169,7 +169,7 @@ Ein API-Schlüssel wird nach Verbrauch abgerechnet, getrennt von den Abos von Cl
   | Linux | die Transparenz der Fenster, von 0 bis 100 % |
 
 - **Das Design**, hell oder dunkel, folgt deinem System.
-- **Die Sprache** auch, unter zehn: Deutsch, Englisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch, Russisch, Spanisch und Ukrainisch. Du kannst eine unter Einstellungen → Allgemein wählen. Deine Notizen werden nie übersetzt, und die KI antwortet in der Sprache, in der du ihr schreibst. Die Übersetzungen sind mit einer KI geschrieben: Wenn ein Satz falsch klingt, [melde ihn](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **Die Sprache** auch, und es gibt zehn: Deutsch, Englisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch, Russisch, Spanisch und Ukrainisch. Du kannst eine andere unter Einstellungen → Allgemein wählen. Deine Notizen werden nie übersetzt, und die KI antwortet in der Sprache, in der du ihr schreibst. Die Übersetzungen sind mit einer KI geschrieben: Wenn ein Satz falsch klingt, [melde ihn](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **Das Symbol von DBB**, in der Menüleiste oder im Infobereich, öffnet die Suche, eine neue Notiz oder die Einstellungen. Dort legst du auch fest, dass sich DBB bei der Anmeldung öffnet.
 
 ## Tastenkürzel
@@ -233,7 +233,7 @@ Das ist alles, was DBB über das Internet sendet:
 | Wann | Was | An wen |
 | --- | --- | --- |
 | es sucht nach einem Update | nichts aus deinen Notizen | GitHub |
-| du schreibst einer Online-KI | die geöffnete Notiz, deine Arten von Notizen, die Unterhaltung und die Dateien, die du anhängst. Bei einer neuen Notiz auch einen Einblick in die 5 ähnlichsten Notizen, um zu sehen, ob es sie schon gibt | die KI deiner Wahl |
+| du schreibst einer Online-KI | die geöffnete Notiz, deine Arten von Notizen, die Unterhaltung und die Dateien, die du anhängst. Bei einer neuen Notiz auch Auszüge aus den 5 ähnlichsten Notizen, um zu sehen, ob es sie schon gibt | die KI deiner Wahl |
 | du meldest dich bei einem DBB-Server an | deine Notizen, deine Favoriten und deine angehängten Dateien | dein Server |
 
 DBB sendet keine Nutzungsstatistiken.

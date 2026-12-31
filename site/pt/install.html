@@ -141,7 +141,7 @@
           <a href="#linux">No Linux</a>
           <p>Começar</p>
           <a href="#first-note">Sua primeira nota</a>
-          <a href="#settings">Ajustar o DBB</a>
+          <a href="#settings">Configurar o DBB</a>
           <a href="#ai">Conectar uma IA</a>
           <a href="#shortcuts">Atalhos de teclado</a>
           <p>No dia a dia</p>
@@ -175,8 +175,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -187,8 +187,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -201,8 +201,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -215,8 +215,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -316,7 +316,7 @@
               Em um terminal <button type="button" class="copy-button" data-copy>Copiar</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -337,7 +337,7 @@ chmod +x ~/Applications/DBB.AppImage
               Em um terminal <button type="button" class="copy-button" data-copy>Copiar</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             O DBB aparece nos seus aplicativos, e o comando <code>dbb</code> o inicia. Com este
@@ -346,9 +346,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
 
           <h3>Se o atalho não responder (Wayland)</h3>
           <p>
-            <kbd>Alt</kbd> <kbd>Espaço</kbd> abre a barra. Com o Wayland, algumas áreas de trabalho
+            <kbd>Alt</kbd> <kbd>Espaço</kbd> abre a barra. Com o Wayland, alguns ambientes gráficos
             impedem que os aplicativos definam os próprios atalhos. Nesse caso, crie o atalho nas
-            configurações da sua área de trabalho, com um destes comandos. Se o DBB já estiver em
+            configurações do seu ambiente gráfico, com um destes comandos. Se o DBB já estiver em
             execução, eles abrem a janela certa.
           </p>
           <table>
@@ -405,7 +405,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
         </section>
 
         <section id="settings">
-          <h2>Ajustar o DBB</h2>
+          <h2>Configurar o DBB</h2>
           <p>
             Abra as configurações pela barra, com <kbd>⌘</kbd> <kbd>,</kbd> no Mac ou
             <kbd>Ctrl</kbd> <kbd>,</kbd> nos outros sistemas. O ícone do DBB também leva até lá.
@@ -418,8 +418,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>Mudar o idioma</dt>
             <dd>
-              Aba <b>Geral</b>. O DBB segue o idioma do seu computador, entre dez. Você também pode
-              escolher um. Suas notas nunca são traduzidas.
+              Aba <b>Geral</b>. O DBB fala dez idiomas e segue o do seu computador. Você também pode
+              escolher outro. Suas notas nunca são traduzidas.
             </dd>
             <dt>Abrir o DBB ao ligar o computador</dt>
             <dd>Aba <b>Geral</b>, “Abrir o DBB ao iniciar a sessão”.</dd>
@@ -686,8 +686,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
               <p>
                 Confira se o ícone do DBB está lá: se não, abra o aplicativo de novo. Depois mude a
                 combinação em <b>Configurações</b> → <b>Geral</b>, talvez outro aplicativo use a
-                mesma. No Linux com Wayland, <a href="#linux">crie o atalho na sua área de
-                trabalho</a>.
+                mesma. No Linux com Wayland, <a href="#linux">crie o atalho no seu ambiente
+                gráfico</a>.
               </p>
             </details>
             <details>
@@ -700,9 +700,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             <details>
               <summary>“Não foi possível abrir o chaveiro do sistema”, no Linux</summary>
               <p>
-                O DBB guarda suas chaves no chaveiro da área de trabalho. O GNOME e o KDE têm um. Em
-                uma área de trabalho mais leve, instale <code>gnome-keyring</code>, depois saia da
-                sessão e entre de novo.
+                O DBB guarda suas chaves no chaveiro do ambiente gráfico. O GNOME e o KDE têm um. Em
+                um ambiente mais leve, instale <code>gnome-keyring</code>, depois saia da sessão e
+                entre de novo.
               </p>
             </details>
             <details>
@@ -711,7 +711,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 No Windows, ative “Efeitos de transparência” em <b>Configurações</b> →
                 <b>Personalização</b> → <b>Cores</b>. O Windows também desativa o desfoque na
                 economia de bateria e quando a janela não está em primeiro plano. No Linux, ele
-                depende da área de trabalho: um aplicativo não consegue ativá-lo.
+                depende do ambiente gráfico: um aplicativo não consegue ativá-lo.
               </p>
             </details>
             <details>

@@ -141,7 +141,7 @@
           <a href="#updates">Оновити</a>
           <a href="#back-up">Зробити копію нотаток</a>
           <a href="#uninstall">Видалити</a>
-          <a href="#troubleshooting">Усунути негаразди</a>
+          <a href="#troubleshooting">Розв’язати проблеми</a>
         </nav>
       </details>
 
@@ -168,8 +168,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -180,8 +180,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -192,8 +192,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -206,8 +206,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -306,7 +306,7 @@
               У терміналі <button type="button" class="copy-button" data-copy>Копіювати</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -327,7 +327,7 @@ chmod +x ~/Applications/DBB.AppImage
               У терміналі <button type="button" class="copy-button" data-copy>Копіювати</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB з’являється серед програм, а команда <code>dbb</code> запускає його. З цим пакунком
@@ -336,9 +336,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
 
           <h3>Якщо комбінація клавіш не спрацьовує (Wayland)</h3>
           <p>
-            <kbd>Alt</kbd> <kbd>Пробіл</kbd> відкриває рядок. У Wayland деякі стільниці не дають
-            програмам задавати власні комбінації. Тоді створіть комбінацію в налаштуваннях стільниці
-            з однією з цих команд. Якщо DBB уже працює, вони відкриють потрібне вікно.
+            <kbd>Alt</kbd> <kbd>Пробіл</kbd> відкриває рядок. У Wayland деякі робочі середовища не
+            дають програмам задавати власні комбінації. Тоді створіть комбінацію в налаштуваннях
+            робочого середовища з однією з цих команд. Якщо DBB уже працює, вони відкриють потрібне
+            вікно.
           </p>
           <table>
             <thead>
@@ -407,8 +408,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>Змінити мову</dt>
             <dd>
-              Розділ <b>Основні</b>. DBB дотримується мови вашого комп’ютера, однієї з десяти. Мову
-              можна й вибрати. Ваші нотатки ніколи не перекладаються.
+              Розділ <b>Основні</b>. DBB розмовляє десятьма мовами й підлаштовується під мову
+              комп’ютера. Можна вибрати й іншу. Ваші нотатки ніколи не перекладаються.
             </dd>
             <dt>Відкривати DBB після ввімкнення комп’ютера</dt>
             <dd>Розділ <b>Основні</b>, «Відкривати DBB під час входу в систему».</dd>
@@ -667,7 +668,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
         </section>
 
         <section id="troubleshooting">
-          <h2>Усунути негаразди</h2>
+          <h2>Розв’язати проблеми</h2>
           <div class="questions">
             <details>
               <summary>Комбінація клавіш нічого не відкриває</summary>
@@ -675,7 +676,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 Перевірте, чи видно значок DBB: якщо ні, відкрийте програму знову. Потім змініть
                 комбінацію в розділі <b>Налаштування</b> → <b>Основні</b>: можливо, її використовує
                 інша програма. У Linux із Wayland <a href="#linux">створіть комбінацію в
-                налаштуваннях стільниці</a>.
+                налаштуваннях робочого середовища</a>.
               </p>
             </details>
             <details>
@@ -688,9 +689,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             <details>
               <summary>«Не вдалося відкрити системну в’язку ключів» у Linux</summary>
               <p>
-                DBB зберігає ваші ключі у в’язці ключів стільниці. Вона є у GNOME і KDE. На легшій
-                стільниці встановіть <code>gnome-keyring</code>, потім вийдіть із сеансу й увійдіть
-                знову.
+                DBB зберігає ваші ключі у в’язці ключів робочого середовища. Вона є у GNOME і KDE. У
+                легшому середовищі встановіть <code>gnome-keyring</code>, потім вийдіть із сеансу й
+                увійдіть знову.
               </p>
             </details>
             <details>
@@ -699,7 +700,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 У Windows увімкніть «Ефекти прозорості» в розділі <b>Параметри</b> →
                 <b>Персоналізація</b> → <b>Кольори</b>. Windows вимикає розмиття і під час
                 заощадження заряду, і коли вікно не на передньому плані. У Linux воно залежить від
-                стільниці: програма не може його ввімкнути.
+                робочого середовища: програма не може його ввімкнути.
               </p>
             </details>
             <details>

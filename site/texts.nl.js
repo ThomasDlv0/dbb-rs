@@ -30,7 +30,7 @@ window.dbbTexts = {
   "In the app, the command is typed in your terminal, without running.": "In de app wordt het commando in je terminal getypt, zonder het uit te voeren.",
   "Say what to change, or ask a question…": "Zeg wat er moet veranderen, of stel een vraag…",
   "Additions kept. The note still needs saving.": "Toevoegingen behouden. De notitie moet nog worden opgeslagen.",
-  "The note is back as it was.": "De notitie is weer zoals ze was.",
+  "The note is back as it was.": "De notitie is weer zoals hij was.",
   "Your system": "Je systeem",
   "macOS 11 or later": "macOS 11 of nieuwer",
   "64-bit PC": "64-bits pc",

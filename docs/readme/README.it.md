@@ -43,7 +43,7 @@
   <a href="#per-gli-sviluppatori">Sviluppare</a>
 </p>
 
-DBB conserva quello che finisci sempre per cercare di nuovo: un comando, un problema e la sua soluzione, degli appunti di corso. Ognuno è una **nota**.
+DBB conserva quello che finisci sempre per cercare di nuovo: un comando, un problema e la sua soluzione, degli appunti del corso. Ognuno è una **nota**.
 
 Premi <kbd>⌥ Spazio</kbd> (<kbd>Alt+Spazio</kbd> su Windows e Linux): una barra di ricerca si apre sopra l'app in cui ti trovi. Scrivi qualche lettera, la nota appare, e <kbd>Invio</kbd> copia il comando.
 
@@ -71,7 +71,7 @@ Premi <kbd>⌥ Spazio</kbd> (<kbd>Alt+Spazio</kbd> su Windows e Linux): una barr
 
 <kbd>⌘ J</kbd> apre la conversazione con l'IA. Dalle un errore, degli appunti grezzi o un'istruzione: modifica la nota, e quello che ha scritto resta evidenziato finché non lo mantieni o lo annulli.
 
-### Regolare DBB a modo tuo
+### Configurare DBB a modo tuo
 
 ![Le impostazioni di DBB: il tipo “Course note” diventa “Study sheet”, poi la ricerca mostra il nuovo nome](../demos/en/settings.gif)
 
@@ -127,7 +127,7 @@ Ogni versione è firmata: l'app rifiuta un file che non sia stato pubblicato dal
 
 ### Scrivere
 
-- **Tre tipi di nota**, ognuno con il suo template: problema → soluzione, appunti di corso e comando. In Impostazioni → Note cambi il loro nome, il loro colore e il loro template, e li trascini per cambiarne l'ordine. Una nuova nota inizia con il primo.
+- **Tre tipi di nota**, ognuno con il suo template: problema → soluzione, appunti del corso e comando. In Impostazioni → Note cambi il loro nome, il loro colore e il loro template, e li trascini per cambiarne l'ordine. Una nuova nota inizia con il primo.
 - **Markdown con anteprima**: titoli, elenchi, grassetto, blocchi di codice.
 - **File allegati**, che DBB chiama fonti: PDF, immagini, Word, PowerPoint o qualsiasi altra cosa. Rilasciali sulla nota, incolla uno screenshot o fai clic su “Allega”. Un clic ne mostra l'anteprima: immagini, PDF, file di testo, documenti Word e PowerPoint. Un programma non viene mai eseguito, solo mostrato nella sua cartella.
 
@@ -169,7 +169,7 @@ Una chiave API si paga in base all'uso, a parte rispetto agli abbonamenti Claude
   | Linux | la trasparenza delle finestre, da 0 a 100% |
 
 - **Il tema**, chiaro o scuro, segue il tuo sistema.
-- **La lingua** anche, tra dieci: francese, inglese, italiano, olandese, polacco, portoghese, russo, spagnolo, tedesco e ucraino. Puoi sceglierne una in Impostazioni → Generale. Le tue note non vengono mai tradotte, e l'IA risponde nella lingua in cui le scrivi. Le traduzioni sono scritte con un'IA: se una frase suona male, [segnalala](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **La lingua** anche, e ce ne sono dieci: francese, inglese, italiano, olandese, polacco, portoghese, russo, spagnolo, tedesco e ucraino. Puoi sceglierne un'altra in Impostazioni → Generale. Le tue note non vengono mai tradotte, e l'IA risponde nella lingua in cui le scrivi. Le traduzioni sono scritte con un'IA: se una frase suona male, [segnalala](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **L'icona di DBB**, nella barra dei menu o nell'area di notifica, apre la ricerca, una nuova nota o le impostazioni, e permette di aprire DBB all'accesso.
 
 ## Scorciatoie da tastiera
@@ -233,14 +233,14 @@ Ecco tutto quello che DBB invia su internet:
 | Quando | Che cosa | A chi |
 | --- | --- | --- |
 | cerca un aggiornamento | nulla delle tue note | GitHub |
-| scrivi a un'IA online | la nota aperta, i tuoi tipi di nota, la conversazione e i file che le alleghi. Per una nuova nota, anche uno sguardo alle 5 note più simili, per vedere se esiste già | l'IA che hai scelto |
+| scrivi a un'IA online | la nota aperta, i tuoi tipi di nota, la conversazione e i file che le alleghi. Per una nuova nota, anche estratti delle 5 note più simili, per vedere se esiste già | l'IA che hai scelto |
 | accedi a un server DBB | le tue note, i tuoi preferiti e i tuoi file allegati | il tuo server |
 
 DBB non invia nessuna statistica d'uso.
 
 ## Se qualcosa non va
 
-- **macOS chiede l'accesso al portachiavi dopo un aggiornamento.** Scegli “Consenti sempre”. DBB non ha un certificato Apple, quindi macOS vede ogni versione come una nuova app.
+- **macOS chiede l'accesso al portachiavi dopo un aggiornamento.** Scegli “Sempre”. DBB non ha un certificato Apple, quindi macOS vede ogni versione come una nuova app.
 - **macOS chiede se DBB può controllare Terminale.** È per il pulsante “Terminale”, solo la prima volta.
 - **La scorciatoia non risponde su Linux.** Con Wayland, alcuni desktop bloccano le scorciatoie delle app. Nelle impostazioni del tuo desktop, crea una scorciatoia che esegua `dbb`: se l'app è già avviata, apre la barra di ricerca. `dbb --new` apre una nuova nota, e `dbb --settings` le impostazioni.
 - **Non c'è sfocatura su Linux.** Dipende dal desktop (GNOME, KDE…): un'app non può attivarla da sola.

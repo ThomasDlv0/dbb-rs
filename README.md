@@ -167,7 +167,7 @@ An API key is billed as you use it, separately from Claude or ChatGPT subscripti
   | Linux | how transparent the windows are, from 0 to 100% |
 
 - **The theme**, light or dark, follows your system.
-- **The language** does too, among ten: Dutch, English, French, German, Italian, Polish, Portuguese, Russian, Spanish and Ukrainian. You can choose one in Settings → General. Your notes are never translated, and the AI replies in the language you write to it in. The translations are written with an AI: if a sentence sounds wrong, [report it](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **The language** does too. There are ten: Dutch, English, French, German, Italian, Polish, Portuguese, Russian, Spanish and Ukrainian. You can choose another one in Settings → General. Your notes are never translated, and the AI replies in the language you write to it in. The translations are written with an AI: if a sentence sounds wrong, [report it](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **DBB's icon**, in the menu bar or the notification area, opens the search, a new note or the settings, and lets you open DBB when you log in.
 
 ## Keyboard shortcuts
@@ -294,6 +294,8 @@ trunk serve          # the interface alone in the browser, with sample notes
 DBB exists in ten languages. French and English are written side by side in the code, with the macros of [`dbb-types`](crates/dbb-types/src/lang.rs): `t!("Fermer", "Close")`, or `tf!("{count} fiches", "{count} notes", count)` when it contains values. French comes first.
 
 The eight other languages each have [their file](crates/dbb-types/src/lang), where the English text is followed by its translation: `("Close", "Schließen")`. A word that agrees with a number gives each of its forms: `{count|Notiz|Notizen}`. A text that isn't translated yet appears in English, and `cargo test -p dbb-types` lists it.
+
+A language is more than its texts. DBB also knows the letters people type differently ([`letters.rs`](crates/dbb-types/src/letters.rs): `usluga` finds `usługa`), the small words that say nothing about a note ([`search.rs`](crates/dbb-store/src/search.rs)), and those that announce an error in a terminal ([`highlight.rs`](apps/desktop/src/highlight.rs)).
 
 The server always answers in French: the app [translates its messages](apps/desktop/src-tauri/src/server_messages.rs), and a test checks that none is missing.
 

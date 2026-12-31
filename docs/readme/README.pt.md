@@ -169,7 +169,7 @@ Uma chave de API é cobrada conforme o uso, separada das assinaturas do Claude o
   | Linux | a transparência das janelas, de 0 a 100% |
 
 - **O tema**, claro ou escuro, acompanha o seu sistema.
-- **O idioma** também, entre dez: alemão, espanhol, francês, holandês, inglês, italiano, polonês, português, russo e ucraniano. Você pode escolher um em Configurações → Geral. Suas notas nunca são traduzidas, e a IA responde no idioma em que você escreve para ela. As traduções foram escritas com uma IA: se uma frase soar errada, [avise](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **O idioma** também, e são dez: alemão, espanhol, francês, holandês, inglês, italiano, polonês, português, russo e ucraniano. Você pode escolher outro em Configurações → Geral. Suas notas nunca são traduzidas, e a IA responde no idioma em que você escreve para ela. As traduções foram escritas com uma IA: se uma frase soar errada, [avise](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **O ícone do DBB**, na barra de menus ou na área de notificação, abre a busca, uma nova nota ou as configurações, e permite abrir o DBB ao iniciar a sessão.
 
 ## Atalhos de teclado
@@ -233,7 +233,7 @@ Isto é tudo o que o DBB envia pela internet:
 | Quando | O quê | Para quem |
 | --- | --- | --- |
 | ele procura uma atualização | nada das suas notas | GitHub |
-| você escreve para uma IA online | a nota aberta, seus tipos de nota, a conversa e os arquivos que você anexa. Para uma nova nota, também uma amostra das 5 notas mais parecidas, para ver se ela já existe | a IA que você escolheu |
+| você escreve para uma IA online | a nota aberta, seus tipos de nota, a conversa e os arquivos que você anexa. Para uma nova nota, também trechos das 5 notas mais parecidas, para ver se ela já existe | a IA que você escolheu |
 | você entra em um servidor DBB | suas notas, seus favoritos e seus arquivos anexados | seu servidor |
 
 O DBB não envia nenhuma estatística de uso.
@@ -242,8 +242,8 @@ O DBB não envia nenhuma estatística de uso.
 
 - **O macOS pede acesso ao chaveiro depois de uma atualização.** Escolha “Permitir Sempre”. O DBB não tem certificado da Apple, então o macOS vê cada versão como um aplicativo novo.
 - **O macOS pergunta se o DBB pode controlar o Terminal.** É para o botão “Terminal”, só na primeira vez.
-- **O atalho não responde no Linux.** Com o Wayland, algumas áreas de trabalho bloqueiam os atalhos dos aplicativos. Nas configurações da sua área de trabalho, crie um atalho que execute `dbb`: se o aplicativo já estiver em execução, ele abre a barra de busca. `dbb --new` abre uma nova nota, e `dbb --settings`, as configurações.
-- **Não há desfoque no Linux.** Ele depende da área de trabalho (GNOME, KDE…): um aplicativo não consegue ativá-lo sozinho.
+- **O atalho não responde no Linux.** Com o Wayland, alguns ambientes gráficos bloqueiam os atalhos dos aplicativos. Nas configurações do seu ambiente gráfico, crie um atalho que execute `dbb`: se o aplicativo já estiver em execução, ele abre a barra de busca. `dbb --new` abre uma nova nota, e `dbb --settings`, as configurações.
+- **Não há desfoque no Linux.** Ele depende do ambiente gráfico (GNOME, KDE…): um aplicativo não consegue ativá-lo sozinho.
 - **O desfoque não aparece no Windows.** Confira “Efeitos de transparência” em Configurações → Personalização → Cores. O Windows também o desativa na economia de bateria e quando a janela não está em primeiro plano.
 - **O Ollama não responde.** Confira se ele está em execução. Se ele roda em outro computador da sua rede, informe o endereço em Configurações → Assistente de IA.
 

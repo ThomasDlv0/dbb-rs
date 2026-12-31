@@ -43,13 +43,13 @@
   <a href="#para-desarrolladores">Desarrollar</a>
 </p>
 
-DBB guarda lo que siempre acabas buscando otra vez: un comando, un problema y su solución, un apunte de curso. Cada uno es una **nota**.
+DBB guarda lo que siempre acabas buscando otra vez: un comando, un problema y su solución, unos apuntes de clase. Cada uno es una **nota**.
 
 Pulsa <kbd>⌥ Espacio</kbd> (<kbd>Alt+Espacio</kbd> en Windows y Linux): se abre una barra de búsqueda encima de la aplicación en la que estás. Escribe unas letras, aparece la nota, e <kbd>Intro</kbd> copia el comando.
 
-- **Tus notas se quedan contigo.** Están en tu equipo, y DBB funciona sin internet y sin cuenta.
-- **Una IA puede escribirlas contigo**, en línea o directamente en tu equipo. Es opcional.
-- **Tus equipos pueden compartir las mismas notas**, con un servidor propio. También es opcional.
+- **Tus notas se quedan contigo.** Están en tu ordenador, y DBB funciona sin internet y sin cuenta.
+- **Una IA puede escribirlas contigo**, en línea o directamente en tu ordenador. Es opcional.
+- **Tus ordenadores pueden compartir las mismas notas**, con un servidor propio. También es opcional.
 
 ## DBB en imágenes
 
@@ -127,7 +127,7 @@ Cada versión está firmada: la aplicación rechaza un archivo que no haya publi
 
 ### Escribir
 
-- **Tres tipos de notas**, cada uno con su plantilla: problema → solución, apunte de curso y comando. En Ajustes → Notas cambias su nombre, su color y su plantilla, y los arrastras para cambiar su orden. Una nota nueva empieza con el primero.
+- **Tres tipos de notas**, cada uno con su plantilla: problema → solución, apuntes de clase y comando. En Ajustes → Notas cambias su nombre, su color y su plantilla, y los arrastras para cambiar su orden. Una nota nueva empieza con el primero.
 - **Markdown con vista previa**: títulos, listas, negrita, bloques de código.
 - **Archivos adjuntos**, que DBB llama fuentes: PDF, imágenes, Word, PowerPoint o cualquier otra cosa. Suéltalos sobre la nota, pega una captura de pantalla o haz clic en “Adjuntar”. Un clic muestra su vista previa: imágenes, PDF, archivos de texto, documentos de Word y PowerPoint. Un programa nunca se ejecuta, solo se muestra en su carpeta.
 
@@ -152,7 +152,7 @@ Elige tu IA en Ajustes → Asistente de IA:
 | Mistral | una [clave de API de Mistral](https://console.mistral.ai/api-keys) |
 | DeepSeek | una [clave de API de DeepSeek](https://platform.deepseek.com/api_keys) |
 | Kimi | una [clave de API de Kimi](https://platform.kimi.ai/console/api-keys) |
-| **Un modelo en tu equipo** | [Ollama](https://ollama.com) y un modelo, por ejemplo con `ollama pull gemma4`. Es gratis, y nada pasa por internet |
+| **Un modelo en tu ordenador** | [Ollama](https://ollama.com) y un modelo, por ejemplo con `ollama pull gemma4`. Es gratis, y nada pasa por internet |
 
 Una clave de API se paga según el uso, aparte de las suscripciones de Claude o ChatGPT. DBB muestra el precio estimado de un mensaje y después el precio real debajo de cada respuesta.
 
@@ -169,7 +169,7 @@ Una clave de API se paga según el uso, aparte de las suscripciones de Claude o 
   | Linux | la transparencia de las ventanas, del 0 al 100 % |
 
 - **El tema**, claro u oscuro, sigue a tu sistema.
-- **El idioma** también, entre diez: alemán, español, francés, inglés, italiano, neerlandés, polaco, portugués, ruso y ucraniano. Puedes elegir uno en Ajustes → General. Tus notas nunca se traducen, y la IA responde en el idioma en que le escribes. Las traducciones están escritas con una IA: si una frase suena mal, [avísanos](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **El idioma** también, y hay diez: alemán, español, francés, inglés, italiano, neerlandés, polaco, portugués, ruso y ucraniano. Puedes elegir otro en Ajustes → General. Tus notas nunca se traducen, y la IA responde en el idioma en que le escribes. Las traducciones están escritas con una IA: si una frase suena mal, [avísanos](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **El icono de DBB**, en la barra de menús o en el área de notificación, abre la búsqueda, una nota nueva o los ajustes, y permite abrir DBB al iniciar sesión.
 
 ## Atajos de teclado
@@ -200,18 +200,18 @@ Una clave de API se paga según el uso, aparte de las suscripciones de Claude o 
 | <kbd>Intro</kbd>, en la conversación | enviar el mensaje (<kbd>Mayús</kbd> + <kbd>Intro</kbd> para una nueva línea) |
 | <kbd>Esc</kbd> | cerrar la conversación, luego la nota |
 
-## Sincronizar tus equipos
+## Sincronizar tus ordenadores
 
-Si tienes varios equipos, un pequeño servidor propio puede darles las mismas notas.
+Si tienes varios ordenadores, un pequeño servidor propio puede darles las mismas notas.
 
 1. **Instala el servidor** siguiendo [su guía](https://thomasdlv0.github.io/dbb-rs/server.html) (en inglés): Docker, PostgreSQL, HTTPS y copias de seguridad. Nadie puede registrarse por su cuenta: las cuentas las creas tú.
-2. **Conecta cada equipo** en Ajustes → Sincronización, con la dirección del servidor, tu usuario y tu contraseña.
+2. **Conecta cada ordenador** en Ajustes → Sincronización, con la dirección del servidor, tu usuario y tu contraseña.
 
 El resto es automático:
 
-- Lo que cambias se envía en unos segundos. Lo que viene de tus otros equipos llega al iniciar, al abrir la barra de búsqueda y cada 5 minutos.
-- Las notas, los favoritos y los archivos adjuntos se sincronizan, hasta 30 MB por archivo. Tus ajustes y las últimas notas que has mirado se quedan en cada equipo.
-- Si una nota cambia en dos equipos a la vez, gana el cambio más reciente.
+- Lo que cambias se envía en unos segundos. Lo que viene de tus otros ordenadores llega al iniciar, al abrir la barra de búsqueda y cada 5 minutos.
+- Las notas, los favoritos y los archivos adjuntos se sincronizan, hasta 30 MB por archivo. Tus ajustes y las últimas notas que has mirado se quedan en cada ordenador.
+- Si una nota cambia en dos ordenadores a la vez, gana el cambio más reciente.
 - Sin conexión, DBB funciona como siempre y se pone al día después.
 
 Acuérdate de mantener tu servidor actualizado: los archivos adjuntos necesitan la versión 0.4.8, y los favoritos la 0.5.2.
@@ -233,7 +233,7 @@ Esto es todo lo que DBB envía por internet:
 | Cuándo | Qué | A quién |
 | --- | --- | --- |
 | busca una actualización | nada de tus notas | GitHub |
-| escribes a una IA en línea | la nota abierta, tus tipos de notas, la conversación y los archivos que le adjuntas. Para una nota nueva, también un vistazo a las 5 notas más parecidas, para ver si ya existe | la IA que has elegido |
+| escribes a una IA en línea | la nota abierta, tus tipos de notas, la conversación y los archivos que le adjuntas. Para una nota nueva, también extractos de las 5 notas más parecidas, para ver si ya existe | la IA que has elegido |
 | inicias sesión en un servidor DBB | tus notas, tus favoritos y tus archivos adjuntos | tu servidor |
 
 DBB no envía ninguna estadística de uso.
@@ -245,7 +245,7 @@ DBB no envía ninguna estadística de uso.
 - **El atajo no responde en Linux.** Con Wayland, algunos escritorios bloquean los atajos de las aplicaciones. En los ajustes de tu escritorio, crea un atajo que ejecute `dbb`: si la aplicación ya está abierta, muestra la barra de búsqueda. `dbb --new` abre una nota nueva, y `dbb --settings`, los ajustes.
 - **No hay desenfoque en Linux.** Depende del escritorio (GNOME, KDE…): una aplicación no puede activarlo por sí sola.
 - **El desenfoque no se ve en Windows.** Comprueba “Efectos de transparencia” en Configuración → Personalización → Colores. Windows también lo desactiva con el ahorro de batería y cuando la ventana no está en primer plano.
-- **Ollama no responde.** Comprueba que está en marcha. Si funciona en otro equipo de tu red, indica su dirección en Ajustes → Asistente de IA.
+- **Ollama no responde.** Comprueba que está en marcha. Si funciona en otro ordenador de tu red, indica su dirección en Ajustes → Asistente de IA.
 
 ## Para desarrolladores
 

@@ -168,8 +168,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -180,8 +180,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -192,8 +192,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -206,8 +206,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -304,7 +304,7 @@
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -327,7 +327,7 @@ chmod +x ~/Applications/DBB.AppImage
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB появляется среди приложений, а команда <code>dbb</code> запускает его. С этим
@@ -336,9 +336,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
 
           <h3>Если сочетание клавиш не срабатывает (Wayland)</h3>
           <p>
-            <kbd>Alt</kbd> <kbd>Пробел</kbd> открывает строку. В Wayland некоторые рабочие столы не
-            дают приложениям задавать свои сочетания. Тогда создайте сочетание в настройках рабочего
-            стола с одной из этих команд. Если DBB уже работает, они откроют нужное окно.
+            <kbd>Alt</kbd> <kbd>Пробел</kbd> открывает строку. В Wayland некоторые среды рабочего
+            стола не дают приложениям задавать свои сочетания. Тогда создайте сочетание в настройках
+            этой среды с одной из этих команд. Если DBB уже работает, они откроют нужное окно.
           </p>
           <table>
             <thead>
@@ -407,8 +407,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>Изменить язык</dt>
             <dd>
-              Раздел <b>Основные</b>. DBB следует языку вашего компьютера, одному из десяти. Язык
-              можно и выбрать. Ваши заметки никогда не переводятся.
+              Раздел <b>Основные</b>. DBB говорит на десяти языках и подстраивается под язык
+              компьютера. Можно выбрать и другой. Ваши заметки никогда не переводятся.
             </dd>
             <dt>Открывать DBB при включении компьютера</dt>
             <dd>Раздел <b>Основные</b>, «Открывать DBB при входе в систему».</dd>
@@ -674,7 +674,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 Проверьте, виден ли значок DBB: если нет, откройте приложение снова. Затем измените
                 сочетание в разделе <b>Настройки</b> → <b>Основные</b>: возможно, его использует
                 другое приложение. В Linux с Wayland <a href="#linux">создайте сочетание в
-                настройках рабочего стола</a>.
+                настройках среды рабочего стола</a>.
               </p>
             </details>
             <details>
@@ -687,9 +687,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             <details>
               <summary>«Не удалось открыть системную связку ключей» в Linux</summary>
               <p>
-                DBB хранит ваши ключи в связке ключей рабочего стола. Она есть в GNOME и KDE. На
-                более лёгком рабочем столе установите <code>gnome-keyring</code>, затем выйдите из
-                сеанса и войдите снова.
+                DBB хранит ваши ключи в связке ключей среды рабочего стола. Она есть в GNOME и KDE.
+                В более лёгкой среде установите <code>gnome-keyring</code>, затем выйдите из сеанса
+                и войдите снова.
               </p>
             </details>
             <details>
@@ -697,8 +697,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
               <p>
                 В Windows включите «Эффекты прозрачности» в разделе <b>Параметры</b> →
                 <b>Персонализация</b> → <b>Цвета</b>. Windows отключает размытие и при экономии
-                заряда, и когда окно не на переднем плане. В Linux оно зависит от рабочего стола:
-                приложение не может включить его.
+                заряда, и когда окно не на переднем плане. В Linux оно зависит от среды рабочего
+                стола: приложение не может включить его.
               </p>
             </details>
             <details>

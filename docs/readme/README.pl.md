@@ -169,7 +169,7 @@ Klucz API jest rozliczany według użycia, osobno od subskrypcji Claude czy Chat
   | Linux | przezroczystość okien, od 0 do 100% |
 
 - **Motyw**, jasny lub ciemny, dopasowuje się do systemu.
-- **Język** też, spośród dziesięciu: angielski, francuski, hiszpański, niderlandzki, niemiecki, polski, portugalski, rosyjski, ukraiński i włoski. Możesz wybrać jeden w Ustawieniach → Ogólne. Twoje notatki nigdy nie są tłumaczone, a AI odpowiada w języku, w którym do niej piszesz. Tłumaczenia napisano z pomocą AI: jeśli jakieś zdanie brzmi źle, [zgłoś to](https://github.com/ThomasDlv0/dbb-rs/issues).
+- **Język** też, a jest ich dziesięć: angielski, francuski, hiszpański, niderlandzki, niemiecki, polski, portugalski, rosyjski, ukraiński i włoski. Możesz wybrać inny w Ustawieniach → Ogólne. Twoje notatki nigdy nie są tłumaczone, a AI odpowiada w języku, w którym do niej piszesz. Tłumaczenia napisano z pomocą AI: jeśli jakieś zdanie brzmi źle, [zgłoś to](https://github.com/ThomasDlv0/dbb-rs/issues).
 - **Ikona DBB**, na pasku menu lub w zasobniku systemowym, otwiera wyszukiwanie, nową notatkę lub ustawienia i pozwala otwierać DBB przy logowaniu.
 
 ## Skróty klawiszowe
@@ -233,7 +233,7 @@ Oto wszystko, co DBB wysyła przez internet:
 | Kiedy | Co | Do kogo |
 | --- | --- | --- |
 | szuka aktualizacji | nic z twoich notatek | GitHub |
-| piszesz do AI online | otwarta notatka, twoje typy notatek, rozmowa i pliki, które dołączasz. Przy nowej notatce także skrót 5 najbardziej podobnych, aby sprawdzić, czy już istnieje | wybrane przez ciebie AI |
+| piszesz do AI online | otwarta notatka, twoje typy notatek, rozmowa i pliki, które dołączasz. Przy nowej notatce także fragmenty 5 najbardziej podobnych, aby sprawdzić, czy już istnieje | wybrane przez ciebie AI |
 | logujesz się na serwerze DBB | twoje notatki, ulubione i dołączone pliki | twój serwer |
 
 DBB nie wysyła żadnych statystyk użycia.
@@ -242,8 +242,8 @@ DBB nie wysyła żadnych statystyk użycia.
 
 - **Po aktualizacji macOS prosi o dostęp do pęku kluczy.** Wybierz „Zawsze pozwalaj”. DBB nie ma certyfikatu Apple, więc macOS widzi każdą wersję jako nową aplikację.
 - **macOS pyta, czy DBB może sterować Terminalem.** To dla przycisku „Terminal”, tylko za pierwszym razem.
-- **Skrót nie działa w Linuksie.** Przy Waylandzie niektóre pulpity blokują skróty aplikacji. W ustawieniach pulpitu utwórz skrót uruchamiający `dbb`: jeśli aplikacja już działa, otworzy pasek wyszukiwania. `dbb --new` otwiera nową notatkę, a `dbb --settings` ustawienia.
-- **W Linuksie nie ma rozmycia.** Zależy ono od pulpitu (GNOME, KDE…): aplikacja nie może włączyć go sama.
+- **Skrót nie działa w Linuksie.** Przy Waylandzie niektóre środowiska graficzne blokują skróty aplikacji. W ustawieniach środowiska utwórz skrót uruchamiający `dbb`: jeśli aplikacja już działa, otworzy pasek wyszukiwania. `dbb --new` otwiera nową notatkę, a `dbb --settings` ustawienia.
+- **W Linuksie nie ma rozmycia.** Zależy ono od środowiska graficznego (GNOME, KDE…): aplikacja nie może włączyć go sama.
 - **W Windows nie widać rozmycia.** Sprawdź „Efekty przezroczystości” w Ustawieniach → Personalizacja → Kolory. Windows wyłącza je też przy oszczędzaniu baterii i gdy okno nie jest na pierwszym planie.
 - **Ollama nie odpowiada.** Sprawdź, czy jest uruchomiona. Jeśli działa na innym komputerze w twojej sieci, podaj jego adres w Ustawieniach → Asystent AI.
 

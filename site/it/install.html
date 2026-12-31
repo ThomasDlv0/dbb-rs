@@ -141,7 +141,7 @@
           <a href="#linux">Su Linux</a>
           <p>Iniziare</p>
           <a href="#first-note">La tua prima nota</a>
-          <a href="#settings">Regolare DBB</a>
+          <a href="#settings">Configurare DBB</a>
           <a href="#ai">Collegare un’IA</a>
           <a href="#shortcuts">Scorciatoie da tastiera</a>
           <p>Ogni giorno</p>
@@ -175,8 +175,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -187,8 +187,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -201,8 +201,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -215,8 +215,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -267,8 +267,8 @@
           <ul>
             <li>
               <b>Accesso al portachiavi</b>, se usi l’IA o la sincronizzazione: DBB vi conserva le
-              tue chiavi. Scegli <b>Consenti sempre</b>. La domanda torna dopo ogni aggiornamento,
-              perché senza certificato macOS vede ogni versione come una nuova app.
+              tue chiavi. Scegli <b>Sempre</b>. La domanda torna dopo ogni aggiornamento, perché
+              senza certificato macOS vede ogni versione come una nuova app.
             </li>
             <li>
               <b>Controllo del Terminale</b>, la prima volta che fai clic sul pulsante “Terminale”
@@ -316,7 +316,7 @@
               In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -337,7 +337,7 @@ chmod +x ~/Applications/DBB.AppImage
               In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB appare tra le tue applicazioni, e il comando <code>dbb</code> lo avvia. Con questo
@@ -405,7 +405,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
         </section>
 
         <section id="settings">
-          <h2>Regolare DBB</h2>
+          <h2>Configurare DBB</h2>
           <p>
             Apri le impostazioni dalla barra, con <kbd>⌘</kbd> <kbd>,</kbd> su Mac o <kbd>Ctrl</kbd>
             <kbd>,</kbd> altrove. Ci porta anche l’icona di DBB.
@@ -418,8 +418,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>Cambiare la lingua</dt>
             <dd>
-              Scheda <b>Generale</b>. DBB segue la lingua del tuo computer, tra dieci. Puoi anche
-              sceglierne una. Le tue note non vengono mai tradotte.
+              Scheda <b>Generale</b>. DBB parla dieci lingue e segue quella del tuo computer. Puoi
+              anche sceglierne un’altra. Le tue note non vengono mai tradotte.
             </dd>
             <dt>Aprire DBB all’avvio del computer</dt>
             <dd>Scheda <b>Generale</b>, “Apri DBB all’accesso”.</dd>
@@ -690,7 +690,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
               </summary>
               <p>
                 È normale: DBB non ha un certificato Apple, quindi macOS prende ogni versione per
-                una nuova app. Scegli <b>Consenti sempre</b>.
+                una nuova app. Scegli <b>Sempre</b>.
               </p>
             </details>
             <details>

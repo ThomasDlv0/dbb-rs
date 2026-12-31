@@ -295,6 +295,8 @@ DBB existe en dix langues. Le français et l'anglais sont écrits côte à côte
 
 Les huit autres langues ont chacune [leur fichier](crates/dbb-types/src/lang), où le texte anglais est suivi de sa traduction : `("Close", "Schließen")`. Un mot qui s'accorde avec un nombre donne chacune de ses formes : `{count|Notiz|Notizen}`. Un texte pas encore traduit s'affiche en anglais, et `cargo test -p dbb-types` le signale.
 
+Une langue, ce n'est pas que des textes. DBB connaît aussi les lettres que l'on tape autrement ([`letters.rs`](crates/dbb-types/src/letters.rs) : `usluga` trouve `usługa`), les petits mots qui ne disent rien d'une fiche ([`search.rs`](crates/dbb-store/src/search.rs)), et ceux qui annoncent une erreur dans un terminal ([`highlight.rs`](apps/desktop/src/highlight.rs)).
+
 Le serveur, lui, répond toujours en français : l'app [traduit ses messages](apps/desktop/src-tauri/src/server_messages.rs), et un test vérifie qu'il n'en manque aucun.
 
 ### Corriger une traduction

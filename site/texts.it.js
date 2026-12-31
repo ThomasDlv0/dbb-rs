@@ -11,7 +11,7 @@ window.dbbTexts = {
   "Fix": "Soluzione",
   "Problem → fix": "Problema → soluzione",
   "Course": "Corso",
-  "Course note": "Appunti di corso",
+  "Course note": "Appunti del corso",
   "Command": "Comando",
   "Remove from favorites": "Rimuovi dai preferiti",
   "Add to favorites": "Aggiungi ai preferiti",

@@ -169,8 +169,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_universal.dmg"
-                    >DBB_1.0.1_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -181,8 +181,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_x64-setup.exe"
-                    >DBB_1.0.1_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -195,8 +195,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.AppImage"
-                    >DBB_1.0.1_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -209,8 +209,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.1/DBB_1.0.1_amd64.deb"
-                    >DBB_1.0.1_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -309,7 +309,7 @@
               W terminalu <button type="button" class="copy-button" data-copy>Kopiuj</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.1_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -330,7 +330,7 @@ chmod +x ~/Applications/DBB.AppImage
               W terminalu <button type="button" class="copy-button" data-copy>Kopiuj</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB pojawia się wśród aplikacji, a polecenie <code>dbb</code> go uruchamia. Z tym
@@ -339,9 +339,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
 
           <h3>Jeśli skrót nie działa (Wayland)</h3>
           <p>
-            <kbd>Alt</kbd> <kbd>Spacja</kbd> otwiera pasek. Przy Waylandzie niektóre pulpity nie
-            pozwalają aplikacjom ustawiać własnych skrótów. Utwórz wtedy skrót w ustawieniach
-            pulpitu, z jednym z tych poleceń. Jeśli DBB już działa, otworzą właściwe okno.
+            <kbd>Alt</kbd> <kbd>Spacja</kbd> otwiera pasek. Przy Waylandzie niektóre środowiska
+            graficzne nie pozwalają aplikacjom ustawiać własnych skrótów. Utwórz wtedy skrót w
+            ustawieniach środowiska, z jednym z tych poleceń. Jeśli DBB już działa, otworzą właściwe
+            okno.
           </p>
           <table>
             <thead>
@@ -412,8 +413,8 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             </dd>
             <dt>Zmień język</dt>
             <dd>
-              Karta <b>Ogólne</b>. DBB dopasowuje się do języka komputera, spośród dziesięciu.
-              Możesz też wybrać jeden z nich. Twoje notatki nigdy nie są tłumaczone.
+              Karta <b>Ogólne</b>. DBB mówi w dziesięciu językach i dopasowuje się do języka
+              komputera. Możesz też wybrać inny. Twoje notatki nigdy nie są tłumaczone.
             </dd>
             <dt>Otwieraj DBB przy starcie komputera</dt>
             <dd>Karta <b>Ogólne</b>, „Otwieraj DBB przy logowaniu”.</dd>
@@ -682,7 +683,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 Sprawdź, czy ikona DBB jest widoczna: jeśli nie, otwórz aplikację ponownie. Potem
                 zmień kombinację w <b>Ustawieniach</b> → <b>Ogólne</b>, być może używa jej inna
                 aplikacja. W Linuksie z Waylandem <a href="#linux">utwórz skrót w ustawieniach
-                pulpitu</a>.
+                środowiska graficznego</a>.
               </p>
             </details>
             <details>
@@ -695,9 +696,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
             <details>
               <summary>„Nie można otworzyć systemowego pęku kluczy”, w Linuksie</summary>
               <p>
-                DBB przechowuje klucze w pęku kluczy pulpitu. GNOME i KDE go mają. Na lżejszym
-                pulpicie zainstaluj <code>gnome-keyring</code>, a potem wyloguj się i zaloguj
-                ponownie.
+                DBB przechowuje klucze w pęku kluczy środowiska graficznego. GNOME i KDE go mają. W
+                lżejszym środowisku zainstaluj <code>gnome-keyring</code>, a potem wyloguj się i
+                zaloguj ponownie.
               </p>
             </details>
             <details>
@@ -706,7 +707,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.1_amd64.deb</span></code><
                 W Windows włącz „Efekty przezroczystości” w <b>Ustawieniach</b> →
                 <b>Personalizacja</b> → <b>Kolory</b>. Windows wyłącza rozmycie też przy
                 oszczędzaniu baterii i gdy okno nie jest na pierwszym planie. W Linuksie zależy ono
-                od pulpitu: aplikacja nie może go włączyć.
+                od środowiska graficznego: aplikacja nie może go włączyć.
               </p>
             </details>
             <details>
