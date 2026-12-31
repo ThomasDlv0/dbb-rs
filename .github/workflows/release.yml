@@ -97,6 +97,7 @@ jobs:
           - name: macOS
             os: macos-latest
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
+            engine-target: universal-apple-darwin
             args: --target universal-apple-darwin --bundles app,dmg
           - name: Windows
             os: windows-latest
@@ -115,7 +116,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev patchelf xdg-utils
+            librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev libasound2-dev patchelf xdg-utils
 
       # Version fixée, comme celle de Trunk : une nouvelle version de Rust ne doit pas pouvoir
       # casser une publication. Avec Rust 1.101, `wasm-opt` refuse l'interface compilée
@@ -140,6 +141,11 @@ jobs:
       - name: Installer la CLI Tauri
         run: npm install --global @tauri-apps/cli@2.13.1
 
+      # Le moteur de dictée est un programme à part, livré à côté de DBB.
+      - name: Construire le moteur de dictée
+        shell: bash
+        run: scripts/voice-engine.sh ${{ matrix.engine-target }}
+
       - name: Construire, signer et joindre à la release
         uses: tauri-apps/tauri-action@v1
         env:
@@ -154,7 +160,11 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseDraft: true
           updaterJsonPreferNsis: true
-          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.voice.conf.json
+
+      - name: Vérifier les paquets
+        shell: bash
+        run: scripts/check-packages.sh
 
       # Suivi : la taille des paquets, du binaire et de l'interface, dans le résumé de la
       # release. Purement informatif : un échec ici ne bloque jamais la publication.

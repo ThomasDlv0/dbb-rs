@@ -14,6 +14,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::tray::{self, UpdateBadge};
+use crate::voice;
 
 /// Première vérification peu après le démarrage, pour ne pas le ralentir.
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(10);
@@ -179,7 +180,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
                     }
                 }
             },
-            || {},
+            // Sous Windows, le fichier d'un programme en marche ne se remplace pas.
+            || voice::shut_down(app),
         )
         .await;
 

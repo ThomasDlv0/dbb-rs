@@ -5,12 +5,12 @@
 
 use dbb_types::{
     t, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    KnownEntry, Lang, OllamaModel, SearchHit, Settings, Source, SourceText, SyncStatus,
-    TerminalOpened, UpdateStatus,
+    KnownEntry, Lang, MicrophonePage, OllamaModel, SearchHit, Settings, Source, SourceText,
+    SyncStatus, TerminalOpened, UpdateStatus, VoiceStatus,
 };
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Emitter, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
@@ -19,7 +19,7 @@ use crate::sources::SOURCES_EVENT;
 use crate::state::AppState;
 use crate::{
     ai, appearance, glass, kinds, language, shortcut, sources, sync, terminal, tray, updater,
-    windows,
+    voice, windows,
 };
 
 type CommandResult<T> = Result<T, String>;
@@ -538,6 +538,75 @@ pub async fn check_for_update(app: AppHandle) -> CommandResult<UpdateStatus> {
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> CommandResult<()> {
     updater::install(&app).await
+}
+
+/// Où en est la dictée : activée, modèle téléchargé ou non.
+#[tauri::command]
+pub async fn voice_status(app: AppHandle) -> CommandResult<VoiceStatus> {
+    Ok(voice::status(&app))
+}
+
+/// Active la dictée, ou la coupe.
+#[tauri::command]
+pub async fn voice_set_on(app: AppHandle, on: bool) -> CommandResult<VoiceStatus> {
+    voice::set_on(&app, on).await
+}
+
+/// Choisit la langue parlée (`None` : celle de DBB).
+#[tauri::command]
+pub async fn voice_set_language(
+    app: AppHandle,
+    language: Option<Lang>,
+) -> CommandResult<VoiceStatus> {
+    voice::set_language(&app, language)
+}
+
+/// Coupe la dictée et supprime son modèle.
+#[tauri::command]
+pub async fn voice_delete_model(app: AppHandle) -> CommandResult<VoiceStatus> {
+    voice::delete_model(&app).await
+}
+
+// Les quatre commandes d'une dictée ne sont pas `async` : Tauri les exécute alors dans l'ordre où
+// la page les demande. Un arrêt ne peut pas passer devant l'ouverture du micro, et se perdre.
+
+/// Ouvre le micro pour cette fenêtre, qui reçoit la suite par `to`.
+#[tauri::command]
+pub fn voice_start(window: WebviewWindow, to: voice::Listener) -> CommandResult<()> {
+    voice::open(window.app_handle(), window.label(), to)
+}
+
+/// Ferme le micro et termine le texte.
+#[tauri::command]
+pub fn voice_stop(window: WebviewWindow) -> CommandResult<()> {
+    voice::stop(window.app_handle(), window.label());
+    Ok(())
+}
+
+/// Relit la dictée que le moteur n'a pas pu finir.
+#[tauri::command]
+pub fn voice_retry(window: WebviewWindow, to: voice::Listener) -> CommandResult<()> {
+    voice::retry(window.app_handle(), window.label(), to);
+    Ok(())
+}
+
+/// Ferme le micro et oublie ce qui a été dit.
+#[tauri::command]
+pub fn voice_cancel(window: WebviewWindow) -> CommandResult<()> {
+    voice::cancel(window.app_handle(), window.label());
+    Ok(())
+}
+
+/// Ouvre la page du système où autoriser le micro, ou en choisir un autre.
+#[tauri::command]
+pub async fn voice_system_settings(app: AppHandle, page: MicrophonePage) -> CommandResult<()> {
+    match voice::system_page(page) {
+        Some(address) => app
+            .opener()
+            .open_url(address, None::<&str>)
+            .map_err(message),
+        None => Ok(()),
+    }
 }
 
 fn current_settings(app: &AppHandle, state: &AppState) -> Settings {

@@ -34,6 +34,36 @@ jobs:
       - name: Analyse du cœur et du serveur
         run: cargo clippy -p dbb-types -p dbb-store -p dbb-server --all-targets -- -D warnings
 
+  voice:
+    name: Dictée (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Bibliothèque du son
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
+      - name: Tests de la dictée, avec un faux moteur
+        run: cargo test -p dbb-voice
+
+      - name: Le vrai moteur se construit, et se lance
+        shell: bash
+        run: scripts/voice-engine.sh
+
+      - name: Analyse de la dictée
+        run: cargo clippy -p dbb-voice --features engine --all-targets -- -D warnings
+
   server:
     name: Serveur avec PostgreSQL
     runs-on: ubuntu-latest

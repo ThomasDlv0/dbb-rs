@@ -34,6 +34,7 @@
     ],
     "macOS": {
       "minimumSystemVersion": "11.0",
+      "entitlements": "Entitlements.plist",
       "files": {
         "Resources/de.lproj/InfoPlist.strings": "languages/de.strings",
         "Resources/en.lproj/InfoPlist.strings": "languages/en.strings",
@@ -66,7 +67,8 @@
     },
     "linux": {
       "deb": {
-        "desktopTemplate": "languages/dbb.desktop"
+        "desktopTemplate": "languages/dbb.desktop",
+        "depends": ["libasound2"]
       }
     }
   },

@@ -6,6 +6,8 @@
 mod api;
 mod app;
 mod attachments;
+mod composer;
+mod dictation;
 mod diff;
 mod editor;
 mod flags;
@@ -24,6 +26,8 @@ mod settings;
 mod sources;
 mod sparkle;
 mod util;
+mod voice_card;
+mod wave;
 
 fn main() {
     console_error_panic_hook::set_once();

@@ -4,6 +4,7 @@ members = [
     "crates/dbb-types",
     "crates/dbb-store",
     "crates/dbb-server",
+    "crates/dbb-voice",
     "apps/desktop",
     "apps/desktop/src-tauri",
 ]
@@ -21,6 +22,7 @@ license = "MIT"
 [workspace.dependencies]
 dbb-types = { path = "crates/dbb-types" }
 dbb-store = { path = "crates/dbb-store" }
+dbb-voice = { path = "crates/dbb-voice" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

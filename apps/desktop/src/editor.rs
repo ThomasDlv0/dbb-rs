@@ -6,15 +6,16 @@
 use std::time::Duration;
 
 use dbb_types::{
-    parse_tags, readable_size, t, tf, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest,
-    AiRole, AiSettings, AttachmentKind, EntryInput, EntryKind, Kinds, KnownEntry, Source,
-    TerminalOpened, Text,
+    parse_tags, t, tf, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole, AiSettings,
+    EntryInput, EntryKind, Kinds, KnownEntry, Source, TerminalOpened, Text,
 };
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::composer::{self, composer, Message};
+use crate::dictation::Dictation;
 use crate::kinds::color_style;
 use crate::markdown::{self, ClickAction};
 use crate::provider_menu::provider_menu;
@@ -491,7 +492,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let focus_prompt = move || {
         request_animation_frame(move || {
             if let Some(area) = prompt_ref.get_untracked() {
-                fit_height(&area);
+                composer::fit_height(&area);
                 let _ = area.focus();
             }
         });
@@ -511,29 +512,6 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }
         });
         focus_prompt();
-    };
-
-    let close_ai = move || {
-        // Si le curseur était dans le panneau, il revient sur le bouton IA.
-        let focus_inside = panel_ref.get_untracked().is_some_and(|panel| {
-            util::document()
-                .active_element()
-                .is_some_and(|active| panel.contains(Some(&active)))
-        });
-        ai_open.set(false);
-        if focus_inside {
-            if let Some(button) = toggle_ref.get_untracked() {
-                let _ = button.focus();
-            }
-        }
-    };
-
-    let toggle_ai = move || {
-        if ai_open.get_untracked() {
-            close_ai();
-        } else {
-            open_ai();
-        }
     };
 
     let switch_provider = move |provider: AiProvider| {
@@ -654,6 +632,43 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     };
 
     let send = move || ask(true);
+
+    let dictation = Dictation::new(
+        ai_prompt,
+        Callback::new(move |selection| composer::select(prompt_ref, selection)),
+        Callback::new(move |()| send()),
+    );
+    // Envoyer en pleine dictée termine d'abord le texte.
+    let submit = move || {
+        if !dictation.stop_and_send() {
+            send();
+        }
+    };
+
+    let close_ai = move || {
+        // Si le curseur était dans le panneau, il revient sur le bouton IA.
+        let focus_inside = panel_ref.get_untracked().is_some_and(|panel| {
+            util::document()
+                .active_element()
+                .is_some_and(|active| panel.contains(Some(&active)))
+        });
+        // Le micro ne reste pas ouvert derrière un panneau fermé. Ce qui a été dit reste.
+        dictation.stop();
+        ai_open.set(false);
+        if focus_inside {
+            if let Some(button) = toggle_ref.get_untracked() {
+                let _ = button.focus();
+            }
+        }
+    };
+
+    let toggle_ai = move || {
+        if ai_open.get_untracked() {
+            close_ai();
+        } else {
+            open_ai();
+        }
+    };
 
     // Renvoie le dernier message, après une erreur ou pour créer la fiche quand même.
     let resend = move |check_existing: bool| {
@@ -953,16 +968,25 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         if ai_open.get_untracked() {
             if primary && key == "Enter" {
                 event.prevent_default();
-                send();
+                submit();
                 return;
             }
             if key == "Escape" {
                 event.prevent_default();
-                close_ai();
+                // En pleine dictée, Échap ne fait que l'arrêter.
+                if !dictation.stop() {
+                    close_ai();
+                }
                 return;
             }
         }
-        if primary && key == "j" {
+        if primary && event.shift_key() && key == "m" && dictation.can_toggle() {
+            event.prevent_default();
+            if !ai_open.get_untracked() {
+                open_ai();
+            }
+            dictation.toggle(composer::selection(prompt_ref));
+        } else if primary && key == "j" {
             event.prevent_default();
             toggle_ai();
         } else if primary && key == "s" {
@@ -1031,21 +1055,25 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
 
     let mod_key = util::mod_key();
     let chat = AiChat {
-        prompt: ai_prompt,
-        busy: ai_busy,
+        message: Message {
+            text: ai_prompt,
+            area: prompt_ref,
+            busy: ai_busy,
+            files: ai_files,
+            files_error: ai_files_error,
+            dictation,
+            width: panel_width,
+        },
         settings: ai_settings,
         messages: ai_messages,
-        prompt_ref,
         chat_ref,
         content_present,
         from_scratch,
         kinds,
-        panel_width,
-        files: ai_files,
-        files_error: ai_files_error,
     };
     let actions = AiActions {
         send,
+        submit,
         retry,
         create_anyway,
         open_existing,
@@ -1336,26 +1364,23 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
 /// Les signaux de la conversation avec l'IA.
 #[derive(Clone, Copy)]
 struct AiChat {
-    prompt: RwSignal<String>,
-    busy: RwSignal<bool>,
+    /// Le prochain message.
+    message: Message,
     settings: RwSignal<Option<AiSettings>>,
     messages: RwSignal<Vec<ChatMessage>>,
-    prompt_ref: NodeRef<leptos::html::Textarea>,
     chat_ref: NodeRef<leptos::html::Div>,
     content_present: Memo<bool>,
     /// La prochaine demande sera comparée aux fiches existantes.
     from_scratch: Memo<bool>,
     kinds: RwSignal<Kinds>,
-    panel_width: RwSignal<f64>,
-    /// Fichiers joints au prochain message.
-    files: RwSignal<Vec<AiAttachment>>,
-    files_error: RwSignal<Option<String>>,
 }
 
 /// Ce que les boutons du panneau déclenchent.
 #[derive(Clone, Copy)]
-struct AiActions<Send, Retry, Create, Open, Reset, Switch, Close, Attach, Remove> {
+struct AiActions<Send, Submit, Retry, Create, Open, Reset, Switch, Close, Attach, Remove> {
     send: Send,
+    /// Envoie aussi, en terminant d'abord la dictée en cours.
+    submit: Submit,
     retry: Retry,
     create_anyway: Create,
     open_existing: Open,
@@ -1436,6 +1461,7 @@ fn ai_panel(
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(String) + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(AiProvider) + Copy + Send + Sync + 'static,
@@ -1445,21 +1471,17 @@ fn ai_panel(
     >,
 ) -> impl IntoView {
     let AiChat {
-        prompt,
-        busy,
+        message,
         settings,
         messages,
-        prompt_ref,
         chat_ref,
         content_present,
         from_scratch,
         kinds,
-        panel_width,
-        files,
-        files_error,
     } = chat;
     let AiActions {
         send,
+        submit,
         retry,
         create_anyway,
         open_existing,
@@ -1469,19 +1491,7 @@ fn ai_panel(
         attach,
         remove_file,
     } = actions;
-    let file_ref = NodeRef::<leptos::html::Input>::new();
-    // Une capture d'écran collée dans le champ devient un fichier joint.
-    let on_paste = move |event: ev::ClipboardEvent| {
-        let pasted = attachments::files(
-            event
-                .clipboard_data()
-                .and_then(|clipboard| clipboard.files()),
-        );
-        if !pasted.is_empty() {
-            event.prevent_default();
-            attach(pasted);
-        }
-    };
+    let (prompt, busy) = (message.text, message.busy);
     let mod_key = util::mod_key();
     let provider = move || {
         settings.with(|settings| {
@@ -1574,16 +1584,6 @@ fn ai_panel(
             )
         }
     };
-    // Le champ vide a la hauteur de son texte d'invite, qui dépend de la largeur du panneau.
-    Effect::new(move |_| {
-        placeholder();
-        panel_width.track();
-        request_animation_frame(move || {
-            if let Some(area) = prompt_ref.get_untracked() {
-                fit_height(&area);
-            }
-        });
-    });
     let keys_hint = if util::is_mac() {
         t!("↵ envoyer · ⇧↵ nouvelle ligne", "↵ send · ⇧↵ new line")
     } else {
@@ -1591,16 +1591,6 @@ fn ai_panel(
             "Entrée : envoyer · Maj+Entrée : nouvelle ligne",
             "Enter: send · Shift+Enter: new line"
         )
-    };
-    let on_key_down = move |event: ev::KeyboardEvent| {
-        let plain_enter = event.key() == "Enter"
-            && !event.shift_key()
-            && !event.alt_key()
-            && !util::primary_modifier(&event);
-        if plain_enter && !event.is_composing() {
-            event.prevent_default();
-            send();
-        }
     };
     let use_suggestion = move |suggestion: &'static Suggestion| {
         prompt.set(suggestion.text.get().to_string());
@@ -1610,13 +1600,12 @@ fn ai_panel(
         }
         // À compléter : curseur à la fin du texte.
         request_animation_frame(move || {
-            if let Some(area) = prompt_ref.get_untracked() {
-                fit_height(&area);
-                let end = suggestion.text.get().encode_utf16().count() as u32;
-                let _ = area.focus();
-                let _ = area.set_selection_range(end, end);
+            if let Some(area) = message.area.get_untracked() {
+                composer::fit_height(&area);
             }
         });
+        let end = suggestion.text.get().encode_utf16().count() as u32;
+        composer::select(message.area, (end, end));
     };
 
     view! {
@@ -1715,7 +1704,7 @@ fn ai_panel(
                                             <button
                                                 type="button"
                                                 class="chip"
-                                                disabled=move || busy.get()
+                                                disabled=move || busy.get() || message.dictation.is_on()
                                                 on:click=move |_| use_suggestion(suggestion)
                                             >
                                                 {suggestion.label.get()}
@@ -1744,88 +1733,7 @@ fn ai_panel(
                 })
             }}
         </div>
-        <div class="ai-composer">
-            {move || files_error.get().map(|message| view! { <p class="ai-files-error" role="alert">{message}</p> })}
-            {move || {
-                let pending = files.get();
-                (!pending.is_empty()).then(|| view! {
-                    <ul class="ai-files" aria-label=t!(
-                        "Fichiers joints au prochain message",
-                        "Files attached to the next message"
-                    )>
-                        {pending
-                            .into_iter()
-                            .enumerate()
-                            .map(|(index, file)| attachment_chip(file, Some(index), remove_file))
-                            .collect_view()}
-                    </ul>
-                })
-            }}
-            <div class="ai-composer-row">
-            <button
-                type="button"
-                class="ai-attach"
-                aria-label=t!("Joindre des fichiers", "Attach files")
-                title=t!(
-                    "Joindre une image, un PDF ou un fichier texte (ou glisse-les sur la fenêtre)",
-                    "Attach an image, a PDF or a text file (or drag them onto the window)"
-                )
-                disabled=move || busy.get()
-                on:click=move |_| {
-                    if let Some(input) = file_ref.get_untracked() {
-                        input.click();
-                    }
-                }
-            >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                </svg>
-            </button>
-            <input
-                type="file"
-                class="sr-only"
-                multiple
-                accept=attachments::ACCEPT
-                tabindex="-1"
-                aria-hidden="true"
-                node_ref=file_ref
-                on:change=move |event| attach(attachments::take_input_files(&event))
-            />
-            <label for="ai-prompt" class="sr-only">{t!("Message pour l'IA", "Message to the AI")}</label>
-            <textarea
-                id="ai-prompt"
-                node_ref=prompt_ref
-                class="ai-prompt"
-                rows="1"
-                spellcheck="false"
-                placeholder=placeholder
-                prop:value=move || prompt.get()
-                on:input=move |event| {
-                    prompt.set(event_target_value(&event));
-                    if let Some(area) = prompt_ref.get_untracked() {
-                        fit_height(&area);
-                    }
-                }
-                on:keydown=on_key_down
-                on:paste=on_paste
-            ></textarea>
-            <button
-                type="button"
-                class="ai-send"
-                aria-label=t!("Envoyer", "Send")
-                title=t!("Envoyer", "Send")
-                disabled=move || {
-                    busy.get() || (prompt.with(|text| text.trim().is_empty()) && files.with(Vec::is_empty))
-                }
-                on:click=move |_| send()
-            >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 19V5" />
-                    <path d="M6 11l6-6 6 6" />
-                </svg>
-            </button>
-            </div>
-        </div>
+        {composer(message, placeholder, submit, attach, remove_file)}
         <p class="ai-note">
             {note}
             <span>{keys_hint}</span>
@@ -1863,7 +1771,7 @@ fn chat_bubble(
             <span class="sr-only">{if from_user { t!("Toi : ", "You: ") } else { t!("IA : ", "AI: ") }}</span>
             {(!files.is_empty()).then(|| view! {
                 <ul class="ai-files" aria-label=t!("Fichiers joints", "Attached files")>
-                    {files.into_iter().map(|file| attachment_chip(file, None, |_| {})).collect_view()}
+                    {files.into_iter().map(|file| attachments::chip(file, None, |_| {})).collect_view()}
                 </ul>
             })}
             {(!text.is_empty()).then(|| view! { <p class="ai-msg-text">{text}</p> })}
@@ -1918,47 +1826,6 @@ fn existing_entry(
     }
 }
 
-/// Un fichier joint : aperçu (image) ou genre (PDF, texte), nom, taille, et un bouton pour
-/// le retirer tant que le message n'est pas parti.
-fn attachment_chip(
-    file: AiAttachment,
-    index: Option<usize>,
-    remove: impl Fn(usize) + Copy + Send + Sync + 'static,
-) -> impl IntoView {
-    let preview = attachments::preview_url(&file);
-    let kind = match file.kind() {
-        Some(AttachmentKind::Pdf) => "PDF",
-        Some(AttachmentKind::Text) => "TXT",
-        _ => "IMG",
-    };
-    let size = readable_size(file.size);
-    let name = file.name;
-    let remove_label = tf!("Retirer {name}", "Remove {name}", name);
-    view! {
-        <li class="ai-file">
-            {match preview {
-                Some(url) => view! { <img class="ai-file-thumb" src=url alt="" /> }.into_any(),
-                None => view! { <span class="ai-file-kind" aria-hidden="true">{kind}</span> }.into_any(),
-            }}
-            <span class="ai-file-name" title=name.clone()>{name.clone()}</span>
-            <span class="ai-file-size">{size}</span>
-            {index.map(|index| view! {
-                <button
-                    type="button"
-                    class="ai-file-remove"
-                    aria-label=remove_label
-                    title=t!("Retirer", "Remove")
-                    on:click=move |_| remove(index)
-                >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M7 7l10 10M17 7L7 17" />
-                    </svg>
-                </button>
-            })}
-        </li>
-    }
-}
-
 /// Les longs textes collés (journaux, sorties de commande) sont abrégés dans la bulle ; ils
 /// sont envoyés en entier.
 fn shortened(text: &str) -> String {
@@ -1979,14 +1846,6 @@ fn shortened(text: &str) -> String {
         shown.push_str(" […]");
     }
     shown
-}
-
-/// Le champ du message grandit avec le texte, jusqu'à une hauteur maximale fixée en CSS.
-fn fit_height(area: &web_sys::HtmlTextAreaElement) {
-    // `style` désigne aussi une méthode de Leptos : on appelle celle du DOM.
-    let style = web_sys::HtmlElement::style(area);
-    let _ = style.set_property("height", "auto");
-    let _ = style.set_property("height", &format!("{}px", area.scroll_height()));
 }
 
 #[cfg(test)]

@@ -22,5 +22,7 @@
 	<!-- Affiché quand macOS demande l'accord ; traduit dans languages/*.strings. -->
 	<key>NSAppleEventsUsageDescription</key>
 	<string>The “Terminal” button of a note types the command in your terminal, without running it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To write what you say, only when you press the microphone. Your voice never leaves your computer.</string>
 </dict>
 </plist>

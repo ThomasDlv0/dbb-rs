@@ -1,2 +1,5 @@
 /* Ce que macOS affiche quand DBB demande à écrire dans le terminal. */
 "NSAppleEventsUsageDescription" = "Le bouton « Terminal » d'une fiche écrit la commande dans ton terminal, sans la lancer.";
+
+/* Ce que macOS affiche quand DBB demande le micro. */
+"NSMicrophoneUsageDescription" = "Pour écrire ce que tu dis, seulement quand tu appuies sur le micro. Ta voix ne quitte pas ton ordinateur.";

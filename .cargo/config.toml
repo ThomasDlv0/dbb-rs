@@ -1,0 +1,8 @@
+# Comment se construit le C++ du moteur de dictée. DBB n'en contient pas.
+#
+# - Pour les processeurs de tout le monde, pas pour celui de la machine qui le compile. Il demande
+#   un processeur Intel ou AMD de 2013 ou plus récent : `dbb_voice::model::supported` le vérifie
+#   avant de proposer la dictée. Les puces ARM ignorent ces options.
+# - Sous Windows, avec les bibliothèques C++ de Microsoft dedans : un Windows neuf ne les a pas.
+[env]
+TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"

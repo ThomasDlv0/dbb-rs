@@ -1,0 +1,51 @@
+[package]
+name = "dbb-voice"
+description = "La dictée de DBB : le micro, et le moteur qui écrit ce qu'on dit, sur l'ordinateur lui-même"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Le vrai moteur, pour le programme `dbb-voice`. Il demande CMake et un compilateur C++.
+engine = ["dep:libc", "dep:transcribe-cpp"]
+
+[[bin]]
+name = "dbb-voice"
+path = "src/main.rs"
+required-features = ["engine"]
+
+# Le faux moteur des tests, qui tombe en panne sur commande.
+[[bin]]
+name = "pretend"
+path = "src/bin/pretend.rs"
+
+[dependencies]
+dbb-types = { workspace = true }
+handy-recorder = "0.1.2"
+libc = { version = "0.2", optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# La carte graphique ne sert que sur les Mac à puce Apple. Ailleurs, le processeur suffit au
+# direct, et les pilotes graphiques sont la première cause de plantage de ce genre d'app.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false, features = ["metal"], optional = true }
+
+[target.'cfg(not(all(target_os = "macos", target_arch = "aarch64")))'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "AVCaptureDevice",
+    "AVMediaFormat",
+] }
+
+[build-dependencies]
+static_vcruntime = "3"

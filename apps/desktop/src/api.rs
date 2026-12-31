@@ -6,8 +6,8 @@
 
 use dbb_types::{
     t, tf, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, KnownEntry, Lang, OllamaModel, SearchHit, Settings, Source, SourceKind,
-    SourceText, SyncStatus, TerminalOpened, UpdateStatus,
+    GlassStyle, Kinds, KnownEntry, Lang, MicrophonePage, OllamaModel, SearchHit, Settings, Source,
+    SourceKind, SourceText, SyncStatus, TerminalOpened, UpdateStatus, VoiceStatus, VoiceUpdate,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -37,6 +37,14 @@ extern "C" {
         event: &str,
         handler: &Closure<dyn FnMut(JsValue)>,
     ) -> Result<JsValue, JsValue>;
+
+    /// Un fil direct avec l'app native : ce qui arrive par lui n'est que pour cette fenêtre.
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"])]
+    type Channel;
+    #[wasm_bindgen(constructor, js_namespace = ["window", "__TAURI__", "core"])]
+    fn new() -> Channel;
+    #[wasm_bindgen(method, setter)]
+    fn set_onmessage(this: &Channel, handler: &Closure<dyn FnMut(JsValue)>);
 }
 
 /// Vrai quand l'interface tourne dans l'app de bureau.
@@ -118,6 +126,18 @@ pub fn on_language_changed(callback: impl Fn(String) + 'static) {
 /// Les sources d'une fiche ont changé, ici ou sur un autre ordinateur.
 pub fn on_sources_changed(callback: impl Fn() + 'static) {
     listen("sources-changed", move |_| callback());
+}
+
+/// La dictée a été activée ou coupée dans les Réglages, ou son modèle avance.
+pub fn on_voice_status(callback: impl Fn(VoiceStatus) + 'static) {
+    listen("voice-status", move |event| {
+        let status = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| serde_wasm_bindgen::from_value::<VoiceStatus>(payload).ok());
+        if let Some(status) = status {
+            callback(status);
+        }
+    });
 }
 
 /// Des fiches sont arrivées d'un autre ordinateur.
@@ -1318,4 +1338,103 @@ mod demo {
         let _ = location.set_hash(hash);
         let _ = location.reload();
     }
+}
+
+// ---------------------------------------------------------------------------------------
+// Dictée
+// ---------------------------------------------------------------------------------------
+
+/// Où en est la dictée. Hors de l'app, il n'y a pas de micro : elle n'est pas proposée.
+pub async fn voice_status() -> Result<VoiceStatus, String> {
+    if !in_app() {
+        return Ok(VoiceStatus::default());
+    }
+    call("voice_status", &NoArgs {}).await
+}
+
+/// Active la dictée, en téléchargeant son modèle s'il manque, ou la coupe.
+pub async fn voice_set_on(on: bool) -> Result<VoiceStatus, String> {
+    #[derive(Serialize)]
+    struct Args {
+        on: bool,
+    }
+    call("voice_set_on", &Args { on }).await
+}
+
+/// Choisit la langue parlée (`None` : celle de DBB).
+pub async fn voice_set_language(language: Option<Lang>) -> Result<VoiceStatus, String> {
+    #[derive(Serialize)]
+    struct Args {
+        language: Option<Lang>,
+    }
+    call("voice_set_language", &Args { language }).await
+}
+
+/// Coupe la dictée et supprime son modèle.
+pub async fn voice_delete_model() -> Result<VoiceStatus, String> {
+    call("voice_delete_model", &NoArgs {}).await
+}
+
+/// Une dictée en cours : la garder, c'est entendre la suite.
+pub struct VoiceLine {
+    _heard: Closure<dyn FnMut(JsValue)>,
+}
+
+/// Ouvre le micro. `heard` reçoit ce qui se passe, `refused` est appelé si rien ne va commencer.
+pub fn voice_start(
+    heard: impl Fn(VoiceUpdate) + 'static,
+    refused: impl Fn() + 'static,
+) -> VoiceLine {
+    voice_line("voice_start", heard, refused)
+}
+
+/// Relit la dictée que le moteur n'a pas pu finir.
+pub fn voice_retry(
+    heard: impl Fn(VoiceUpdate) + 'static,
+    refused: impl Fn() + 'static,
+) -> VoiceLine {
+    voice_line("voice_retry", heard, refused)
+}
+
+fn voice_line(
+    command: &'static str,
+    heard: impl Fn(VoiceUpdate) + 'static,
+    refused: impl Fn() + 'static,
+) -> VoiceLine {
+    let heard = Closure::<dyn FnMut(JsValue)>::new(move |update| {
+        if let Ok(update) = serde_wasm_bindgen::from_value(update) {
+            heard(update);
+        }
+    });
+    let channel = Channel::new();
+    channel.set_onmessage(&heard);
+    let args = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&args, &JsValue::from_str("to"), &channel);
+    wasm_bindgen_futures::spawn_local(async move {
+        if tauri_invoke(command, args.into()).await.is_err() {
+            refused();
+        }
+    });
+    VoiceLine { _heard: heard }
+}
+
+/// Ferme le micro et termine le texte.
+pub async fn voice_stop() {
+    let _ = call::<_, ()>("voice_stop", &NoArgs {}).await;
+}
+
+/// Ferme le micro et oublie ce qui a été dit.
+pub async fn voice_cancel() {
+    if in_app() {
+        let _ = call::<_, ()>("voice_cancel", &NoArgs {}).await;
+    }
+}
+
+/// Ouvre la page du système où autoriser le micro, ou en choisir un autre.
+pub async fn voice_system_settings(page: MicrophonePage) {
+    #[derive(Serialize)]
+    struct Args {
+        page: MicrophonePage,
+    }
+    let _ = call::<_, ()>("voice_system_settings", &Args { page }).await;
 }

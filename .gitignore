@@ -2,6 +2,7 @@
 /target/
 /apps/desktop/dist/
 /apps/desktop/src-tauri/gen/schemas/
+/apps/desktop/src-tauri/binaries/
 
 # Données locales et secrets : jamais dans le dépôt
 *.sqlite3

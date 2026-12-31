@@ -1051,6 +1051,8 @@ html:not(.windows) .windows-only .run-button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* Le panneau replié dépasse à droite : sans ça, y mettre le curseur ferait glisser la page. */
+  overflow: clip;
 }
 
 /* L'éditeur occupe toute la fenêtre et chaque zone défile seule : la page, jamais (sous
@@ -2467,52 +2469,117 @@ kbd.shortcut {
   position: relative;
   display: flex;
   padding: 0 calc(34px + var(--s1));
+  /* La hauteur n'est fixée que pendant une dictée, le temps de passer d'une ligne à l'autre. */
+  transition: height 200ms var(--ease-out);
 }
 
-/* + et Envoyer encadrent le texte : centrés sur lui tant qu'il tient sur deux lignes, puis
-   fixes près du bas, pour ne pas bouger pendant qu'on écrit. */
-.ai-attach,
-.ai-send {
+.ai-composer-row.with-mic {
+  padding-right: calc(68px + 2 * var(--s1));
+}
+
+/* Un long texte, ou une dictée : il prend toute la largeur, et les boutons passent dessous. */
+.ai-composer-row.tall {
+  padding: 0 var(--s2) calc(34px + var(--s1));
+}
+
+/* +, le micro et Envoyer encadrent le texte : centrés sur lui tant qu'il tient sur deux lignes,
+   puis fixes près du bas, pour ne pas bouger pendant qu'on écrit. */
+.ai-round {
   position: absolute;
   bottom: min(50% - 17px, 11.3px);
-}
-
-/* Bouton + : joindre une image, un PDF ou un fichier texte. */
-.ai-attach {
-  left: 0;
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
+  padding: 0;
   color: var(--text-muted);
   background: transparent;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background-color var(--fast), color var(--fast), transform var(--fast);
+  transition: background-color var(--fast), color var(--fast), transform var(--fast),
+    opacity var(--fast);
 }
 
-.ai-attach:hover:not(:disabled) {
+.tall .ai-round {
+  bottom: 0;
+}
+
+.ai-round:hover:not(:disabled) {
   color: var(--text);
   background: var(--bg-hover);
 }
 
-.ai-attach:active:not(:disabled) {
+.ai-round:active:not(:disabled) {
   transform: scale(0.92);
 }
 
-.ai-attach:disabled {
+.ai-round:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.ai-attach svg {
+.ai-round svg {
+  grid-area: 1 / 1;
   width: 18px;
   height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Bouton + : joindre une image, un PDF ou un fichier texte. */
+.ai-attach {
+  left: 0;
+}
+
+/* Le micro devient un carré pendant la dictée : l'arrêter est à la même place. */
+.ai-mic {
+  right: calc(34px + var(--s1));
+}
+
+.ai-mic svg {
+  transition: opacity var(--medium), transform var(--medium) var(--ease-out);
+}
+
+.ai-mic .ai-mic-stop {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ai-mic .ai-mic-stop,
+.dictating:not(.finishing) .ai-mic-start {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.dictating:not(.finishing) .ai-mic {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.dictating:not(.finishing) .ai-mic-stop {
+  opacity: 1;
+  transform: none;
+}
+
+/* L'onde de la voix, entre + et le micro. Elle s'efface aux deux bouts. */
+.ai-wave {
+  position: absolute;
+  bottom: 0;
+  left: calc(34px + var(--s1));
+  width: calc(100% - 102px - 3 * var(--s1));
+  height: 34px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px calc(100% - 10px), transparent);
+  transition: opacity var(--medium);
+  animation: ai-appear 260ms ease-out;
+}
+
+.finishing .ai-wave {
+  opacity: 0;
 }
 
 /* Fichiers joints : sous le champ en attendant l'envoi, puis dans la bulle du message. */
@@ -2674,21 +2741,96 @@ kbd.shortcut {
   color: var(--text-muted);
 }
 
+/* Pendant une dictée, le champ garde le clavier, mais c'est le texte en direct qu'on voit. */
+.dictating .ai-prompt {
+  position: absolute;
+  width: 1px;
+  height: 1px !important;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.ai-live {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 180px;
+  padding: 8px 0;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  cursor: text;
+  scrollbar-width: thin;
+}
+
+.ai-said {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.ai-said .fresh {
+  animation: ai-appear 260ms ease-out;
+}
+
+.ai-said span {
+  transition: opacity 280ms;
+}
+
+/* Le dernier mot n'est peut-être pas fini : il reste pâle jusqu'à la suite, ou une pause. */
+.ai-said:not(.paused) .fresh {
+  opacity: 0.6;
+}
+
+@keyframes ai-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* L'attente se prolonge : le texte respire. */
+.slow .ai-said {
+  animation: ai-breathe 1.4s ease-in-out infinite;
+}
+
+@keyframes ai-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Ce qu'il faut savoir du micro, et ce qu'on peut y faire. */
+.ai-voice-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--s1) var(--s2) 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  animation: ai-appear 200ms ease-out;
+}
+
+.ai-voice-notice span {
+  flex: 1 1 180px;
+}
+
+.ai-voice-notice.serious {
+  color: var(--danger);
+}
+
 .ai-send {
   right: 0;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
   color: var(--on-primary);
   background: var(--primary);
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: background-color var(--fast), transform var(--fast), opacity var(--fast);
 }
 
 .ai-send:hover:not(:disabled) {
+  color: var(--on-primary);
   background: var(--primary-hover);
   transform: translateY(-1px);
 }
@@ -2699,17 +2841,10 @@ kbd.shortcut {
 
 .ai-send:disabled {
   opacity: 0.35;
-  cursor: default;
 }
 
 .ai-send svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
   stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .ai-note {
@@ -3200,6 +3335,16 @@ input.switch {
   transition: background-color var(--fast), border-color var(--fast);
 }
 
+.switch-row:has(:disabled) {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+input.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 input.switch::before {
   position: absolute;
   top: 2px;
@@ -3532,7 +3677,7 @@ html.glass-native:not(.route-palette) .demo-banner {
 }
 
 /* Réglages → Apparence : le verre des fenêtres. */
-.glass-options {
+.sub-options {
   display: grid;
   gap: var(--s3);
   margin-top: var(--s3);
@@ -3540,12 +3685,12 @@ html.glass-native:not(.route-palette) .demo-banner {
   border-top: 1px solid var(--border);
 }
 
-.glass-options .button {
+.sub-options .button {
   justify-self: start;
 }
 
 /* L'explication d'un réglage, juste sous sa ligne. */
-.glass-options .option-help {
+.sub-options .option-help {
   margin: -6px 0 0;
 }
 
@@ -3556,8 +3701,62 @@ html.glass-native:not(.route-palette) .demo-banner {
   min-height: 36px;
 }
 
-.option-row .segmented {
+.option-row .segmented,
+.option-row > .button {
   margin-left: auto;
+}
+
+.switch-row + .option-row {
+  margin-top: var(--s2);
+}
+
+.option-row > :is(.help, .status) {
+  flex: 1;
+  margin: 0;
+}
+
+.option-row > .button {
+  flex: none;
+}
+
+/* Un téléchargement : la barre avance, ou respire quand on ne sait pas dire où on en est. */
+.progress {
+  height: 6px;
+  overflow: hidden;
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: inherit;
+  transition: width 250ms linear;
+}
+
+.progress.waiting span {
+  opacity: 0.6;
+  animation: ai-breathe 1.4s ease-in-out infinite;
+}
+
+/* La langue parlée, avec son drapeau. */
+.voice-language {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 var(--s2);
+  align-items: center;
+  font-weight: 500;
+}
+
+.voice-language :is(.flag, .globe) {
+  width: 20px;
+  height: 20px;
+}
+
+.voice-language .language-detail {
+  font-weight: 400;
 }
 
 .range {

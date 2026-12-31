@@ -1,2 +1,5 @@
 /* Co pokazuje macOS, gdy DBB chce pisać w terminalu. */
 "NSAppleEventsUsageDescription" = "Przycisk „Terminal” w notatce wpisuje polecenie w twoim terminalu, ale go nie uruchamia.";
+
+/* To, co macOS wyświetla, gdy DBB prosi o mikrofon. */
+"NSMicrophoneUsageDescription" = "Aby zapisywać to, co mówisz, tylko gdy naciśniesz mikrofon. Twój głos nigdy nie opuszcza komputera.";

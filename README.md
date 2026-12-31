@@ -254,6 +254,7 @@ DBB is written entirely in Rust, interface included. The comments and the commit
 | `apps/desktop` | the interface, in [Leptos](https://leptos.dev), compiled to WebAssembly |
 | `apps/desktop/src-tauri` | the native app, with [Tauri](https://tauri.app): windows, global shortcut, icon, AI, sync |
 | `crates/dbb-store` | the local SQLite database and the full-text search (FTS5) |
+| `crates/dbb-voice` | dictation: the microphone, and the engine that writes what you say, with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) |
 | `crates/dbb-types` | the types shared by the app and the server |
 | `crates/dbb-server` | the sync server, with [axum](https://github.com/tokio-rs/axum) and PostgreSQL |
 | `deploy` | how the server is installed: Docker Compose, nginx, backups |
@@ -276,18 +277,34 @@ cargo install trunk tauri-cli --locked
 > [!NOTE]
 > Use a version of Rust between 1.85 and 1.100. With 1.101, `wasm-opt` refuses the compiled interface. The published versions are built with 1.100.1.
 
-On Linux, add [Tauri's dependencies](https://tauri.app/start/prerequisites/) and `libdbus-1-dev`, for the keychain.
+On Linux, add [Tauri's dependencies](https://tauri.app/start/prerequisites/), `libdbus-1-dev`, for the keychain, and `libasound2-dev`, for the microphone.
 
 Then, from `apps/desktop`:
 
 ```bash
 cargo tauri dev      # the app, in development mode
-cargo tauri build    # the installer for your system
+cargo tauri build    # the installer for your system, without dictation
 trunk serve          # the interface alone in the browser, with sample notes
 ```
 
 - `cargo tauri dev` uses the same notes as your installed DBB: quit it first.
 - `trunk serve` answers on <http://localhost:1420>. Add `?platform=windows` or `?platform=linux` to the address to see how it looks on the other systems, and `?lang=de`, for example, to choose the language.
+
+### Build the dictation
+
+The dictation engine is a program of its own, `dbb-voice`, shipped next to the app: everything else builds without it. It needs [CMake](https://cmake.org) and a C++ compiler.
+
+To dictate with `cargo tauri dev`, build it once:
+
+```bash
+cargo build -p dbb-voice --features engine
+```
+
+To put it in the installer, run `scripts/voice-engine.sh`, then, from `apps/desktop`:
+
+```bash
+cargo tauri build --config src-tauri/tauri.voice.conf.json
+```
 
 ### Write text for the app
 
@@ -311,6 +328,7 @@ The French website and README are written by hand, like the English ones: a chan
 ```bash
 cargo test                              # the storage, the search and the server
 cargo test -p dbb-ui -p dbb-desktop     # the interface and the native app
+cargo test -p dbb-voice                 # dictation, with a pretend microphone and engine
 cargo fmt --all --check
 cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
 ```
@@ -331,7 +349,7 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-The [Release](.github/workflows/release.yml) workflow builds DBB for the three systems, signs the packages and publishes the version when everything is ready. Installed copies of DBB offer it on their own.
+The [Release](.github/workflows/release.yml) workflow builds DBB for the three systems, signs the packages, checks them and publishes the version when everything is ready. Installed copies of DBB offer it on their own.
 
 Once the version is out, `python3 scripts/site_version.py` writes its number and the size of its files in the website's pages, for visitors without JavaScript.
 

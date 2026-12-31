@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use dbb_types::{
     t, tf, AiModel, AiProvider, EntryKind, GlassStyle, Kinds, Lang, OllamaModel, Settings,
-    SyncStatus, UpdateStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX, KIND_SHORT_LABEL_MAX,
-    SHORTCUT_PRESETS,
+    SyncStatus, UpdateStatus, VoiceStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX,
+    KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -17,8 +17,9 @@ use wasm_bindgen::JsCast;
 
 use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
-use crate::language_picker::{come_back, language_picker};
+use crate::language_picker::{self, come_back, language_picker};
 use crate::logos::provider_logo;
+use crate::voice_card::voice_card;
 use crate::{api, language, util};
 
 /// Les onglets de la fenêtre.
@@ -741,6 +742,15 @@ pub fn SettingsPage() -> impl IntoView {
         });
     });
 
+    // Dictée : l'état arrive au chargement, puis pendant que le modèle se télécharge.
+    let voice = RwSignal::new(None::<VoiceStatus>);
+    spawn_local(async move {
+        if let Ok(loaded) = api::voice_status().await {
+            voice.set(Some(loaded));
+        }
+    });
+    api::on_voice_status(move |status| voice.set(Some(status)));
+
     let update_available = move || {
         update.with(|update| {
             update
@@ -916,7 +926,12 @@ pub fn SettingsPage() -> impl IntoView {
                         "Automatic: the language of your computer. Your notes are never translated."
                     )}
                 </p>
-                {language_picker(chosen_language.into(), system_language.into(), choose_language)}
+                {language_picker(
+                    language_picker::DBB,
+                    chosen_language.into(),
+                    system_language.into(),
+                    choose_language,
+                )}
             </section>
 
             <section class="card" aria-labelledby="startup-title">
@@ -959,7 +974,7 @@ pub fn SettingsPage() -> impl IntoView {
                     )}
                 </p>
                 <Show when=glass_options>
-                    <div class="glass-options">
+                    <div class="sub-options">
                         <div class="option-row">
                             <label class="option-label" for="transparency">{t!(
                                 "Transparence",
@@ -1056,7 +1071,7 @@ pub fn SettingsPage() -> impl IntoView {
                     )}
                 </p>
                 <Show when=glass_options>
-                    <div class="glass-options">
+                    <div class="sub-options">
                         <div class="option-row">
                             <span class="option-label" id="glass-style-label">{t!("Verre", "Glass")}</span>
                             <div class="segmented small" role="group" aria-labelledby="glass-style-label" aria-describedby="glass-style-help">
@@ -1271,7 +1286,7 @@ pub fn SettingsPage() -> impl IntoView {
                     Tab::Appearance if mac => liquid_glass_panel().into_any(),
                     Tab::Appearance => transparency_panel().into_any(),
                     Tab::Entries => entries_panel().into_any(),
-                    Tab::Ai => ai_section(settings, status).into_any(),
+                    Tab::Ai => ai_section(settings, voice, status).into_any(),
                     Tab::Sync => sync_section(sync).into_any(),
                     Tab::Updates => updates_section(update).into_any(),
                 }}
@@ -1642,6 +1657,7 @@ fn provider_note(provider: AiProvider) -> &'static str {
 /// système) ou l'adresse d'Ollama, et le modèle.
 fn ai_section(
     settings: RwSignal<Option<Settings>>,
+    voice: RwSignal<Option<VoiceStatus>>,
     status: RwSignal<Option<(bool, String)>>,
 ) -> impl IntoView {
     let key_input = RwSignal::new(String::new());
@@ -2028,6 +2044,8 @@ fn ai_section(
             </fieldset>
             <p class="help small">{move || provider_note(provider())}</p>
         </section>
+
+        {voice_card(voice)}
     }
 }
 

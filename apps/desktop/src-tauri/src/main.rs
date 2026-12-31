@@ -20,6 +20,7 @@ mod sync;
 mod terminal;
 mod tray;
 mod updater;
+mod voice;
 mod windows;
 
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -92,6 +93,7 @@ fn main() {
             tray::create(app.handle())?;
             updater::start(app.handle());
             sync::start(app.handle());
+            voice::start(app.handle());
 
             let args: Vec<String> = std::env::args().collect();
             open_requested_window(app.handle(), &args)?;
@@ -150,6 +152,15 @@ fn main() {
             commands::set_kind,
             commands::set_kind_order,
             commands::reset_kind,
+            commands::voice_status,
+            commands::voice_set_on,
+            commands::voice_set_language,
+            commands::voice_delete_model,
+            commands::voice_start,
+            commands::voice_stop,
+            commands::voice_retry,
+            commands::voice_cancel,
+            commands::voice_system_settings,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer DBB")
@@ -163,6 +174,11 @@ fn main() {
                 event: WindowEvent::Focused(focused),
                 ..
             } => windows::note_focus(app, &label, focused),
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } => voice::cancel(app, &label),
             _ => {}
         });
 }

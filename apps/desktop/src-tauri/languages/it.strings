@@ -1,2 +1,5 @@
 /* Che cosa mostra macOS quando DBB chiede di scrivere nel terminale. */
 "NSAppleEventsUsageDescription" = "Il pulsante “Terminale” di una nota scrive il comando nel tuo terminale, senza eseguirlo.";
+
+/* Quello che macOS mostra quando DBB chiede il microfono. */
+"NSMicrophoneUsageDescription" = "Per scrivere quello che dici, solo quando premi il microfono. La tua voce non lascia mai il computer.";

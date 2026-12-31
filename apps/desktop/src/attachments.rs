@@ -3,11 +3,11 @@
 //! qu'ils tiennent dans les limites, puis ils partent avec les messages.
 
 use base64::Engine;
-use dbb_types::tf;
 use dbb_types::{
-    attachment_media_type, readable_size, AiAttachment, AttachmentKind, MAX_ATTACHMENTS,
+    attachment_media_type, readable_size, t, tf, AiAttachment, AttachmentKind, MAX_ATTACHMENTS,
     MAX_ATTACHMENTS_BYTES,
 };
+use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
@@ -113,6 +113,47 @@ pub fn take_input_files(event: &web_sys::Event) -> Vec<web_sys::File> {
     let chosen = files(input.files());
     input.set_value("");
     chosen
+}
+
+/// Un fichier joint : aperçu (image) ou genre (PDF, texte), nom, taille, et un bouton pour
+/// le retirer tant que le message n'est pas parti.
+pub fn chip(
+    file: AiAttachment,
+    index: Option<usize>,
+    remove: impl Fn(usize) + Copy + Send + Sync + 'static,
+) -> impl IntoView {
+    let preview = preview_url(&file);
+    let kind = match file.kind() {
+        Some(AttachmentKind::Pdf) => "PDF",
+        Some(AttachmentKind::Text) => "TXT",
+        _ => "IMG",
+    };
+    let size = readable_size(file.size);
+    let name = file.name;
+    let remove_label = tf!("Retirer {name}", "Remove {name}", name);
+    view! {
+        <li class="ai-file">
+            {match preview {
+                Some(url) => view! { <img class="ai-file-thumb" src=url alt="" /> }.into_any(),
+                None => view! { <span class="ai-file-kind" aria-hidden="true">{kind}</span> }.into_any(),
+            }}
+            <span class="ai-file-name" title=name.clone()>{name.clone()}</span>
+            <span class="ai-file-size">{size}</span>
+            {index.map(|index| view! {
+                <button
+                    type="button"
+                    class="ai-file-remove"
+                    aria-label=remove_label
+                    title=t!("Retirer", "Remove")
+                    on:click=move |_| remove(index)
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 7l10 10M17 7L7 17" />
+                    </svg>
+                </button>
+            })}
+        </li>
+    }
 }
 
 #[cfg(test)]

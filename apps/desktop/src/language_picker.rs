@@ -1,5 +1,7 @@
-//! Le choix de la langue, dans les Réglages : une case par langue, toutes visibles. Rien ne
+//! Le choix d'une langue, dans les Réglages : une case par langue, toutes visibles. Rien ne
 //! s'ouvre par-dessus la page, et « Automatique » écrit la langue qu'il donne.
+//!
+//! Il sert pour la langue de DBB, et pour celle qu'on parle en dictant.
 
 use std::iter::once;
 
@@ -12,8 +14,8 @@ use crate::flags::flag;
 use crate::menu::next_by_letter;
 use crate::util;
 
-/// Le groupe de cases dans la page.
-const ID: &str = "language";
+/// Les cases de la langue de DBB, dans la page.
+pub const DBB: &str = "language";
 
 /// « Automatique », puis les langues dans l'ordre de leur nom.
 fn choices() -> impl Iterator<Item = Option<Lang>> {
@@ -49,9 +51,9 @@ fn tile_after(names: &[&str], columns: usize, from: usize, key: &str) -> Option<
 }
 
 /// Le nombre de colonnes affichées : il dépend de la largeur de la fenêtre.
-fn columns() -> usize {
+fn columns(id: &str) -> usize {
     util::document()
-        .get_element_by_id(ID)
+        .get_element_by_id(id)
         .and_then(|grid| util::window().get_computed_style(&grid).ok().flatten())
         .and_then(|style| style.get_property_value("grid-template-columns").ok())
         .map_or(1, |columns| columns.split_whitespace().count().max(1))
@@ -71,25 +73,27 @@ fn focus(selector: &str) {
 /// Après un changement de langue, la fenêtre rechargée revient à ce choix. Au clavier, le curseur
 /// se remet sur la langue choisie.
 pub fn come_back(by_keyboard: bool) {
-    if let Some(tiles) = util::document().get_element_by_id(ID) {
+    if let Some(tiles) = util::document().get_element_by_id(DBB) {
         let options = web_sys::ScrollIntoViewOptions::new();
         options.set_block(web_sys::ScrollLogicalPosition::Center);
         tiles.scroll_into_view_with_scroll_into_view_options(&options);
     }
     if by_keyboard {
-        focus(&format!("#{ID} [aria-checked=\"true\"]"));
+        focus(&format!("#{DBB} [aria-checked=\"true\"]"));
     }
 }
 
-/// `chosen` : le choix enregistré, ou rien tant que les réglages ne sont pas lus. `system` : la
-/// langue que donne « Automatique ». `choose` reçoit le nouveau choix, et s'il a été fait au
-/// clavier.
+/// `id` : celui des cases dans la page. Leur titre et leur aide ont le même, suivi de `-title` et
+/// de `-help`. `chosen` : le choix enregistré, ou rien tant que les réglages ne sont pas lus.
+/// `automatic` : la langue que donne « Automatique ». `choose` reçoit le nouveau choix, et s'il a
+/// été fait au clavier.
 ///
-/// Changer de langue recharge la fenêtre : les flèches ne font donc que se déplacer, Entrée ou
-/// Espace choisit.
+/// Changer la langue de DBB recharge la fenêtre : les flèches ne font donc que se déplacer,
+/// Entrée ou Espace choisit.
 pub fn language_picker(
+    id: &'static str,
     chosen: Signal<Option<Option<Lang>>>,
-    system: Signal<Option<Lang>>,
+    automatic: Signal<Option<Lang>>,
     choose: impl Fn(Option<Lang>, bool) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
     // La case où est le curseur du clavier. Ailleurs, Tab mène à la langue choisie.
@@ -109,9 +113,9 @@ pub fn language_picker(
         }
         let names: Vec<_> = choices().map(name).collect();
         let from = focused.get_untracked().unwrap_or_default();
-        if let Some(tile) = tile_after(&names, columns(), from, &event.key()) {
+        if let Some(tile) = tile_after(&names, columns(id), from, &event.key()) {
             event.prevent_default();
-            focus(&format!("#{ID} > :nth-child({})", tile + 1));
+            focus(&format!("#{id} > :nth-child({})", tile + 1));
         }
     };
 
@@ -138,8 +142,8 @@ pub fn language_picker(
                     {flag(choice)}
                     <span class="language-name" lang=choice.map(Lang::as_str)>{name(choice)}</span>
                     {choice.is_none().then(|| view! {
-                        <span class="language-detail" lang=move || system.get().map(Lang::as_str)>
-                            {move || system.get().map(Lang::name)}
+                        <span class="language-detail" lang=move || automatic.get().map(Lang::as_str)>
+                            {move || automatic.get().map(Lang::name)}
                         </span>
                     })}
                     <svg class="menu-check" viewBox="0 0 24 24" aria-hidden="true">
@@ -152,11 +156,11 @@ pub fn language_picker(
 
     view! {
         <div
-            id=ID
+            id=id
             class="language-tiles"
             role="radiogroup"
-            aria-labelledby="language-title"
-            aria-describedby="language-help"
+            aria-labelledby=format!("{id}-title")
+            aria-describedby=format!("{id}-help")
             on:keydown=on_key_down
         >
             {tiles}

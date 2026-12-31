@@ -8,10 +8,15 @@ use serde::{Deserialize, Serialize};
 mod excerpt;
 mod lang;
 mod letters;
+mod voice;
 
 pub use excerpt::excerpt;
 pub use lang::{filled, lang, set_lang, translated, with_lang, Lang, Text};
 pub use letters::spellings;
+pub use voice::{
+    MicrophonePage, VoiceEnded, VoiceModel, VoiceProblem, VoiceStatus, VoiceUpdate,
+    VOICE_MODEL_SIZE,
+};
 
 /// Marque le début d'un passage trouvé dans [`SearchHit::snippet`].
 pub const HIGHLIGHT_START: char = '\u{2}';

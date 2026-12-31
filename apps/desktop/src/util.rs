@@ -201,6 +201,15 @@ fn latin_key(key: &str, code: &str) -> String {
     }
 }
 
+/// La personne a demandé à son système de réduire les animations.
+pub fn reduced_motion() -> bool {
+    window()
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|query| query.matches())
+}
+
 /// Nom de la touche principale, pour les aides affichées.
 pub fn mod_key() -> &'static str {
     if is_mac() {

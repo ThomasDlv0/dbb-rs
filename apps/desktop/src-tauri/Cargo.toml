@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 dbb-types = { workspace = true }
 dbb-store = { workspace = true }
+dbb-voice = { workspace = true }
 tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-clipboard-manager = "2"
@@ -34,6 +35,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"
 roxmltree = "0.21"
 percent-encoding = "2"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 # Trousseau du système pour les clés d'API (Claude, OpenAI).
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -78,5 +80,6 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 [dev-dependencies]
 axum = "0.8"
 dbb-server = { path = "../../../crates/dbb-server" }
+futures-util = "0.3"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
