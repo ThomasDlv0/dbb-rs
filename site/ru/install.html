@@ -136,6 +136,7 @@
           <a href="#first-note">Первая заметка</a>
           <a href="#settings">Настроить DBB</a>
           <a href="#ai">Подключить ИИ</a>
+          <a href="#dictation">Диктовать сообщения</a>
           <a href="#shortcuts">Сочетания клавиш</a>
           <p>Каждый день</p>
           <a href="#updates">Обновить</a>
@@ -168,8 +169,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
-                    >DBB_1.0.2_universal.dmg · 11&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
+                    >DBB_1.0.3_universal.dmg · 18&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -180,8 +181,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
-                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
+                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -192,8 +193,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
-                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
+                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -206,8 +207,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
-                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
+                    >DBB_1.0.3_amd64.deb · 11&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -264,6 +265,10 @@
               <b>Управление Терминалом</b>, когда вы впервые нажмёте кнопку «Терминал» у команды.
               Согласитесь: только так DBB сможет ввести её в ваше окно.
             </li>
+            <li>
+              <b>Микрофон</b>, когда вы диктуете в первый раз. Вопрос возвращается после каждого
+              обновления, по той же причине, что и вопрос о связке ключей.
+            </li>
           </ul>
           <p>
             В macOS 12 и старше кнопка <b>Все равно открыть</b> находится в разделе <b>Системные
@@ -304,7 +309,7 @@
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -327,7 +332,7 @@ chmod +x ~/Applications/DBB.AppImage
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB появляется среди приложений, а команда <code>dbb</code> запускает его. С этим
@@ -484,6 +489,49 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
           </div>
         </section>
 
+        <section id="dictation">
+          <h2>Диктовать сообщения</h2>
+          <p>
+            В беседе с ИИ микрофон превращает вашу речь в текст, пока вы говорите. Всё происходит на
+            вашем компьютере: голос его не покидает, и это бесплатно.
+          </p>
+          <ol class="walk">
+            <li>
+              В разделе <b>ИИ-помощник</b> включите <b>Диктовать в микрофон</b>. DBB загрузит модель
+              размером 485&nbsp;МБ, только один раз.
+            </li>
+            <li>
+              Откройте заметку, затем беседу с ИИ и нажмите на микрофон. В первый раз компьютер
+              может спросить, можно ли DBB его использовать: согласитесь.
+            </li>
+            <li>
+              Говорите. Нажмите на квадрат, чтобы закончить и перечитать, или отправьте сразу.
+            </li>
+          </ol>
+          <p>Ничего не уходит, пока вы не отправите сообщение: его можно исправить.</p>
+          <dl class="terms">
+            <dt>Выбрать язык, на котором вы говорите</dt>
+            <dd>
+              Сначала это язык DBB. Там же можно выбрать другой из десяти.
+            </dd>
+            <dt>Если компьютер не успевает</dt>
+            <dd>DBB скажет об этом, и весь текст появится, когда вы закончите говорить.</dd>
+            <dt>Если переключатель остаётся серым</dt>
+            <dd>
+              Вашего процессора недостаточно: для диктовки нужен Mac с чипом Apple или процессор
+              Intel или AMD с AVX2, который есть у большинства с 2013 года.
+            </dd>
+            <dt>Освободить место</dt>
+            <dd>Выключите диктовку и нажмите <b>Удалить</b>: модель будет стёрта.</dd>
+          </dl>
+          <p>
+            Модель —
+            <a href="https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b">Nemotron</a> от
+            NVIDIA, движок —
+            <a href="https://github.com/handy-computer/transcribe.cpp">transcribe.cpp</a>.
+          </p>
+        </section>
+
         <section id="shortcuts">
           <h2>Сочетания клавиш</h2>
           <p><kbd>⌘</kbd> на Mac, <kbd>Ctrl</kbd> в Windows и Linux.</p>
@@ -556,8 +604,12 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
                 <td>открыть или закрыть беседу с ИИ</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td>
+                <td>продиктовать сообщение ИИ или закончить диктовку</td>
+              </tr>
+              <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>закрыть беседу, затем заметку</td>
+                <td>закончить диктовку, затем закрыть беседу, затем заметку</td>
               </tr>
             </tbody>
           </table>
@@ -655,6 +707,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
             Чтобы удалить и их, удалите папку <code>io.github.thomasdlv0.dbb</code>, указанную
             <a href="#back-up">выше</a>. Это нельзя отменить.
           </p>
+          <p>
+            Если вы включали диктовку, сначала удалите её модель в разделе <b>ИИ-помощник</b>: она
+            занимает 485&nbsp;МБ.
+          </p>
           <p>На Mac ваши ключи остаются в связке ключей. Эта команда удаляет их:</p>
           <div class="code-block">
             <div class="code-head">
@@ -682,6 +738,15 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
               <p>
                 Это нормально: у DBB нет сертификата Apple, поэтому macOS принимает каждую версию за
                 новое приложение. Выберите <b>Разрешать всегда</b>.
+              </p>
+            </details>
+            <details>
+              <summary>Диктовка ничего не слышит</summary>
+              <p>
+                Проверьте, разрешён ли DBB доступ к микрофону. На Mac это <b>Системные настройки</b>
+                → <b>Конфиденциальность и безопасность</b> → <b>Микрофон</b>. В Windows —
+                <b>Параметры</b> → <b>Конфиденциальность и защита</b> → <b>Микрофон</b>. Посмотрите
+                также, какой микрофон выбран в настройках звука.
               </p>
             </details>
             <details>

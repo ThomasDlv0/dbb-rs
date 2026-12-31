@@ -46,7 +46,7 @@ DBB garde ce que tu finis toujours par rechercher : une commande, un problème 
 Appuie sur <kbd>⌥ Espace</kbd> (<kbd>Alt+Espace</kbd> sous Windows et Linux) : une barre de recherche s'ouvre par-dessus l'app où tu es. Tape quelques lettres, la fiche apparaît, et <kbd>Entrée</kbd> copie la commande.
 
 - **Tes fiches restent chez toi.** Elles sont sur ton ordinateur, et DBB marche sans internet ni compte.
-- **Une IA peut les rédiger avec toi**, en ligne ou directement sur ton ordinateur. C'est facultatif.
+- **Une IA peut les rédiger avec toi**, en ligne ou directement sur ton ordinateur. Tu peux lui écrire, ou lui parler. C'est facultatif.
 - **Tes ordinateurs peuvent partager les mêmes fiches**, avec ton propre serveur. C'est facultatif aussi.
 
 ## En images
@@ -69,13 +69,19 @@ Appuie sur <kbd>⌥ Espace</kbd> (<kbd>Alt+Espace</kbd> sous Windows et Linux) 
 
 <kbd>⌘ J</kbd> ouvre la conversation avec l'IA. Donne-lui une erreur, des notes en vrac ou une consigne : elle modifie la fiche, et ce qu'elle a écrit reste surligné jusqu'à ce que tu le gardes ou l'annules.
 
+### Parler au lieu de taper
+
+![La dictée de DBB : on clique sur le micro, la phrase s'écrit pendant qu'on parle, puis elle part à l'IA, qui ajoute une vérification à la fiche](docs/demos/dictee.gif)
+
+Clique sur le micro, parle, envoie. Le texte s'écrit sur ton ordinateur, et ta voix n'en sort pas.
+
 ### Régler DBB à ton goût
 
 ![Les Réglages de DBB : le type « Note de cours » devient « Fiche de révision », puis la recherche montre le nouveau nom](docs/demos/reglages.gif)
 
 Renomme les types de fiche : ici, « Note de cours » devient « Fiche de révision », et la recherche suit. Le verre de macOS se règle aussi, dépoli ou transparent.
 
-<sub>Démos jouées par l'interface de l'app elle-même, avec des fiches d'exemple. La frappe y est accélérée, et la réponse de l'IA est un exemple.</sub>
+<sub>Démos jouées par l'interface de l'app elle-même, avec des fiches d'exemple. La frappe y est accélérée, et les réponses de l'IA sont des exemples. La dictée va à sa vraie vitesse, avec une voix de synthèse.</sub>
 
 ## Installer DBB
 
@@ -154,6 +160,14 @@ Choisis ton IA dans Réglages → Assistant IA :
 
 Une clé d'API se paie à l'usage, à part des abonnements à Claude ou à ChatGPT. DBB affiche le prix estimé d'un message, puis le prix réel sous chaque réponse.
 
+### Dicter tes messages
+
+Dans la conversation avec l'IA, un micro écrit ce que tu dis pendant que tu parles. Tout se passe sur ton ordinateur : ta voix n'en sort pas, et c'est gratuit.
+
+Active-le dans Réglages → Assistant IA → Dictée. DBB télécharge un modèle de 485 Mo, une seule fois. Tu choisis la langue que tu parles, parmi les dix, et rien ne part tant que tu n'envoies pas le message.
+
+Si ton ordinateur ne suit pas, tout le texte arrive quand tu arrêtes de parler. Il faut un Mac à puce Apple, ou un processeur Intel ou AMD avec AVX2, présent sur la plupart depuis 2013. Le modèle est [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), de NVIDIA, et le moteur [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### L'adapter à tes goûts
 
 - **Le raccourci** se change dans Réglages → Général, ou depuis l'icône de DBB. Tu peux enregistrer la combinaison de ton choix.
@@ -195,8 +209,9 @@ Une clé d'API se paie à l'usage, à part des abonnements à Claude ou à ChatG
 | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | enregistrer et fermer |
 | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | passer de l'écriture à l'aperçu |
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>M</kbd> | dicter un message à l'IA, ou arrêter la dictée |
 | <kbd>Entrée</kbd>, dans la conversation | envoyer le message (<kbd>Maj</kbd> + <kbd>Entrée</kbd> pour aller à la ligne) |
-| <kbd>Échap</kbd> | fermer la conversation, puis la fiche |
+| <kbd>Échap</kbd> | arrêter la dictée, puis fermer la conversation, puis la fiche |
 
 ## Synchroniser tes ordinateurs
 
@@ -232,6 +247,7 @@ Voici tout ce que DBB envoie sur internet :
 | --- | --- | --- |
 | il cherche une mise à jour | rien de tes fiches | GitHub |
 | tu écris à une IA en ligne | la fiche ouverte, tes types de fiche, la conversation et les fichiers que tu y joins. Pour une nouvelle fiche, aussi un aperçu des 5 fiches les plus proches, pour voir si elle existe déjà | l'IA que tu as choisie |
+| tu actives la dictée | rien de tes fiches, ni ta voix : DBB télécharge son modèle, une seule fois | Hugging Face |
 | tu te connectes à un serveur DBB | tes fiches, tes favoris et tes fichiers joints | ton serveur |
 
 DBB n'envoie aucune statistique d'usage.
@@ -239,6 +255,7 @@ DBB n'envoie aucune statistique d'usage.
 ## En cas de souci
 
 - **macOS demande l'accès au trousseau après une mise à jour.** Choisis « Toujours autoriser ». DBB n'a pas de certificat Apple, donc macOS voit chaque version comme une nouvelle app.
+- **macOS redemande l'accès au micro après une mise à jour.** C'est pour la même raison : autorise-le de nouveau.
 - **macOS demande si DBB peut contrôler Terminal.** C'est pour le bouton « Terminal », la première fois seulement.
 - **Le raccourci ne répond pas sous Linux.** Avec Wayland, certains bureaux bloquent les raccourcis des apps. Dans les réglages de ton bureau, crée un raccourci qui lance `dbb` : si l'app tourne déjà, elle ouvre la barre de recherche. `dbb --new` ouvre une nouvelle fiche, et `dbb --settings` les Réglages.
 - **Il n'y a pas de flou sous Linux.** Il appartient au bureau (GNOME, KDE…), une app ne peut pas l'activer elle-même.

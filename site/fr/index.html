@@ -396,8 +396,9 @@
         <header class="section-head">
           <h2 id="ia-titre">L’IA écrit, <mark>tu décides.</mark></h2>
           <p>
-            Donne-lui une erreur, des notes en vrac ou une consigne. Elle complète la fiche, et ses
-            ajouts restent surlignés jusqu’à ce que tu les gardes ou les annules.
+            Donne-lui une erreur, des notes en vrac ou une consigne, au clavier ou de vive voix. Elle
+            complète la fiche, et ses ajouts restent surlignés jusqu’à ce que tu les gardes ou les
+            annules.
           </p>
         </header>
 
@@ -536,6 +537,13 @@
               <td data-label="À qui">L’IA que tu as choisie</td>
             </tr>
             <tr>
+              <th scope="row">Tu actives la dictée</th>
+              <td data-label="Quoi">
+                Rien de tes fiches, ni ta voix&nbsp;: DBB télécharge son modèle, une seule fois
+              </td>
+              <td data-label="À qui">Hugging Face</td>
+            </tr>
+            <tr>
               <th scope="row">Tu synchronises tes ordinateurs</th>
               <td data-label="Quoi">Tes fiches, tes favoris et tes fichiers joints</td>
               <td data-label="À qui">Ton propre serveur</td>
@@ -550,6 +558,33 @@
         </header>
 
         <ul class="tiles">
+          <li class="wide">
+            <div class="field pale tile-view" aria-hidden="true">
+              <div class="app dictation">
+                <p>Mon site affiche une erreur 502 depuis ce matin, alors que le serveur <i>répond</i></p>
+                <div class="dictation-bar">
+                  <svg class="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                  <svg class="wave" viewBox="0 0 336 34" preserveAspectRatio="xMaxYMid slice">
+                    <path
+                      d="M2 17v0M8.5 17v0M15 15.1v3.7M21.5 5.4v23.2M28 13.9v6.3M34.5 10.5v13M41 8.8v16.3M47.5 5.2v23.5M54 9.9v14.3M60.5 11.9v10.1M67 7v20M73.5 7.5v18.9M80 7v20M86.5 6.9v20.3M93 15.6v2.8M99.5 9.4v15.3M106 17v0M112.5 8.6v16.9M119 6.2v21.6M125.5 5.9v22.2M132 6.7v20.6M138.5 11.6v10.8M145 10.7v12.6M151.5 12.3v9.4M158 17v0M164.5 17v0M171 17v0M177.5 17v0M184 11.6v10.8M190.5 7.7v18.6M197 12v10M203.5 6v22M210 6.1v21.9M216.5 11.5v11M223 9.5v14.9M229.5 12.4v9.3M236 14.9v4.2M242.5 10.2v13.5M249 8.7v16.6M255.5 12.4v9.1M262 12.4v9.2M268.5 10.3v13.4M275 13.7v6.6M281.5 11.3v11.4M288 13.5v7.1M294.5 5.3v23.3M301 12.9v8.2M307.5 8.9v16.1M314 14.1v5.8M320.5 10.4v13.2M327 11.3v11.5M333.5 8.8v16.5"
+                    />
+                  </svg>
+                  <span class="dictation-stop"
+                    ><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" /></svg
+                  ></span>
+                  <span class="composer-send"
+                    ><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+            <h3>Écrire ce que tu dis</h3>
+            <p>
+              Parle à l’IA au lieu de taper&nbsp;: le texte s’écrit pendant que tu parles, dans dix
+              langues. Ta voix ne quitte pas ton ordinateur, et c’est gratuit.
+              <a href="installer.html#dictee">Activer la dictée</a>
+            </p>
+          </li>
           <li>
             <div class="field pale tile-view" aria-hidden="true">
               <div class="app sheet terminal">
@@ -664,10 +699,10 @@
               <a
                 class="button"
                 data-asset=".dmg"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
                 >Télécharger pour Mac</a
               >
-              <p class="file"><span data-file=".dmg">DBB_1.0.2_universal.dmg · 11&nbsp;Mo</span></p>
+              <p class="file"><span data-file=".dmg">DBB_1.0.3_universal.dmg · 18&nbsp;Mo</span></p>
             </div>
             <ol>
               <li>Ouvre le fichier et glisse DBB dans Applications.</li>
@@ -694,11 +729,11 @@
               <a
                 class="button"
                 data-asset="-setup.exe"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
                 >Télécharger pour Windows</a
               >
               <p class="file">
-                <span data-file="-setup.exe">DBB_1.0.2_x64-setup.exe · 4,9&nbsp;Mo</span>
+                <span data-file="-setup.exe">DBB_1.0.3_x64-setup.exe · 6,8&nbsp;Mo</span>
               </p>
             </div>
             <ol>
@@ -718,16 +753,16 @@
               <a
                 class="button"
                 data-asset=".AppImage"
-                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
+                href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
                 >Télécharger pour Linux</a
               >
               <p class="file">
-                <span data-file=".AppImage">DBB_1.0.2_amd64.AppImage · 86&nbsp;Mo</span>
+                <span data-file=".AppImage">DBB_1.0.3_amd64.AppImage · 88&nbsp;Mo</span>
               </p>
               <p class="file">
                 <a
                   data-asset=".deb"
-                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
+                  href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
                   >Le .deb</a
                 >
                 pour Debian et Ubuntu

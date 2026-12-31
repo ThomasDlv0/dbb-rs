@@ -141,6 +141,7 @@
           <a href="#first-note">Your first note</a>
           <a href="#settings">Set up DBB</a>
           <a href="#ai">Connect an AI</a>
+          <a href="#dictation">Dictate your messages</a>
           <a href="#shortcuts">Keyboard shortcuts</a>
           <p>Day to day</p>
           <a href="#updates">Update</a>
@@ -173,8 +174,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
-                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
+                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -185,8 +186,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
-                    >DBB_1.0.2_x64-setup.exe · 4.9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
+                    >DBB_1.0.3_x64-setup.exe · 6.8&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -197,8 +198,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
-                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
+                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -211,8 +212,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
-                    >DBB_1.0.2_amd64.deb · 7.5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
+                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -270,6 +271,10 @@
               <b>Control of Terminal</b>, the first time you click the “Terminal” button of a
               command. Accept: that’s what lets DBB type it in your window.
             </li>
+            <li>
+              <b>The microphone</b>, the first time you dictate. The question comes back after each
+              update, for the same reason as the keychain.
+            </li>
           </ul>
           <p>
             On macOS 12 or earlier, the <b>Open Anyway</b> button is in <b>System Preferences</b> →
@@ -310,7 +315,7 @@
               In a terminal <button type="button" class="copy-button" data-copy>Copy</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -331,7 +336,7 @@ chmod +x ~/Applications/DBB.AppImage
               In a terminal <button type="button" class="copy-button" data-copy>Copy</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB appears in your applications, and the <code>dbb</code> command starts it. With this
@@ -488,6 +493,47 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
           </div>
         </section>
 
+        <section id="dictation">
+          <h2>Dictate your messages</h2>
+          <p>
+            In the conversation with the AI, a microphone writes what you say as you speak. Everything
+            happens on your computer: your voice never leaves it, and it’s free.
+          </p>
+          <ol class="walk">
+            <li>
+              In the <b>AI assistant</b> tab, turn on <b>Dictate with the microphone</b>. DBB downloads
+              a 485&nbsp;MB model, only once.
+            </li>
+            <li>
+              Open a note, then the conversation with the AI, and click the microphone. The first time,
+              your computer may ask whether DBB can use it: accept.
+            </li>
+            <li>Speak. Click the square to stop and read it over, or send it right away.</li>
+          </ol>
+          <p>Nothing goes out until you send the message: you can correct it first.</p>
+          <dl class="terms">
+            <dt>Choose the language you speak</dt>
+            <dd>
+              It’s the same as DBB’s to begin with. You can pick another of the ten in the same place.
+            </dd>
+            <dt>If your computer can’t keep up</dt>
+            <dd>DBB tells you, and the whole text comes when you stop speaking.</dd>
+            <dt>If the switch stays grayed out</dt>
+            <dd>
+              Your processor isn’t enough: dictation needs a Mac with Apple silicon, or an Intel or AMD
+              processor with AVX2, found in most of them since 2013.
+            </dd>
+            <dt>Get the space back</dt>
+            <dd>Turn dictation off, then click <b>Remove</b>: the model is deleted.</dd>
+          </dl>
+          <p>
+            The model is
+            <a href="https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b">Nemotron</a>, by
+            NVIDIA, and the engine
+            <a href="https://github.com/handy-computer/transcribe.cpp">transcribe.cpp</a>.
+          </p>
+        </section>
+
         <section id="shortcuts">
           <h2>Keyboard shortcuts</h2>
           <p><kbd>⌘</kbd> on Mac, <kbd>Ctrl</kbd> on Windows and Linux.</p>
@@ -560,8 +606,12 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
                 <td>open or close the conversation with the AI</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td>
+                <td>dictate a message to the AI, or stop dictating</td>
+              </tr>
+              <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>close the conversation, then the note</td>
+                <td>stop dictating, then close the conversation, then the note</td>
               </tr>
             </tbody>
           </table>
@@ -655,6 +705,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
             delete them too, remove the <code>io.github.thomasdlv0.dbb</code> folder shown
             <a href="#back-up">above</a>. This can’t be undone.
           </p>
+          <p>
+            If you had turned dictation on, remove its model first, in the <b>AI assistant</b> tab: it
+            takes up 485&nbsp;MB.
+          </p>
           <p>On Mac, your keys stay in the keychain. This command deletes them:</p>
           <div class="code-block">
             <div class="code-head">
@@ -682,6 +736,15 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
               <p>
                 That’s normal: DBB has no Apple certificate, so macOS takes each version for a new
                 app. Choose <b>Always Allow</b>.
+              </p>
+            </details>
+            <details>
+              <summary>Dictation doesn’t hear anything</summary>
+              <p>
+                Check that DBB is allowed to use the microphone. On Mac, it’s in <b>System Settings</b>
+                → <b>Privacy &amp; Security</b> → <b>Microphone</b>. On Windows, in <b>Settings</b> →
+                <b>Privacy &amp; security</b> → <b>Microphone</b>. Check which microphone is chosen in
+                the sound settings, too.
               </p>
             </details>
             <details>

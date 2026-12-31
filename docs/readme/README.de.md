@@ -48,7 +48,7 @@ DBB bewahrt auf, was du am Ende doch immer wieder suchst: einen Befehl, ein Prob
 Drück <kbd>⌥ Leertaste</kbd> (<kbd>Alt+Leertaste</kbd> unter Windows und Linux): Eine Suchleiste öffnet sich über dem Programm, in dem du gerade bist. Tipp ein paar Buchstaben, die Notiz erscheint, und <kbd>Eingabe</kbd> kopiert den Befehl.
 
 - **Deine Notizen bleiben bei dir.** Sie liegen auf deinem Computer, und DBB funktioniert ohne Internet und ohne Konto.
-- **Eine KI kann sie mit dir schreiben**, online oder direkt auf deinem Computer. Das ist optional.
+- **Eine KI kann sie mit dir schreiben**, online oder direkt auf deinem Computer. Du kannst ihr schreiben oder mit ihr sprechen. Das ist optional.
 - **Deine Computer können dieselben Notizen haben**, mit einem eigenen Server. Auch das ist optional.
 
 ## DBB in Bildern
@@ -71,13 +71,19 @@ Drück <kbd>⌥ Leertaste</kbd> (<kbd>Alt+Leertaste</kbd> unter Windows und Linu
 
 <kbd>⌘ J</kbd> öffnet die Unterhaltung mit der KI. Gib ihr einen Fehler, rohe Notizen oder eine Anweisung: Sie ändert die Notiz, und was sie geschrieben hat, bleibt hervorgehoben, bis du es behältst oder rückgängig machst.
 
+### Sprechen, statt zu tippen
+
+![Die Diktierfunktion von DBB: ein Klick auf das Mikrofon, der Satz schreibt sich beim Sprechen, dann geht er an die KI, die der Notiz eine Prüfung hinzufügt](../demos/en/dictation.gif)
+
+Klick auf das Mikrofon, sprich, schick ab. Der Text entsteht auf deinem Computer, und deine Stimme verlässt ihn nie.
+
 ### DBB nach deinem Geschmack einrichten
 
 ![Die Einstellungen von DBB: Die Art „Course note“ wird zu „Study sheet“, danach zeigt die Suche den neuen Namen](../demos/en/settings.gif)
 
 Benenne die Arten von Notizen um: Hier wird aus „Course note“ „Study sheet“, und die Suche zieht mit. Ab macOS 26 lässt sich auch das Glas der Fenster einstellen, milchig oder klar.
 
-<sub>Die Demos laufen in der echten Oberfläche der App, auf Englisch und mit Beispielnotizen. Das Tippen ist beschleunigt, und die Antwort der KI ist ein Beispiel.</sub>
+<sub>Die Demos laufen in der echten Oberfläche der App, auf Englisch und mit Beispielnotizen. Das Tippen ist beschleunigt, und die Antworten der KI sind Beispiele. Die Diktierfunktion läuft in ihrer echten Geschwindigkeit, mit einer synthetischen Stimme.</sub>
 
 ## DBB installieren
 
@@ -156,6 +162,14 @@ Wähle deine KI unter Einstellungen → KI-Assistent:
 
 Ein API-Schlüssel wird nach Verbrauch abgerechnet, getrennt von den Abos von Claude oder ChatGPT. DBB zeigt den geschätzten Preis einer Nachricht, dann den echten Preis unter jeder Antwort.
 
+### Deine Nachrichten diktieren
+
+In der Unterhaltung mit der KI schreibt ein Mikrofon mit, was du sagst, während du sprichst. Alles passiert auf deinem Computer: Deine Stimme verlässt ihn nie, und es ist kostenlos.
+
+Schalte es unter Einstellungen → KI-Assistent → Diktierfunktion ein. DBB lädt ein 485 MB großes Modell herunter, nur ein einziges Mal. Du wählst unter den zehn Sprachen die, die du sprichst, und nichts geht raus, bevor du die Nachricht abschickst.
+
+Wenn dein Computer nicht mitkommt, erscheint der ganze Text, sobald du aufhörst zu sprechen. Du brauchst einen Mac mit Apple-Chip oder einen Intel- oder AMD-Prozessor mit AVX2, das die meisten seit 2013 haben. Das Modell ist [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b) von NVIDIA, die Engine [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### An deinen Geschmack anpassen
 
 - **Das Tastenkürzel** änderst du unter Einstellungen → Allgemein oder über das Symbol von DBB. Du kannst jede Kombination aufnehmen, die du möchtest.
@@ -197,8 +211,9 @@ Ein API-Schlüssel wird nach Verbrauch abgerechnet, getrennt von den Abos von Cl
 | <kbd>⌘/Strg</kbd> + <kbd>Eingabe</kbd> | speichern und schließen |
 | <kbd>⌘/Strg</kbd> + <kbd>P</kbd> | zwischen Schreiben und Vorschau wechseln |
 | <kbd>⌘/Strg</kbd> + <kbd>J</kbd> | die Unterhaltung mit der KI öffnen oder schließen |
+| <kbd>⌘/Strg</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | eine Nachricht an die KI diktieren, oder das Diktat beenden |
 | <kbd>Eingabe</kbd>, in der Unterhaltung | die Nachricht senden (<kbd>Umschalt</kbd> + <kbd>Eingabe</kbd> für eine neue Zeile) |
-| <kbd>Esc</kbd> | die Unterhaltung schließen, dann die Notiz |
+| <kbd>Esc</kbd> | das Diktat beenden, dann die Unterhaltung schließen, dann die Notiz |
 
 ## Deine Computer synchronisieren
 
@@ -234,6 +249,7 @@ Das ist alles, was DBB über das Internet sendet:
 | --- | --- | --- |
 | es sucht nach einem Update | nichts aus deinen Notizen | GitHub |
 | du schreibst einer Online-KI | die geöffnete Notiz, deine Arten von Notizen, die Unterhaltung und die Dateien, die du anhängst. Bei einer neuen Notiz auch Auszüge aus den 5 ähnlichsten Notizen, um zu sehen, ob es sie schon gibt | die KI deiner Wahl |
+| du schaltest die Diktierfunktion ein | nichts aus deinen Notizen und auch nicht deine Stimme: DBB lädt sein Modell herunter, nur ein einziges Mal | Hugging Face |
 | du meldest dich bei einem DBB-Server an | deine Notizen, deine Favoriten und deine angehängten Dateien | dein Server |
 
 DBB sendet keine Nutzungsstatistiken.
@@ -241,6 +257,7 @@ DBB sendet keine Nutzungsstatistiken.
 ## Wenn etwas nicht klappt
 
 - **macOS fragt nach einem Update nach dem Zugriff auf den Schlüsselbund.** Wähle „Immer erlauben“. DBB hat kein Apple-Zertifikat, deshalb sieht macOS in jeder Version ein neues Programm.
+- **macOS fragt nach einem Update wieder nach dem Mikrofon.** Das hat denselben Grund: Erlaube es noch einmal.
 - **macOS fragt, ob DBB das Terminal steuern darf.** Das ist für die Schaltfläche „Terminal“, nur beim ersten Mal.
 - **Das Tastenkürzel reagiert unter Linux nicht.** Mit Wayland blockieren manche Desktops die Tastenkürzel von Programmen. Leg in den Einstellungen deines Desktops ein Tastenkürzel an, das `dbb` startet: Wenn die App schon läuft, öffnet es die Suchleiste. `dbb --new` öffnet eine neue Notiz und `dbb --settings` die Einstellungen.
 - **Unter Linux gibt es keine Unschärfe.** Sie ist Sache des Desktops (GNOME, KDE…), ein Programm kann sie nicht selbst einschalten.

@@ -48,7 +48,7 @@ DBB przechowuje to, czego i tak zawsze szukasz od nowa: polecenie, problem i jeg
 Naciśnij <kbd>⌥ Spacja</kbd> (<kbd>Alt+Spacja</kbd> w Windows i Linuksie): nad aplikacją, w której jesteś, otworzy się pasek wyszukiwania. Wpisz kilka liter, notatka się pojawi, a <kbd>Enter</kbd> skopiuje polecenie.
 
 - **Twoje notatki zostają u ciebie.** Są na twoim komputerze, a DBB działa bez internetu i bez konta.
-- **AI może pisać je razem z tobą**, online albo prosto na twoim komputerze. To opcja.
+- **AI może pisać je razem z tobą**, online albo prosto na twoim komputerze. Możesz do niego pisać albo mówić. To opcja.
 - **Twoje komputery mogą mieć te same notatki**, dzięki twojemu własnemu serwerowi. To też opcja.
 
 ## DBB w obrazach
@@ -71,13 +71,19 @@ Naciśnij <kbd>⌥ Spacja</kbd> (<kbd>Alt+Spacja</kbd> w Windows i Linuksie): na
 
 <kbd>⌘ J</kbd> otwiera rozmowę z AI. Podaj błąd, surowe notatki lub instrukcję: AI zmieni notatkę, a to, co napisze, pozostanie wyróżnione, dopóki tego nie zachowasz lub nie cofniesz.
 
+### Mów zamiast pisać
+
+![Dyktowanie w DBB: kliknięcie mikrofonu, zdanie powstaje w trakcie mówienia, a potem trafia do AI, które dodaje do notatki sposób sprawdzenia](../demos/en/dictation.gif)
+
+Kliknij mikrofon, mów, wyślij. Tekst powstaje na twoim komputerze, a twój głos nigdy go nie opuszcza.
+
 ### Ustaw DBB po swojemu
 
 ![Ustawienia DBB: typ „Course note” zmienia się w „Study sheet”, a wyszukiwanie pokazuje nową nazwę](../demos/en/settings.gif)
 
 Zmień nazwy typów notatek: tutaj „Course note” staje się „Study sheet”, a wyszukiwanie to uwzględnia. Od macOS 26 można też dostosować szkło okien, matowe lub przejrzyste.
 
-<sub>Dema działają na prawdziwym interfejsie aplikacji, po angielsku i z przykładowymi notatkami. Pisanie jest przyspieszone, a odpowiedź AI jest przykładem.</sub>
+<sub>Dema działają na prawdziwym interfejsie aplikacji, po angielsku i z przykładowymi notatkami. Pisanie jest przyspieszone, a odpowiedzi AI są przykładami. Dyktowanie ma prawdziwe tempo, z głosem syntetycznym.</sub>
 
 ## Zainstaluj DBB
 
@@ -156,6 +162,14 @@ Wybierz swoje AI w Ustawieniach → Asystent AI:
 
 Klucz API jest rozliczany według użycia, osobno od subskrypcji Claude czy ChatGPT. DBB pokazuje szacowaną cenę wiadomości, a potem prawdziwą cenę pod każdą odpowiedzią.
 
+### Dyktuj wiadomości
+
+W rozmowie z AI mikrofon zapisuje to, co mówisz, na bieżąco. Wszystko dzieje się na twoim komputerze: twój głos nigdy go nie opuszcza i nic to nie kosztuje.
+
+Włącz go w Ustawieniach → Asystent AI → Dyktowanie. DBB pobierze model o rozmiarze 485 MB, tylko raz. Wybierasz jeden z dziesięciu języków, w którym mówisz, i nic nie zostanie wysłane, dopóki nie wyślesz wiadomości.
+
+Jeśli komputer nie nadąża, cały tekst pojawia się, gdy skończysz mówić. Potrzebny jest Mac z układem Apple albo procesor Intel lub AMD z AVX2, które ma większość modeli od 2013 roku. Model to [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b) firmy NVIDIA, a silnik to [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### Dopasuj go do siebie
 
 - **Skrót** zmienisz w Ustawieniach → Ogólne albo z ikony DBB. Możesz zapisać dowolną kombinację.
@@ -197,8 +211,9 @@ Klucz API jest rozliczany według użycia, osobno od subskrypcji Claude czy Chat
 | <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | zapisz i zamknij |
 | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | przełącz między pisaniem a podglądem |
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | otwórz lub zamknij rozmowę z AI |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | podyktuj wiadomość do AI albo zakończ dyktowanie |
 | <kbd>Enter</kbd>, w rozmowie | wyślij wiadomość (<kbd>Shift</kbd> + <kbd>Enter</kbd> — nowy wiersz) |
-| <kbd>Esc</kbd> | zamknij rozmowę, potem notatkę |
+| <kbd>Esc</kbd> | zakończ dyktowanie, potem zamknij rozmowę, potem notatkę |
 
 ## Synchronizuj swoje komputery
 
@@ -234,6 +249,7 @@ Oto wszystko, co DBB wysyła przez internet:
 | --- | --- | --- |
 | szuka aktualizacji | nic z twoich notatek | GitHub |
 | piszesz do AI online | otwarta notatka, twoje typy notatek, rozmowa i pliki, które dołączasz. Przy nowej notatce także fragmenty 5 najbardziej podobnych, aby sprawdzić, czy już istnieje | wybrane przez ciebie AI |
+| włączasz dyktowanie | nic z twoich notatek ani twojego głosu: DBB pobiera swój model, tylko raz | Hugging Face |
 | logujesz się na serwerze DBB | twoje notatki, ulubione i dołączone pliki | twój serwer |
 
 DBB nie wysyła żadnych statystyk użycia.
@@ -241,6 +257,7 @@ DBB nie wysyła żadnych statystyk użycia.
 ## Jeśli coś nie działa
 
 - **Po aktualizacji macOS prosi o dostęp do pęku kluczy.** Wybierz „Zawsze pozwalaj”. DBB nie ma certyfikatu Apple, więc macOS widzi każdą wersję jako nową aplikację.
+- **macOS po aktualizacji znów prosi o mikrofon.** Powód jest ten sam: zezwól na niego ponownie.
 - **macOS pyta, czy DBB może sterować Terminalem.** To dla przycisku „Terminal”, tylko za pierwszym razem.
 - **Skrót nie działa w Linuksie.** Przy Waylandzie niektóre środowiska graficzne blokują skróty aplikacji. W ustawieniach środowiska utwórz skrót uruchamiający `dbb`: jeśli aplikacja już działa, otworzy pasek wyszukiwania. `dbb --new` otwiera nową notatkę, a `dbb --settings` ustawienia.
 - **W Linuksie nie ma rozmycia.** Zależy ono od środowiska graficznego (GNOME, KDE…): aplikacja nie może włączyć go sama.

@@ -48,7 +48,7 @@ DBB guarda lo que siempre acabas buscando otra vez: un comando, un problema y su
 Pulsa <kbd>⌥ Espacio</kbd> (<kbd>Alt+Espacio</kbd> en Windows y Linux): se abre una barra de búsqueda encima de la aplicación en la que estás. Escribe unas letras, aparece la nota, e <kbd>Intro</kbd> copia el comando.
 
 - **Tus notas se quedan contigo.** Están en tu ordenador, y DBB funciona sin internet y sin cuenta.
-- **Una IA puede escribirlas contigo**, en línea o directamente en tu ordenador. Es opcional.
+- **Una IA puede escribirlas contigo**, en línea o directamente en tu ordenador. Puedes escribirle o hablarle. Es opcional.
 - **Tus ordenadores pueden compartir las mismas notas**, con un servidor propio. También es opcional.
 
 ## DBB en imágenes
@@ -71,13 +71,19 @@ Pulsa <kbd>⌥ Espacio</kbd> (<kbd>Alt+Espacio</kbd> en Windows y Linux): se abr
 
 <kbd>⌘ J</kbd> abre la conversación con la IA. Dale un error, unos apuntes sin ordenar o una instrucción: modifica la nota, y lo que ha escrito queda resaltado hasta que lo conservas o lo deshaces.
 
+### Hablar en vez de teclear
+
+![El dictado de DBB: un clic en el micrófono, la frase se escribe mientras hablas y luego va a la IA, que añade una comprobación a la nota](../demos/en/dictation.gif)
+
+Haz clic en el micrófono, habla y envía. El texto se escribe en tu ordenador, y tu voz no sale de él.
+
 ### Ajustar DBB a tu manera
 
 ![Los ajustes de DBB: el tipo “Course note” pasa a ser “Study sheet”, y la búsqueda muestra el nuevo nombre](../demos/en/settings.gif)
 
 Cambia el nombre de los tipos de notas: aquí, “Course note” pasa a ser “Study sheet”, y la búsqueda lo sigue. En macOS 26 y posteriores también se puede ajustar el cristal de las ventanas, esmerilado o transparente.
 
-<sub>Las demos usan la interfaz real de la aplicación, en inglés y con notas de ejemplo. La escritura está acelerada, y la respuesta de la IA es un ejemplo.</sub>
+<sub>Las demos usan la interfaz real de la aplicación, en inglés y con notas de ejemplo. La escritura está acelerada, y las respuestas de la IA son ejemplos. El dictado va a su velocidad real, con una voz sintética.</sub>
 
 ## Instalar DBB
 
@@ -156,6 +162,14 @@ Elige tu IA en Ajustes → Asistente de IA:
 
 Una clave de API se paga según el uso, aparte de las suscripciones de Claude o ChatGPT. DBB muestra el precio estimado de un mensaje y después el precio real debajo de cada respuesta.
 
+### Dictar tus mensajes
+
+En la conversación con la IA, un micrófono escribe lo que dices mientras hablas. Todo ocurre en tu ordenador: tu voz no sale de él, y es gratis.
+
+Actívalo en Ajustes → Asistente de IA → Dictado. DBB descarga un modelo de 485 MB, una sola vez. Eliges el idioma que hablas, entre los diez, y nada sale hasta que envías el mensaje.
+
+Si tu ordenador no puede seguirte, todo el texto llega cuando dejas de hablar. Hace falta un Mac con chip de Apple, o un procesador Intel o AMD con AVX2, presente en la mayoría desde 2013. El modelo es [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), de NVIDIA, y el motor, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### Adaptarlo a tu gusto
 
 - **El atajo** se cambia en Ajustes → General, o desde el icono de DBB. Puedes grabar la combinación que quieras.
@@ -197,8 +211,9 @@ Una clave de API se paga según el uso, aparte de las suscripciones de Claude o 
 | <kbd>⌘/Ctrl</kbd> + <kbd>Intro</kbd> | guardar y cerrar |
 | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | pasar de la escritura a la vista previa |
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | abrir o cerrar la conversación con la IA |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | dictar un mensaje a la IA, o terminar el dictado |
 | <kbd>Intro</kbd>, en la conversación | enviar el mensaje (<kbd>Mayús</kbd> + <kbd>Intro</kbd> para una nueva línea) |
-| <kbd>Esc</kbd> | cerrar la conversación, luego la nota |
+| <kbd>Esc</kbd> | terminar el dictado, luego cerrar la conversación, luego la nota |
 
 ## Sincronizar tus ordenadores
 
@@ -234,6 +249,7 @@ Esto es todo lo que DBB envía por internet:
 | --- | --- | --- |
 | busca una actualización | nada de tus notas | GitHub |
 | escribes a una IA en línea | la nota abierta, tus tipos de notas, la conversación y los archivos que le adjuntas. Para una nota nueva, también extractos de las 5 notas más parecidas, para ver si ya existe | la IA que has elegido |
+| activas el dictado | nada de tus notas, ni tu voz: DBB descarga su modelo, una sola vez | Hugging Face |
 | inicias sesión en un servidor DBB | tus notas, tus favoritos y tus archivos adjuntos | tu servidor |
 
 DBB no envía ninguna estadística de uso.
@@ -241,6 +257,7 @@ DBB no envía ninguna estadística de uso.
 ## Si algo falla
 
 - **macOS pide acceso al llavero después de una actualización.** Elige “Permitir siempre”. DBB no tiene certificado de Apple, así que macOS ve cada versión como una aplicación nueva.
+- **macOS vuelve a pedir el micrófono después de una actualización.** Es por el mismo motivo: autorízalo de nuevo.
 - **macOS pregunta si DBB puede controlar Terminal.** Es para el botón “Terminal”, solo la primera vez.
 - **El atajo no responde en Linux.** Con Wayland, algunos escritorios bloquean los atajos de las aplicaciones. En los ajustes de tu escritorio, crea un atajo que ejecute `dbb`: si la aplicación ya está abierta, muestra la barra de búsqueda. `dbb --new` abre una nota nueva, y `dbb --settings`, los ajustes.
 - **No hay desenfoque en Linux.** Depende del escritorio (GNOME, KDE…): una aplicación no puede activarlo por sí sola.

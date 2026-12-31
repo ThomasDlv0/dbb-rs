@@ -143,6 +143,7 @@
           <a href="#first-note">Je eerste notitie</a>
           <a href="#settings">DBB instellen</a>
           <a href="#ai">Een AI koppelen</a>
+          <a href="#dictation">Je berichten dicteren</a>
           <a href="#shortcuts">Sneltoetsen</a>
           <p>Dagelijks gebruik</p>
           <a href="#updates">Bijwerken</a>
@@ -176,8 +177,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
-                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
+                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -188,8 +189,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
-                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
+                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -202,8 +203,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
-                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
+                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -216,8 +217,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
-                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
+                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -275,6 +276,10 @@
               <b>Besturing van Terminal</b>, de eerste keer dat je op de knop “Terminal” van een
               commando klikt. Sta het toe: zo kan DBB het in je venster typen.
             </li>
+            <li>
+              <b>De microfoon</b>, de eerste keer dat je dicteert. De vraag komt na elke update
+              terug, om dezelfde reden als bij de sleutelhanger.
+            </li>
           </ul>
           <p>
             Op macOS 12 of ouder staat de knop <b>Open toch</b> in <b>Systeemvoorkeuren</b> →
@@ -317,7 +322,7 @@
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -338,7 +343,7 @@ chmod +x ~/Applications/DBB.AppImage
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB verschijnt bij je toepassingen, en het commando <code>dbb</code> start het. Met dit
@@ -498,6 +503,50 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
           </div>
         </section>
 
+        <section id="dictation">
+          <h2>Je berichten dicteren</h2>
+          <p>
+            In het gesprek met de AI schrijft een microfoon op wat je zegt terwijl je spreekt. Alles
+            gebeurt op je computer: je stem verlaat die nooit, en het is gratis.
+          </p>
+          <ol class="walk">
+            <li>
+              Zet in het tabblad <b>AI-assistent</b> de optie <b>Dicteren met de microfoon</b> aan.
+              DBB downloadt een model van 485&nbsp;MB, maar één keer.
+            </li>
+            <li>
+              Open een notitie, dan het gesprek met de AI, en klik op de microfoon. De eerste keer
+              kan je computer vragen of DBB die mag gebruiken: ga akkoord.
+            </li>
+            <li>Spreek. Klik op het vierkant om te stoppen en na te lezen, of verstuur meteen.</li>
+          </ol>
+          <p>Er gaat niets weg tot je het bericht verstuurt: je kunt het eerst verbeteren.</p>
+          <dl class="terms">
+            <dt>De taal kiezen die je spreekt</dt>
+            <dd>
+              In het begin is dat die van DBB. Op dezelfde plek kun je een andere van de tien
+              kiezen.
+            </dd>
+            <dt>Als je computer je niet kan bijhouden</dt>
+            <dd>DBB zegt het je, en de hele tekst komt als je stopt met spreken.</dd>
+            <dt>Als de schakelaar grijs blijft</dt>
+            <dd>
+              Je processor is niet genoeg: de dicteerfunctie heeft een Mac met Apple-chip nodig, of
+              een Intel- of AMD-processor met AVX2, dat de meeste sinds 2013 hebben.
+            </dd>
+            <dt>De ruimte terugkrijgen</dt>
+            <dd>
+              Zet de dicteerfunctie uit en klik op <b>Verwijderen</b>: het model wordt gewist.
+            </dd>
+          </dl>
+          <p>
+            Het model is
+            <a href="https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b">Nemotron</a> van
+            NVIDIA, en de engine is
+            <a href="https://github.com/handy-computer/transcribe.cpp">transcribe.cpp</a>.
+          </p>
+        </section>
+
         <section id="shortcuts">
           <h2>Sneltoetsen</h2>
           <p><kbd>⌘</kbd> op de Mac, <kbd>Ctrl</kbd> op Windows en Linux.</p>
@@ -570,8 +619,12 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
                 <td>het gesprek met de AI openen of sluiten</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td>
+                <td>een bericht aan de AI dicteren, of stoppen met dicteren</td>
+              </tr>
+              <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>het gesprek sluiten, dan de notitie</td>
+                <td>stoppen met dicteren, dan het gesprek sluiten, dan de notitie</td>
               </tr>
             </tbody>
           </table>
@@ -671,6 +724,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
             terug. Wil je ze ook verwijderen, wis dan de map <code>io.github.thomasdlv0.dbb</code>
             die <a href="#back-up">hierboven</a> staat. Dit kan niet ongedaan worden gemaakt.
           </p>
+          <p>
+            Had je de dicteerfunctie aangezet, verwijder dan eerst het model, in het tabblad
+            <b>AI-assistent</b>: het neemt 485&nbsp;MB in.
+          </p>
           <p>Op de Mac blijven je sleutels in de sleutelhanger. Dit commando verwijdert ze:</p>
           <div class="code-block">
             <div class="code-head">
@@ -698,6 +755,15 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
               <p>
                 Dat is normaal: DBB heeft geen Apple-certificaat, dus macOS houdt elke versie voor
                 een nieuwe app. Kies <b>Sta altijd toe</b>.
+              </p>
+            </details>
+            <details>
+              <summary>De dicteerfunctie hoort niets</summary>
+              <p>
+                Controleer of DBB de microfoon mag gebruiken. Op de Mac staat dat in
+                <b>Systeeminstellingen</b> → <b>Privacy en beveiliging</b> → <b>Microfoon</b>. In
+                Windows in <b>Instellingen</b> → <b>Privacy en beveiliging</b> → <b>Microfoon</b>.
+                Kijk ook welke microfoon gekozen is in de geluidsinstellingen.
               </p>
             </details>
             <details>

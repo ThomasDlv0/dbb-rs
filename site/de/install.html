@@ -145,6 +145,7 @@
           <a href="#first-note">Deine erste Notiz</a>
           <a href="#settings">DBB einrichten</a>
           <a href="#ai">Eine KI verbinden</a>
+          <a href="#dictation">Deine Nachrichten diktieren</a>
           <a href="#shortcuts">Tastenkürzel</a>
           <p>Im Alltag</p>
           <a href="#updates">Aktualisieren</a>
@@ -177,8 +178,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
-                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
+                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -189,8 +190,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
-                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
+                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -201,8 +202,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
-                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
+                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -215,8 +216,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
-                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
+                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -275,6 +276,10 @@
               <b>Steuerung des Terminals</b>, wenn du zum ersten Mal auf die Schaltfläche „Terminal“
               eines Befehls klickst. Stimm zu: Nur so kann DBB ihn in dein Fenster schreiben.
             </li>
+            <li>
+              <b>Das Mikrofon</b>, wenn du zum ersten Mal diktierst. Die Frage kommt nach jedem
+              Update wieder, aus demselben Grund wie beim Schlüsselbund.
+            </li>
           </ul>
           <p>
             Unter macOS 12 oder älter ist die Schaltfläche <b>Dennoch öffnen</b> unter
@@ -320,7 +325,7 @@
               </button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -345,7 +350,7 @@ chmod +x ~/Applications/DBB.AppImage
               </button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB erscheint in deinen Programmen, und der Befehl <code>dbb</code> startet es. Mit
@@ -509,6 +514,57 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
           </div>
         </section>
 
+        <section id="dictation">
+          <h2>Deine Nachrichten diktieren</h2>
+          <p>
+            In der Unterhaltung mit der KI schreibt ein Mikrofon mit, was du sagst, während du
+            sprichst. Alles passiert auf deinem Computer: Deine Stimme verlässt ihn nie, und es ist
+            kostenlos.
+          </p>
+          <ol class="walk">
+            <li>
+              Schalte im Bereich <b>KI-Assistent</b> die Option <b>Mit dem Mikrofon diktieren</b>
+              ein. DBB lädt ein 485&nbsp;MB großes Modell herunter, nur ein einziges Mal.
+            </li>
+            <li>
+              Öffne eine Notiz, dann die Unterhaltung mit der KI, und klick auf das Mikrofon. Beim
+              ersten Mal fragt dein Computer vielleicht, ob DBB es verwenden darf: Stimm zu.
+            </li>
+            <li>
+              Sprich. Klick auf das Quadrat, um aufzuhören und den Text durchzulesen, oder schick
+              ihn direkt ab.
+            </li>
+          </ol>
+          <p>
+            Nichts geht raus, bevor du die Nachricht abschickst: Du kannst sie vorher korrigieren.
+          </p>
+          <dl class="terms">
+            <dt>Die Sprache wählen, die du sprichst</dt>
+            <dd>
+              Am Anfang ist es die von DBB. An derselben Stelle kannst du eine andere der zehn
+              wählen.
+            </dd>
+            <dt>Wenn dein Computer nicht mitkommt</dt>
+            <dd>DBB sagt es dir, und der ganze Text kommt, wenn du aufhörst zu sprechen.</dd>
+            <dt>Wenn der Schalter grau bleibt</dt>
+            <dd>
+              Dein Prozessor reicht nicht aus: Die Diktierfunktion braucht einen Mac mit Apple-Chip
+              oder einen Intel- oder AMD-Prozessor mit AVX2, das die meisten seit 2013 haben.
+            </dd>
+            <dt>Den Platz zurückbekommen</dt>
+            <dd>
+              Schalte die Diktierfunktion aus und klick auf <b>Entfernen</b>: Das Modell wird
+              gelöscht.
+            </dd>
+          </dl>
+          <p>
+            Das Modell ist
+            <a href="https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b">Nemotron</a> von
+            NVIDIA, die Engine
+            <a href="https://github.com/handy-computer/transcribe.cpp">transcribe.cpp</a>.
+          </p>
+        </section>
+
         <section id="shortcuts">
           <h2>Tastenkürzel</h2>
           <p><kbd>⌘</kbd> auf dem Mac, <kbd>Strg</kbd> unter Windows und Linux.</p>
@@ -581,8 +637,12 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
                 <td>die Unterhaltung mit der KI öffnen oder schließen</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td>
+                <td>eine Nachricht an die KI diktieren, oder das Diktat beenden</td>
+              </tr>
+              <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>die Unterhaltung schließen, dann die Notiz</td>
+                <td>das Diktat beenden, dann die Unterhaltung schließen, dann die Notiz</td>
               </tr>
             </tbody>
           </table>
@@ -683,6 +743,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
             dort. Um sie auch zu löschen, entferne den Ordner <code>io.github.thomasdlv0.dbb</code>,
             der <a href="#back-up">oben</a> gezeigt wird. Das lässt sich nicht rückgängig machen.
           </p>
+          <p>
+            Wenn du die Diktierfunktion eingeschaltet hattest, entferne zuerst ihr Modell im Bereich
+            <b>KI-Assistent</b>: Es belegt 485&nbsp;MB.
+          </p>
           <p>Auf dem Mac bleiben deine Schlüssel im Schlüsselbund. Dieser Befehl löscht sie:</p>
           <div class="code-block">
             <div class="code-head">
@@ -712,6 +776,16 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
               <p>
                 Das ist normal: DBB hat kein Apple-Zertifikat, deshalb hält macOS jede Version für
                 ein neues Programm. Wähle <b>Immer erlauben</b>.
+              </p>
+            </details>
+            <details>
+              <summary>Die Diktierfunktion hört nichts</summary>
+              <p>
+                Prüf, ob DBB das Mikrofon verwenden darf. Auf dem Mac steht das unter
+                <b>Systemeinstellungen</b> → <b>Datenschutz &amp; Sicherheit</b> → <b>Mikrofon</b>.
+                Unter Windows unter <b>Einstellungen</b> → <b>Datenschutz und Sicherheit</b> →
+                <b>Mikrofon</b>. Schau auch in den Toneinstellungen nach, welches Mikrofon
+                ausgewählt ist.
               </p>
             </details>
             <details>

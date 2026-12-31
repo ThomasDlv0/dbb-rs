@@ -48,7 +48,7 @@ DBB bewaart wat je toch altijd weer opnieuw opzoekt: een commando, een probleem 
 Druk op <kbd>⌥ Spatie</kbd> (<kbd>Alt+Spatie</kbd> op Windows en Linux): er opent een zoekbalk boven de app waarin je bezig bent. Typ een paar letters, de notitie verschijnt, en <kbd>Enter</kbd> kopieert het commando.
 
 - **Je notities blijven bij jou.** Ze staan op je computer, en DBB werkt zonder internet en zonder account.
-- **Een AI kan ze met je schrijven**, online of gewoon op je eigen computer. Dat is optioneel.
+- **Een AI kan ze met je schrijven**, online of gewoon op je eigen computer. Je kunt typen, of praten. Dat is optioneel.
 - **Je computers kunnen dezelfde notities delen**, met een eigen server. Ook dat is optioneel.
 
 ## DBB in beeld
@@ -71,13 +71,19 @@ Druk op <kbd>⌥ Spatie</kbd> (<kbd>Alt+Spatie</kbd> op Windows en Linux): er op
 
 <kbd>⌘ J</kbd> opent het gesprek met de AI. Geef een fout, ruwe aantekeningen of een instructie: de AI past de notitie aan, en wat hij heeft geschreven blijft gemarkeerd tot je het behoudt of ongedaan maakt.
 
+### Praten in plaats van typen
+
+![De dicteerfunctie van DBB: een klik op de microfoon, de zin verschijnt terwijl je spreekt en gaat dan naar de AI, die een controle aan de notitie toevoegt](../demos/en/dictation.gif)
+
+Klik op de microfoon, spreek en verstuur. De tekst ontstaat op je computer, en je stem verlaat die nooit.
+
 ### DBB naar je hand zetten
 
 ![De instellingen van DBB: het type “Course note” wordt “Study sheet”, daarna toont de zoekbalk de nieuwe naam](../demos/en/settings.gif)
 
 Hernoem de types notities: hier wordt “Course note” “Study sheet”, en het zoeken volgt. Vanaf macOS 26 kun je ook het glas van de vensters instellen, matglas of helder.
 
-<sub>De demo's gebruiken de echte interface van de app, in het Engels en met voorbeeldnotities. Het typen is versneld, en het antwoord van de AI is een voorbeeld.</sub>
+<sub>De demo's gebruiken de echte interface van de app, in het Engels en met voorbeeldnotities. Het typen is versneld, en de antwoorden van de AI zijn voorbeelden. Het dicteren loopt op echte snelheid, met een synthetische stem.</sub>
 
 ## DBB installeren
 
@@ -156,6 +162,14 @@ Kies je AI in Instellingen → AI-assistent:
 
 Een API-sleutel wordt naar gebruik afgerekend, los van de abonnementen van Claude of ChatGPT. DBB toont de geschatte prijs van een bericht, en daarna de werkelijke prijs onder elk antwoord.
 
+### Je berichten dicteren
+
+In het gesprek met de AI schrijft een microfoon op wat je zegt terwijl je spreekt. Alles gebeurt op je computer: je stem verlaat die nooit, en het is gratis.
+
+Zet het aan in Instellingen → AI-assistent → Dicteerfunctie. DBB downloadt een model van 485 MB, maar één keer. Je kiest uit de tien talen welke je spreekt, en er gaat niets weg tot je het bericht verstuurt.
+
+Als je computer je niet kan bijhouden, komt de hele tekst als je stopt met spreken. Je hebt een Mac met Apple-chip nodig, of een Intel- of AMD-processor met AVX2, dat de meeste sinds 2013 hebben. Het model is [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b) van NVIDIA, en de engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### Aanpassen aan je smaak
 
 - **De sneltoets** wijzig je in Instellingen → Algemeen, of via het pictogram van DBB. Je kunt elke combinatie opnemen die je wilt.
@@ -197,8 +211,9 @@ Een API-sleutel wordt naar gebruik afgerekend, los van de abonnementen van Claud
 | <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | opslaan en sluiten |
 | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | wisselen tussen schrijven en voorbeeld |
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | het gesprek met de AI openen of sluiten |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | een bericht aan de AI dicteren, of stoppen met dicteren |
 | <kbd>Enter</kbd>, in het gesprek | het bericht versturen (<kbd>Shift</kbd> + <kbd>Enter</kbd> voor een nieuwe regel) |
-| <kbd>Esc</kbd> | het gesprek sluiten, dan de notitie |
+| <kbd>Esc</kbd> | stoppen met dicteren, dan het gesprek sluiten, dan de notitie |
 
 ## Je computers synchroniseren
 
@@ -234,6 +249,7 @@ Dit is alles wat DBB via internet verstuurt:
 | --- | --- | --- |
 | er wordt naar een update gezocht | niets uit je notities | GitHub |
 | je schrijft aan een online AI | de geopende notitie, je types notities, het gesprek en de bestanden die je toevoegt. Bij een nieuwe notitie ook fragmenten van de 5 meest verwante notities, om te zien of hij al bestaat | de AI die je hebt gekozen |
+| je zet de dicteerfunctie aan | niets uit je notities, en ook niet je stem: DBB downloadt zijn model, maar één keer | Hugging Face |
 | je logt in op een DBB-server | je notities, je favorieten en je toegevoegde bestanden | je server |
 
 DBB verstuurt geen gebruiksstatistieken.
@@ -241,6 +257,7 @@ DBB verstuurt geen gebruiksstatistieken.
 ## Als er iets misgaat
 
 - **macOS vraagt na een update om toegang tot de sleutelhanger.** Kies “Sta altijd toe”. DBB heeft geen Apple-certificaat, dus macOS ziet elke versie als een nieuwe app.
+- **macOS vraagt na een update opnieuw om de microfoon.** Dat heeft dezelfde reden: sta hem opnieuw toe.
 - **macOS vraagt of DBB Terminal mag besturen.** Dat is voor de knop “Terminal”, alleen de eerste keer.
 - **De sneltoets reageert niet op Linux.** Met Wayland blokkeren sommige bureaubladomgevingen de sneltoetsen van apps. Maak in de instellingen van je bureaubladomgeving een sneltoets die `dbb` uitvoert: als de app al draait, opent dat de zoekbalk. `dbb --new` opent een nieuwe notitie, en `dbb --settings` de instellingen.
 - **Er is geen vervaging op Linux.** Die hoort bij de bureaubladomgeving (GNOME, KDE…): een app kan haar niet zelf aanzetten.

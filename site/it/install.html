@@ -143,6 +143,7 @@
           <a href="#first-note">La tua prima nota</a>
           <a href="#settings">Configurare DBB</a>
           <a href="#ai">Collegare un’IA</a>
+          <a href="#dictation">Dettare i tuoi messaggi</a>
           <a href="#shortcuts">Scorciatoie da tastiera</a>
           <p>Ogni giorno</p>
           <a href="#updates">Aggiornare</a>
@@ -175,8 +176,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_universal.dmg"
-                    >DBB_1.0.2_universal.dmg · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
+                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -187,8 +188,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_x64-setup.exe"
-                    >DBB_1.0.2_x64-setup.exe · 4,9&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
+                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -201,8 +202,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.AppImage"
-                    >DBB_1.0.2_amd64.AppImage · 86&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
+                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -215,8 +216,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.2/DBB_1.0.2_amd64.deb"
-                    >DBB_1.0.2_amd64.deb · 7,5&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
+                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -274,6 +275,10 @@
               <b>Controllo del Terminale</b>, la prima volta che fai clic sul pulsante “Terminale”
               di un comando. Accetta: è quello che permette a DBB di scriverlo nella tua finestra.
             </li>
+            <li>
+              <b>Il microfono</b>, la prima volta che detti. La domanda torna dopo ogni
+              aggiornamento, per lo stesso motivo di quella del portachiavi.
+            </li>
           </ul>
           <p>
             Su macOS 12 o precedente, il pulsante <b>Apri comunque</b> è in <b>Preferenze di
@@ -316,7 +321,7 @@
               In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.2_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -337,7 +342,7 @@ chmod +x ~/Applications/DBB.AppImage
               In un terminale <button type="button" class="copy-button" data-copy>Copia</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB appare tra le tue applicazioni, e il comando <code>dbb</code> lo avvia. Con questo
@@ -495,6 +500,49 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
           </div>
         </section>
 
+        <section id="dictation">
+          <h2>Dettare i tuoi messaggi</h2>
+          <p>
+            Nella conversazione con l’IA, un microfono scrive quello che dici mentre parli. Tutto
+            avviene sul tuo computer: la tua voce non lo lascia mai, ed è gratis.
+          </p>
+          <ol class="walk">
+            <li>
+              Nella scheda <b>Assistente IA</b>, attiva <b>Detta con il microfono</b>. DBB scarica
+              un modello da 485&nbsp;MB, una volta sola.
+            </li>
+            <li>
+              Apri una nota, poi la conversazione con l’IA, e fai clic sul microfono. La prima
+              volta, il computer può chiederti se DBB può usarlo: accetta.
+            </li>
+            <li>Parla. Fai clic sul quadrato per fermarti e rileggere, oppure invia subito.</li>
+          </ol>
+          <p>Non parte nulla finché non invii il messaggio: puoi correggerlo prima.</p>
+          <dl class="terms">
+            <dt>Scegliere la lingua che parli</dt>
+            <dd>
+              All’inizio è quella di DBB. Puoi sceglierne un’altra delle dieci nello stesso punto.
+            </dd>
+            <dt>Se il tuo computer non riesce a starti dietro</dt>
+            <dd>DBB te lo dice, e tutto il testo arriva quando smetti di parlare.</dd>
+            <dt>Se l’interruttore resta grigio</dt>
+            <dd>
+              Il tuo processore non basta: la dettatura richiede un Mac con chip Apple, oppure un
+              processore Intel o AMD con AVX2, presente nella maggior parte dal 2013.
+            </dd>
+            <dt>Recuperare lo spazio</dt>
+            <dd>
+              Disattiva la dettatura, poi fai clic su <b>Rimuovi</b>: il modello viene eliminato.
+            </dd>
+          </dl>
+          <p>
+            Il modello è
+            <a href="https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b">Nemotron</a>, di
+            NVIDIA, e il motore è
+            <a href="https://github.com/handy-computer/transcribe.cpp">transcribe.cpp</a>.
+          </p>
+        </section>
+
         <section id="shortcuts">
           <h2>Scorciatoie da tastiera</h2>
           <p><kbd>⌘</kbd> su Mac, <kbd>Ctrl</kbd> su Windows e Linux.</p>
@@ -567,8 +615,12 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
                 <td>aprire o chiudere la conversazione con l'IA</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td>
+                <td>dettare un messaggio all'IA, o terminare la dettatura</td>
+              </tr>
+              <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>chiudere la conversazione, poi la nota</td>
+                <td>terminare la dettatura, poi chiudere la conversazione, poi la nota</td>
               </tr>
             </tbody>
           </table>
@@ -663,6 +715,10 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
             quelle, rimuovi la cartella <code>io.github.thomasdlv0.dbb</code> indicata
             <a href="#back-up">sopra</a>. È un’azione irreversibile.
           </p>
+          <p>
+            Se avevi attivato la dettatura, rimuovi prima il suo modello, nella scheda <b>Assistente
+            IA</b>: occupa 485&nbsp;MB.
+          </p>
           <p>Su Mac, le tue chiavi restano nel portachiavi. Questo comando le elimina:</p>
           <div class="code-block">
             <div class="code-head">
@@ -691,6 +747,15 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.2_amd64.deb</span></code><
               <p>
                 È normale: DBB non ha un certificato Apple, quindi macOS prende ogni versione per
                 una nuova app. Scegli <b>Sempre</b>.
+              </p>
+            </details>
+            <details>
+              <summary>La dettatura non sente niente</summary>
+              <p>
+                Controlla che DBB possa usare il microfono. Su Mac, è in <b>Impostazioni di
+                Sistema</b> → <b>Privacy e sicurezza</b> → <b>Microfono</b>. Su Windows, in
+                <b>Impostazioni</b> → <b>Privacy e sicurezza</b> → <b>Microfono</b>. Controlla anche
+                quale microfono è scelto nelle impostazioni audio.
               </p>
             </details>
             <details>

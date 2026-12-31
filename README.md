@@ -46,7 +46,7 @@ DBB keeps what you always end up looking for again: a command, a problem and its
 Press <kbd>⌥ Space</kbd> (<kbd>Alt+Space</kbd> on Windows and Linux): a search bar opens on top of the app you're in. Type a few letters, the note appears, and <kbd>Enter</kbd> copies the command.
 
 - **Your notes stay with you.** They're on your computer, and DBB works with no internet and no account.
-- **An AI can write them with you**, online or right on your computer. It's optional.
+- **An AI can write them with you**, online or right on your computer. You can type to it, or speak. It's optional.
 - **Your computers can share the same notes**, with a server of your own. That's optional too.
 
 ## See it in action
@@ -69,13 +69,19 @@ Press <kbd>⌥ Space</kbd> (<kbd>Alt+Space</kbd> on Windows and Linux): a search
 
 <kbd>⌘ J</kbd> opens the conversation with the AI. Give it an error, rough notes or an instruction: it edits the note, and what it wrote stays highlighted until you keep it or undo it.
 
+### Speak instead of typing
+
+![DBB's dictation: a click on the microphone, the sentence writes itself as you speak, then it goes to the AI, which adds a check to the note](docs/demos/en/dictation.gif)
+
+Click the microphone, speak, send. The text is written on your computer, and your voice never leaves it.
+
 ### Set DBB up your way
 
 ![DBB's settings: the “Course note” type becomes “Study sheet”, then the search shows the new name](docs/demos/en/settings.gif)
 
 Rename the note types: here, “Course note” becomes “Study sheet”, and the search follows. On macOS 26 and later, the glass of the windows can be adjusted too, frosted or clear.
 
-<sub>Demos played by the app's own interface, with sample notes. Typing is sped up, and the AI's reply is an example.</sub>
+<sub>Demos played by the app's own interface, with sample notes. Typing is sped up, and the AI's replies are examples. Dictation runs at its real speed, with a synthetic voice.</sub>
 
 ## Install DBB
 
@@ -154,6 +160,14 @@ Choose your AI in Settings → AI assistant:
 
 An API key is billed as you use it, separately from Claude or ChatGPT subscriptions. DBB shows the estimated price of a message, then the real price under each reply.
 
+### Dictate your messages
+
+In the conversation with the AI, a microphone writes what you say as you speak. Everything happens on your computer: your voice never leaves it, and it's free.
+
+Turn it on in Settings → AI assistant → Dictation. DBB downloads a 485 MB model, only once. You choose the language you speak, among the ten, and nothing goes out until you send the message.
+
+If your computer can't keep up, the whole text comes when you stop speaking. You need a Mac with Apple silicon, or an Intel or AMD processor with AVX2, found in most of them since 2013. The model is [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), by NVIDIA, and the engine [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
+
 ### Adapt it to your taste
 
 - **The shortcut** can be changed in Settings → General, or from DBB's icon. You can record any combination you like.
@@ -195,8 +209,9 @@ An API key is billed as you use it, separately from Claude or ChatGPT subscripti
 | <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | save and close |
 | <kbd>⌘/Ctrl</kbd> + <kbd>P</kbd> | switch between writing and preview |
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | open or close the conversation with the AI |
+| <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | dictate a message to the AI, or stop dictating |
 | <kbd>Enter</kbd>, in the conversation | send the message (<kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line) |
-| <kbd>Esc</kbd> | close the conversation, then the note |
+| <kbd>Esc</kbd> | stop dictating, then close the conversation, then the note |
 
 ## Sync your computers
 
@@ -232,6 +247,7 @@ Here is everything DBB sends over the internet:
 | --- | --- | --- |
 | it looks for an update | nothing from your notes | GitHub |
 | you write to an online AI | the open note, your note types, the conversation and the files you attach to it. For a new note, also a glimpse of the 5 most similar notes, to see if it already exists | the AI you chose |
+| you turn on dictation | nothing from your notes, nor your voice: DBB downloads its model, only once | Hugging Face |
 | you sign in to a DBB server | your notes, your favorites and your attached files | your server |
 
 DBB sends no usage statistics.
@@ -239,6 +255,7 @@ DBB sends no usage statistics.
 ## If something goes wrong
 
 - **macOS asks for access to the keychain after an update.** Choose “Always Allow”. DBB has no Apple certificate, so macOS sees each version as a new app.
+- **macOS asks for the microphone again after an update.** It's for the same reason: allow it again.
 - **macOS asks if DBB can control Terminal.** That's for the “Terminal” button, the first time only.
 - **The shortcut doesn't respond on Linux.** With Wayland, some desktops block the shortcuts of apps. In your desktop's settings, create a shortcut that runs `dbb`: if the app is already running, it opens the search bar. `dbb --new` opens a new note, and `dbb --settings` the settings.
 - **There's no blur on Linux.** It belongs to the desktop (GNOME, KDE…), an app can't turn it on by itself.

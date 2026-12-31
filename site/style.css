@@ -1298,6 +1298,25 @@ i.op {
   text-wrap: pretty;
 }
 
+/* La case qui prend toute la rangée : son image à gauche, son texte à côté. */
+.tiles > li.wide {
+  grid-row: auto;
+  grid-column: 1 / -1;
+  grid-template-rows: 1fr 1fr;
+  grid-template-columns: subgrid;
+}
+
+.wide .tile-view {
+  grid-row: 1 / -1;
+  grid-column: span 2;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tiles .wide h3 {
+  align-self: end;
+  margin-top: 0;
+}
+
 .tile-view {
   display: grid;
   min-height: 324px;
@@ -1403,6 +1422,79 @@ i.op {
   margin-left: 2px;
   vertical-align: text-bottom;
   background: var(--text-muted);
+}
+
+/* La zone de message de l'app, pendant qu'on dicte. */
+.dictation {
+  width: min(100%, 460px);
+  padding: 12px 10px 8px 16px;
+  background: var(--bg);
+  border: 1px solid var(--primary);
+  border-radius: 18px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent), var(--shadow);
+}
+
+.dictation p {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+/* Le dernier mot peut encore changer. */
+.dictation p i {
+  font-style: inherit;
+  opacity: 0.6;
+}
+
+.dictation-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.dictation-bar svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* L'onde s'efface vers le passé, comme dans l'app. */
+.dictation-bar .wave {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 34px;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  mask-image: linear-gradient(90deg, transparent, #000 32px);
+}
+
+.dictation-stop {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--bg-hover);
+  border-radius: 50%;
+}
+
+.dictation-bar .dictation-stop svg {
+  fill: var(--text);
+  stroke: none;
+}
+
+.dictation-bar .composer-send {
+  opacity: 1;
+}
+
+.dictation-bar .composer-send svg {
+  stroke: var(--on-primary);
+  stroke-width: 2.2;
 }
 
 .stack {
@@ -2279,8 +2371,21 @@ td:last-child {
   }
 
   /* Une case seule sur sa rangée la remplit. */
-  .tiles > li:last-child:nth-child(odd) {
+  .tiles:not(:has(.wide)) > li:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+
+  .tiles > li.wide {
+    grid-template-rows: auto;
+  }
+
+  .tiles > li.wide > * {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .tiles .wide h3 {
+    margin-top: 20px;
   }
 
   .split {
