@@ -419,6 +419,9 @@ pub struct Settings {
     /// La langue choisie. `None` : celle du système.
     #[serde(default)]
     pub language: Option<Lang>,
+    /// Celle du système, que donne le choix « Automatique ».
+    #[serde(default)]
+    pub system_language: Lang,
 }
 
 /// Teinte du verre par défaut : assez pour que le texte reste lisible sur un fond clair.

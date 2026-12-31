@@ -563,5 +563,6 @@ fn current_settings(app: &AppHandle, state: &AppState) -> Settings {
         glass_tint: appearance::glass_tint(app),
         kinds: kinds::load(state),
         language: language::chosen(state),
+        system_language: language::of_system(),
     }
 }

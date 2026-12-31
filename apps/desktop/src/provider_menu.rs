@@ -50,6 +50,6 @@ pub fn provider_menu(
         provider.into(),
         busy.into(),
         detail,
-        move |provider, _| choose(provider),
+        choose,
     )
 }

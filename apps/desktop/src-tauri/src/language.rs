@@ -15,7 +15,7 @@ const SETTING: &str = "language";
 const EVENT: &str = "language-changed";
 
 /// La langue que donne le système, d'après l'ordre de préférence de la personne.
-fn of_system() -> Lang {
+pub fn of_system() -> Lang {
     Lang::preferred(sys_locale::get_locales())
 }
 

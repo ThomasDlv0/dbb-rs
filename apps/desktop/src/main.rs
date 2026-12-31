@@ -14,6 +14,7 @@ mod highlight;
 mod kind_switch;
 mod kinds;
 mod language;
+mod language_picker;
 mod logos;
 mod markdown;
 mod menu;

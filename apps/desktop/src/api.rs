@@ -1085,6 +1085,7 @@ mod demo {
             glass_tint: GLASS.with(|glass| glass.borrow().2),
             kinds: kinds(),
             language: util::local_get(language::DEMO_KEY).and_then(|value| Lang::parse(&value)),
+            system_language: language::of_browser(),
         }
     }
 

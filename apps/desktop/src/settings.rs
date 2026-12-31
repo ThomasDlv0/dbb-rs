@@ -3,7 +3,6 @@
 //! Synchronisation et Mises à jour.
 
 use std::future::Future;
-use std::iter::once;
 use std::time::Duration;
 
 use dbb_types::{
@@ -18,8 +17,8 @@ use wasm_bindgen::JsCast;
 
 use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
+use crate::language_picker::{come_back, language_picker};
 use crate::logos::provider_logo;
-use crate::menu::menu;
 use crate::{api, language, util};
 
 /// Les onglets de la fenêtre.
@@ -605,8 +604,8 @@ pub fn SettingsPage() -> impl IntoView {
         });
     };
 
-    // Si la langue affichée change, la page se recharge. Au clavier, le curseur revient ensuite
-    // sur ce choix ; à la souris, il n'y a rien à retrouver.
+    // Si la langue affichée change, la page se recharge, puis revient à ce choix. Au clavier, le
+    // curseur le retrouve aussi.
     let from_keyboard = StoredValue::new(false);
     let choose_language = move |choice: Option<Lang>, by_keyboard: bool| {
         from_keyboard.set_value(by_keyboard);
@@ -618,20 +617,17 @@ pub fn SettingsPage() -> impl IntoView {
         });
     };
     let chosen_language =
-        Memo::new(move |_| settings.with(|settings| settings.as_ref().and_then(|s| s.language)));
-    Effect::new(move |focused: Option<bool>| {
-        let wanted = util::window_param("focus").as_deref() == Some("language");
-        if focused == Some(true) || !wanted || settings.with(Option::is_none) {
-            return focused.unwrap_or_default();
+        Memo::new(move |_| settings.with(|settings| settings.as_ref().map(|s| s.language)));
+    let system_language =
+        Memo::new(move |_| settings.with(|settings| settings.as_ref().map(|s| s.system_language)));
+    Effect::new(move |back: Option<bool>| {
+        let asked = |param| util::window_param(param).as_deref() == Some("language");
+        let by_keyboard = asked("focus");
+        let wanted = by_keyboard || asked("show");
+        if back == Some(true) || !wanted || settings.with(Option::is_none) {
+            return back.unwrap_or_default();
         }
-        request_animation_frame(|| {
-            if let Some(button) = util::document()
-                .get_element_by_id("language")
-                .and_then(|button| button.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                let _ = button.focus();
-            }
-        });
+        request_animation_frame(move || come_back(by_keyboard));
         true
     });
 
@@ -772,12 +768,12 @@ pub fn SettingsPage() -> impl IntoView {
     };
     api::on_language_changed(move |params| {
         let tab = tab.get_untracked().id();
-        let focus = if from_keyboard.get_value() {
-            "&focus=language"
+        let back = if from_keyboard.get_value() {
+            "focus"
         } else {
-            ""
+            "show"
         };
-        language::reload_at(&format!("/settings?tab={tab}{focus}&{params}"));
+        language::reload_at(&format!("/settings?tab={tab}&{back}=language&{params}"));
     });
     // Réglages rouverts depuis l'éditeur ou le menu alors qu'ils l'étaient déjà.
     api::on_settings_tab(move |name| {
@@ -914,21 +910,13 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="card" aria-labelledby="language-title">
                 <h2 id="language-title">{t!("Langue", "Language")}</h2>
-                {menu(
-                    "language",
-                    t!("Langue", "Language"),
-                    once(None).chain(Lang::ALL.map(Some)).collect(),
-                    chosen_language.into(),
-                    Signal::stored(false),
-                    |_| String::new(),
-                    choose_language,
-                )}
-                <p class="help small">
+                <p class="help" id="language-help">
                     {t!(
                         "Automatique : celle de ton ordinateur. Tes fiches, elles, ne sont jamais traduites.",
                         "Automatic: the language of your computer. Your notes are never translated."
                     )}
                 </p>
+                {language_picker(chosen_language.into(), system_language.into(), choose_language)}
             </section>
 
             <section class="card" aria-labelledby="startup-title">

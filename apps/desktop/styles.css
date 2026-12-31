@@ -1289,12 +1289,6 @@ html.route-editor body {
   border-radius: var(--radius);
 }
 
-/* La liste d'un menu ouvert passe devant les cartes suivantes. */
-.card:focus-within {
-  position: relative;
-  z-index: 1;
-}
-
 .card h2 {
   margin: 0 0 var(--s1);
   font-size: 16px;
@@ -2827,6 +2821,62 @@ kbd.shortcut {
   stroke-width: 1.7;
 }
 
+/* Choix de la langue (Réglages) : une case par langue. « Automatique » en tient deux, ce qui fait
+   douze places : les rangées sont pleines à deux, trois ou quatre colonnes. */
+.language-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s2);
+}
+
+.language-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color var(--fast), border-color var(--fast);
+}
+
+.language-tile:first-child {
+  grid-column: span 2;
+}
+
+.language-tile:hover {
+  background: var(--bg-hover);
+}
+
+.language-tile[aria-checked="true"] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: var(--primary);
+}
+
+.language-tile :is(.flag, .globe) {
+  width: 20px;
+  height: 20px;
+}
+
+.language-detail {
+  color: var(--text-muted);
+}
+
+.language-tile .menu-check {
+  margin-left: auto;
+}
+
+.language-tile[aria-checked="false"] .menu-check {
+  visibility: hidden;
+}
+
 /* Mises à jour (Réglages) */
 
 .update-summary {
@@ -3853,6 +3903,14 @@ html.on-glass .button:not(.primary) {
 
 html.on-glass .menu-button:hover:not(:disabled),
 html.on-glass .menu-button[aria-expanded="true"] {
+  background: var(--glass-hover);
+}
+
+html.on-glass .language-tile[aria-checked="false"] {
+  border-color: var(--glass-line);
+}
+
+html.on-glass .language-tile[aria-checked="false"]:hover {
   background: var(--glass-hover);
 }
 
