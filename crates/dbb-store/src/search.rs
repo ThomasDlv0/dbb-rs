@@ -1,6 +1,6 @@
 //! Recherche dans les fiches.
 
-use dbb_types::{excerpt, Entry, EntryKind, SearchHit};
+use dbb_types::{excerpt, spellings, Entry, EntryKind, SearchHit};
 use rusqlite::{params, Connection, Row};
 
 use crate::{entry_from_row, split_tags, Result};
@@ -17,9 +17,9 @@ pub(crate) enum Scope {
 const CONSULTED_FIRST: usize = 20;
 /// Au-delà, les mots d'une demande n'aident plus à trouver une fiche proche.
 const SIMILAR_WORDS: usize = 40;
-/// Mots d'une demande qui ne disent rien de son sujet, en français puis en anglais : quelle
-/// que soit la langue de l'app, on écrit ses fiches dans l'une ou l'autre. `make`, `which` ou
-/// `where` n'y sont pas : ce sont aussi des commandes.
+/// Mots d'une demande qui ne disent rien de son sujet, dans toutes les langues de l'app : on
+/// n'écrit pas toujours dans celle des menus. `make`, `which` ou `where` n'y sont pas, ni `su`,
+/// `man`, `del`, `net` ou `lo` : ce sont aussi des commandes ou des noms d'informatique.
 #[rustfmt::skip]
 const EMPTY_WORDS: &[&str] = &[
     "a", "à", "ai", "aimerais", "as", "au", "aux", "avec", "c", "ce", "ces", "cette", "comment",
@@ -33,11 +33,47 @@ const EMPTY_WORDS: &[&str] = &[
     "from", "give", "have", "how", "i", "in", "is", "it", "its", "like", "my", "need", "of", "or",
     "please", "that", "the", "this", "to", "want", "was", "we", "what", "when", "why", "with",
     "would", "write", "you", "your",
+    // Allemand
+    "als", "am", "auf", "aus", "befehl", "bei", "bitte", "das", "dem", "den", "der", "die", "ein",
+    "eine", "einem", "einen", "einer", "erkläre", "erstelle", "es", "für", "ich", "im", "ist",
+    "kann", "mach", "mache", "mein", "meine", "mich", "mir", "mit", "nach", "nicht", "notiz",
+    "oder", "schreib", "schreibe", "sich", "sie", "um", "und", "vom", "von", "was", "wenn", "wie",
+    "will", "wird", "zu", "zum", "zur", "über",
+    // Espagnol
+    "al", "comando", "como", "con", "crea", "crear", "cuando", "cómo", "el", "escribe", "esta",
+    "este", "esto", "explica", "hacer", "hay", "haz", "las", "los", "mi", "mis", "nota", "o",
+    "para", "pero", "por", "porque", "quiero", "qué", "sin", "sus", "una", "yo",
+    // Italien
+    "alla", "che", "come", "cosa", "creare", "da", "dal", "dalla", "dei", "della", "delle", "di",
+    "e", "fammi", "fare", "gli", "ho", "mia", "mio", "nel", "nella", "non", "per", "perché",
+    "più", "questa", "questo", "scrivi", "sono", "spiega", "uno", "vorrei",
+    // Néerlandais
+    "aan", "bij", "commando", "dat", "deze", "dit", "een", "er", "het", "hoe", "ik", "kan", "leg",
+    "maak", "maken", "met", "mij", "mijn", "naar", "niet", "notitie", "om", "ook", "over",
+    "schrijf", "uit", "van", "voor", "waarom", "wat", "wil", "ze", "zijn",
+    // Polonais
+    "aby", "albo", "ale", "chcę", "co", "czy", "dla", "dlaczego", "gdy", "jak", "jest", "lub",
+    "mnie", "moja", "mój", "na", "napisz", "nie", "notatka", "notatki", "notatkę", "od", "po",
+    "polecenie", "przez", "się", "stwórz", "utwórz", "w", "z", "za", "zrób", "że",
+    // Portugais
+    "ao", "com", "crie", "criar", "ela", "ele", "em", "escreva", "eu", "explique", "fazer", "faça",
+    "isso", "mais", "meu", "minha", "não", "os", "pela", "pelo", "quando", "quero", "sem", "seu",
+    "sua", "uma", "você",
+    // Russe
+    "без", "бы", "в", "во", "для", "до", "если", "заметка", "заметки", "заметку", "и", "из", "или",
+    "к", "как", "когда", "команда", "команду", "команды", "мне", "мой", "моя", "на", "напиши",
+    "не", "о", "об", "объясни", "от", "по", "под", "почему", "при", "про", "с", "сделай", "со",
+    "создай", "так", "то", "у", "хочу", "что", "чтобы", "это", "этот", "я",
+    // Ukrainien
+    "або", "але", "від", "з", "за", "зроби", "зі", "й", "команди", "коли", "мені", "мій",
+    "нотатка", "нотатки", "нотатку", "поясни", "створи", "та", "це", "цей", "чому", "що", "щоб",
+    "як", "якщо", "і", "із",
 ];
 
 /// Transforme la saisie de l'utilisateur en requête FTS5 sûre.
 ///
 /// - chaque mot est cherché comme un début de mot : `cert` trouve `certificat` ;
+/// - et sous toutes ses écritures : `usluga` trouve `usługa` ;
 /// - tous les mots doivent être présents ;
 /// - un mot qui commence par `#` ne cherche que dans les tags ;
 /// - guillemets et opérateurs FTS5 (`AND`, `*`, `-`…) tapés par l'utilisateur sont
@@ -52,14 +88,26 @@ pub fn build_fts_query(input: &str) -> String {
         if !word.chars().any(char::is_alphanumeric) {
             continue;
         }
-        let phrase = format!("\"{}\"*", word.replace('"', "\"\""));
+        let phrase = any_spelling(word, "*");
         terms.push(if tags_only {
             format!("tags : {phrase}")
         } else {
             phrase
         });
     }
-    terms.join(" ")
+    terms.join(" AND ")
+}
+
+/// Un mot sous l'une de ses écritures. `end` : `*` pour chercher un début de mot, sinon rien.
+fn any_spelling(word: &str, end: &str) -> String {
+    let phrases: Vec<String> = spellings(word)
+        .iter()
+        .map(|word| format!("\"{}\"{end}", word.replace('"', "\"\"")))
+        .collect();
+    match phrases.as_slice() {
+        [phrase] => phrase.clone(),
+        phrases => format!("({})", phrases.join(" OR ")),
+    }
 }
 
 /// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les dernières consultées
@@ -124,11 +172,11 @@ fn build_similar_query(text: &str) -> String {
         let length = word.chars().count();
         let term = match length {
             // « R » de « Win + R », « 80 » : tels quels.
-            1..=2 => format!("\"{word}\""),
-            3..=5 => format!("\"{word}\"*"),
+            1..=2 => any_spelling(&word, ""),
+            3..=5 => any_spelling(&word, "*"),
             _ => {
                 let start: String = word.chars().take(length - 2).collect();
-                format!("\"{start}\"*")
+                any_spelling(&start, "*")
             }
         };
         if !terms.contains(&term) {
@@ -233,11 +281,70 @@ mod tests {
 
     #[test]
     fn query_uses_prefixes_and_tags() {
-        assert_eq!(build_fts_query("nginx  502"), r#""nginx"* "502"*"#);
+        assert_eq!(build_fts_query("nginx  502"), r#""nginx"* AND "502"*"#);
         assert_eq!(
             build_fts_query("#docker port"),
-            r#"tags : "docker"* "port"*"#
+            r#"tags : "docker"* AND "port"*"#
         );
+        assert_eq!(
+            build_fts_query("#usluga port"),
+            r#"tags : ("usluga"* OR "usługa"*) AND "port"*"#
+        );
+    }
+
+    /// Ce qu'on tape d'habitude, avec ou sans les lettres de sa langue, trouve la fiche. Le mot
+    /// surligné reste celui de la fiche.
+    #[test]
+    fn every_language_is_found_as_people_type_it() {
+        let store = crate::Store::open_in_memory().unwrap();
+        for (text, typed) in [
+            ("Vider le cache du cœur", &["coeur", "cœur", "CŒUR"][..]),
+            (
+                "Dienst schließen",
+                &["schliessen", "schließen", "SCHLIESSEN"],
+            ),
+            ("Größe der Straße", &["grosse", "größe", "strasse"]),
+            (
+                "Configuración de la conexión",
+                &["configuracion", "conexión"],
+            ),
+            ("Perché è già attivo", &["perche", "gia"]),
+            ("Één geïnstalleerd pakket", &["een", "geinstalleerd"]),
+            (
+                "Wyłączyć usługę",
+                &["wylacz", "wyłączyć", "WYLACZYC", "usluge"],
+            ),
+            ("Załadował półkę", &["zaladowal", "polke"]),
+            ("Não há conexão", &["nao", "conexao"]),
+            (
+                "Ещё одна учётная запись",
+                &["еще", "ещё", "учетная", "УЧЁТНАЯ"],
+            ),
+            ("Все настройки приема", &["приёма", "приема"]),
+            (
+                "Увімкнути комп’ютер на ґанку",
+                &["комп'ютер", "ганку", "ґанку"],
+            ),
+        ] {
+            let saved = store
+                .save(dbb_types::EntryInput {
+                    title: "Essai".into(),
+                    body: format!("Avant. {text}, après."),
+                    ..Default::default()
+                })
+                .unwrap();
+            for word in typed {
+                let hits = search(&store.conn, word, 50, Scope::All).unwrap();
+                let hit = hits.iter().find(|hit| hit.id == saved.id);
+                let snippet = &hit
+                    .unwrap_or_else(|| panic!("« {word} » ne trouve rien"))
+                    .snippet;
+                let (_, rest) = snippet.split_once(HIGHLIGHT_START).unwrap();
+                let (found, _) = rest.split_once(HIGHLIGHT_END).unwrap();
+                assert!(text.contains(found), "« {word} » : {snippet:?}");
+            }
+            store.delete(&saved.id).unwrap();
+        }
     }
 
     #[test]
@@ -259,6 +366,31 @@ mod tests {
             r#""use"* OR "make"* OR "port"* OR "80""#
         );
         assert_eq!(build_similar_query("I'd like to create a command"), "");
+        // Les petits mots des autres langues ne comptent pas non plus.
+        for (request, subject) in [
+            (
+                "Erstelle eine Notiz, um den DNS-Cache zu leeren",
+                r#""dns"* OR "cache"* OR ("leer"* OR "łeer"*)"#,
+            ),
+            (
+                "Crea una nota para reiniciar nginx",
+                r#""reinici"* OR "nginx"*"#,
+            ),
+            (
+                "Fammi una nota per riavviare nginx",
+                r#""riavvia"* OR "nginx"*"#,
+            ),
+            ("Maak een notitie voor mijn router", r#""rout"*"#),
+            ("Utwórz notatkę o porcie 80", r#""porc"* OR "80""#),
+            (
+                "Crie uma nota para reiniciar o nginx",
+                r#""reinici"* OR "nginx"*"#,
+            ),
+            ("Напиши заметку про nginx", r#""nginx"*"#),
+            ("Створи нотатку про nginx", r#""nginx"*"#),
+        ] {
+            assert_eq!(build_similar_query(request), subject, "{request}");
+        }
         // Syntaxe FTS5 et répétitions : sans effet.
         assert_eq!(build_similar_query("\"* NEAR( near"), r#""near"*"#);
         let long = (0..500).map(|n| format!("mot{n} ")).collect::<String>();

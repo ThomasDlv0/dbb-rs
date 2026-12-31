@@ -4,7 +4,7 @@
 pub(super) const TEXTS: super::Texts = &[
     // Fiches, modèles d'IA, touches du clavier.
     ("Problem → fix", "Problema → soluzione"),
-    ("Course note", "Appunti di corso"),
+    ("Course note", "Appunti del corso"),
     ("Command", "Comando"),
     ("Fix", "Soluzione"),
     ("Course", "Corso"),
@@ -90,7 +90,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("Create this note", "Crea questa nota"),
     // Choix du type.
     ("Drag to change the order ({alt} ← or →)", "Trascina per cambiare l'ordine ({alt} ← o →)"),
-    ("Type to edit", "Scrivi per modificare"),
+    ("Note type to edit", "Tipo di nota da modificare"),
     // Éditeur et assistant IA.
     ("Note saved", "Nota salvata"),
     ("Unsaved changes. Press Esc again to close without saving.", "Modifiche non salvate. Premi di nuovo Esc per chiudere senza salvare."),
@@ -127,7 +127,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("Add the cause of the problem.", "Aggiungi la causa del problema."),
     ("Make it shorter", "Accorciala"),
     ("Make the note shorter, without losing useful information.", "Accorcia la nota, senza perdere informazioni utili."),
-    ("Fix the typos", "Correggi gli errori"),
+    ("Fix the typos", "Correggi l'ortografia"),
     ("Fix the spelling and grammar mistakes.", "Correggi gli errori di ortografia e di grammatica."),
     ("Explain the commands", "Spiega i comandi"),
     ("Explain in one sentence what each command in the note does.", "Spiega in una frase che cosa fa ogni comando della nota."),
@@ -140,7 +140,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("{model} · free", "{model} · gratis"),
     ("Processed on your computer: nothing is sent over the internet.", "Elaborato sul tuo computer: nulla viene inviato su internet."),
     ("Sent to your Ollama server ({address}).", "Inviato al tuo server Ollama ({address})."),
-    (", with a glimpse of your most similar notes", ", con uno sguardo alle tue note più simili"),
+    (", with a glimpse of your most similar notes", ", con estratti delle tue note più simili"),
     ("Sent to {company}{with}: don't include any secrets.", "Inviato a {company}{with}: non inserire nessun segreto."),
     ("Reply, or ask for another change…", "Rispondi, o chiedi un'altra modifica…"),
     ("Say what to change, or ask a question…", "Di' che cosa modificare, o fai una domanda…"),
@@ -283,6 +283,7 @@ pub(super) const TEXTS: super::Texts = &[
     ("No notes", "Nessuna nota"),
     ("1 note", "1 nota"),
     ("{count} notes", "{count} {count|nota|note}"),
+    ("{notes} · version {version}", "{notes} · versione {version}"),
     ("Claude Max and Ultra subscriptions include monthly API credits: turn them on in the billing settings on claude.ai.", "Gli abbonamenti Claude Max e Ultra includono crediti API mensili: attivali nelle impostazioni di fatturazione su claude.ai."),
     ("The OpenAI API is billed separately from the ChatGPT subscription: add credit on platform.openai.com.", "L'API di OpenAI si paga a parte rispetto all'abbonamento ChatGPT: aggiungi credito su platform.openai.com."),
     ("Google has a limited free tier for Gemini 4 Hydrogen and 3.5 Flash-Lite: your texts may then be used to improve its products. The costs shown are those of the paid tier.", "Google ha un piano gratuito limitato per Gemini 4 Hydrogen e 3.5 Flash-Lite: i tuoi testi possono allora servire a migliorare i suoi prodotti. I costi mostrati sono quelli del piano a pagamento."),

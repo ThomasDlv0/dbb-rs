@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use crate::letters::plain;
 use crate::{HIGHLIGHT_END, HIGHLIGHT_START};
 
 /// Longueur maximale d'un extrait, en caractères.
@@ -191,7 +192,7 @@ impl<'a> Reader<'a> {
     /// Le premier groupe de passages assez proches pour être vus ensemble, parmi ceux qui
     /// réunissent le plus de mots cherchés.
     fn best_passages(&self, query: &str) -> Option<Range<usize>> {
-        let words: Vec<&str> = query
+        let words: Vec<String> = query
             .split_whitespace()
             // `#docker` ne cherche que dans les tags.
             .filter(|word| !word.starts_with('#'))
@@ -199,18 +200,24 @@ impl<'a> Reader<'a> {
                 word.split(|c: char| !c.is_alphanumeric())
                     .find(|word| !word.is_empty())
             })
+            .map(plain)
+            .collect();
+        let passages: Vec<String> = self
+            .passages
+            .iter()
+            .map(|passage| plain(&self.text[passage.clone()]))
             .collect();
         let mut best = None;
         let mut most = 0;
         for (index, first) in self.passages.iter().enumerate() {
             let mut seen = vec![false; words.len()];
             let mut end = first.end;
-            for passage in &self.passages[index..] {
+            for (passage, letters) in self.passages.iter().zip(&passages).skip(index) {
                 if passage.end > first.start + VISIBLE {
                     break;
                 }
                 for (word, seen) in words.iter().zip(&mut seen) {
-                    if !*seen && starts_with(&self.text[passage.clone()], word) {
+                    if !*seen && starts_with(letters, word) {
                         *seen = true;
                         end = passage.end;
                     }
@@ -254,14 +261,15 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Dit si un passage trouvé commence par `word`. FTS5 a déjà vérifié les lettres sans tenir compte
-/// des accents : une lettre accentuée va donc avec n'importe quelle autre.
+/// Dit si un passage trouvé commence par `word`, tous deux passés par [`plain`]. FTS5 a déjà
+/// vérifié les lettres sans tenir compte des accents : une lettre accentuée va donc avec n'importe
+/// quelle autre.
 fn starts_with(passage: &str, word: &str) -> bool {
     let mut letters = passage.chars();
     word.chars().all(|expected| {
-        letters.next().is_some_and(|letter| {
-            !letter.is_ascii() || !expected.is_ascii() || letter.eq_ignore_ascii_case(&expected)
-        })
+        letters
+            .next()
+            .is_some_and(|letter| !letter.is_ascii() || !expected.is_ascii() || letter == expected)
     })
 }
 

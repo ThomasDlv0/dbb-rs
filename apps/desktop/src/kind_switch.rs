@@ -288,7 +288,7 @@ pub fn kind_switch(
             class:sorting=move || drag.with(Option::is_some)
             class:dropped=move || drag.with(|drag| drag.as_ref().is_some_and(|drag| drag.dropped))
             role="group"
-            aria-label=t!("Type à modifier", "Type to edit")
+            aria-label=t!("Type à modifier", "Note type to edit")
         >
             <For each=move || order.get() key=|kind| *kind children=button />
         </div>

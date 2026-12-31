@@ -802,6 +802,77 @@ fn variable_end(chars: &[char], start: usize) -> usize {
     }
 }
 
+// Les mots qui se remarquent dans ce qu'affiche un terminal, dans les langues de l'app : anglais,
+// français, allemand, espagnol, italien, néerlandais, polonais, portugais, russe, ukrainien.
+
+#[rustfmt::skip]
+const ERRORS: &[&str] = &[
+    "error", "errors", "err", "fatal", "failed", "failure", "refused", "denied", "rejected",
+    "aborted", "exception", "traceback", "panic", "panicked", "critical", "unauthorized",
+    "forbidden",
+    "erreur", "erreurs", "échec", "échoué", "échouée", "refusé", "refusée", "critique",
+    "fehler", "fehlgeschlagen", "verweigert", "abgelehnt", "abgebrochen", "kritisch",
+    "errores", "fallo", "falló", "fallido", "fallida", "denegado", "denegada", "rechazado",
+    "rechazada", "crítico", "crítica",
+    "errore", "errori", "fallito", "fallita", "negato", "negata", "rifiutato", "rifiutata",
+    "fatale", "critico",
+    "fout", "fouten", "mislukt", "geweigerd", "afgebroken", "kritiek",
+    "błąd", "błędy", "błędów", "niepowodzenie", "odmowa", "odrzucono", "przerwano", "krytyczny",
+    "erro", "erros", "falha", "falhou", "negado", "negada", "recusado", "recusada", "rejeitado",
+    "ошибка", "ошибки", "ошибок", "сбой", "отказано", "отклонено", "прервано",
+    "помилка", "помилки", "помилок", "збій", "відмовлено", "відхилено", "перервано",
+];
+
+#[rustfmt::skip]
+const WARNINGS: &[&str] = &[
+    "warning", "warnings", "warn", "deprecated",
+    "avertissement", "avertissements", "attention", "obsolète",
+    "warnung", "warnungen", "achtung", "veraltet",
+    "advertencia", "advertencias", "aviso", "avisos", "atención", "obsoleto",
+    "avviso", "avvisi", "attenzione",
+    "waarschuwing", "waarschuwingen", "verouderd",
+    "ostrzeżenie", "ostrzeżenia", "ostrzeżeń", "uwaga", "przestarzały",
+    "atenção",
+    "предупреждение", "предупреждения", "предупреждений", "внимание", "устарело",
+    "попередження", "попереджень", "увага", "застаріло",
+];
+
+#[rustfmt::skip]
+const SUCCESSES: &[&str] = &[
+    "ok", "success", "successful", "successfully", "succeeded", "done", "passed",
+    "succès", "réussi", "réussie",
+    "erfolg", "erfolgreich", "fertig",
+    "éxito", "correctamente",
+    "successo", "riuscito", "riuscita", "completato",
+    "gelukt", "geslaagd", "voltooid",
+    "sukces", "pomyślnie", "powodzeniem", "gotowe",
+    "sucesso", "concluído", "concluída",
+    "успешно", "готово",
+    "успішно",
+];
+
+#[rustfmt::skip]
+const HINTS: &[&str] = &[
+    "hint", "hints", "info", "note", "notice",
+    "conseil", "astuce",
+    "hinweis", "tipp",
+    "nota", "consejo",
+    "suggerimento",
+    "opmerking", "tip",
+    "wskazówka",
+    "dica",
+    "примечание", "подсказка",
+    "примітка", "підказка",
+];
+
+/// Ce qui précède le mot « erreur » quand il n'y en a pas : « 0 erreur », « sans erreur ».
+#[rustfmt::skip]
+const NONE: &[&str] = &[
+    "0", "no", "aucun", "aucune", "sans", "kein", "keine", "ohne", "ningún", "ninguna", "sin",
+    "nessun", "nessuna", "senza", "geen", "zonder", "brak", "bez", "nenhum", "nenhuma", "sem",
+    "нет", "без", "немає",
+];
+
 /// Ce que le terminal affiche : mots d'erreur, d'avertissement et de succès, chaînes entre
 /// guillemets, adresses web. Le reste garde la couleur du texte.
 fn output(content: &str) -> Vec<Token> {
@@ -873,74 +944,21 @@ fn output_word(word: &str, previous: &str) -> Kind {
             '[' | ']' | '(' | ')' | ':' | ',' | '.' | ';' | '!' | '*'
         )
     });
-    let count_is_zero = matches!(previous, "0" | "no" | "aucune" | "aucun" | "sans");
     let is = |words: &[&str]| words.contains(&bare);
-    if is(&[
-        "error",
-        "errors",
-        "err",
-        "erreur",
-        "erreurs",
-        "fatal",
-        "failed",
-        "failure",
-        "échec",
-        "échoué",
-        "échouée",
-        "refused",
-        "refusé",
-        "refusée",
-        "denied",
-        "rejected",
-        "aborted",
-        "exception",
-        "traceback",
-        "panic",
-        "panicked",
-        "critical",
-        "critique",
-        "unauthorized",
-        "forbidden",
-    ]) {
+    let count_is_zero = NONE.contains(&previous);
+    if is(ERRORS) || is(WARNINGS) {
         return if count_is_zero {
             Kind::Success
-        } else {
+        } else if is(ERRORS) {
             Kind::Error
-        };
-    }
-    if is(&[
-        "warning",
-        "warnings",
-        "warn",
-        "avertissement",
-        "avertissements",
-        "attention",
-        "deprecated",
-        "obsolète",
-    ]) {
-        return if count_is_zero {
-            Kind::Success
         } else {
             Kind::Warning
         };
     }
-    if is(&[
-        "ok",
-        "success",
-        "successful",
-        "successfully",
-        "succès",
-        "succeeded",
-        "done",
-        "passed",
-        "réussi",
-        "réussie",
-    ]) {
+    if is(SUCCESSES) {
         return Kind::Success;
     }
-    if is(&[
-        "hint", "hints", "info", "note", "notice", "conseil", "astuce",
-    ]) {
+    if is(HINTS) {
         return Kind::Info;
     }
     Kind::Plain
@@ -955,6 +973,52 @@ mod tests {
             .into_iter()
             .filter(|(_, text)| !text.trim().is_empty())
             .collect()
+    }
+
+    #[test]
+    fn messages_stand_out_in_every_language() {
+        for (message, error, fine, none) in [
+            ("Error: access denied", "Error:", "Done", "no errors"),
+            ("Erreur : accès refusé", "refusé", "réussi", "sans erreur"),
+            (
+                "Fehler: Zugriff verweigert",
+                "Fehler:",
+                "erfolgreich",
+                "keine Fehler",
+            ),
+            ("Error: acceso denegado", "denegado", "éxito", "sin errores"),
+            (
+                "Errore: accesso negato",
+                "Errore:",
+                "completato",
+                "nessun errore",
+            ),
+            (
+                "Fout: toegang geweigerd",
+                "Fout:",
+                "voltooid",
+                "geen fouten",
+            ),
+            ("Błąd: odmowa dostępu", "Błąd:", "pomyślnie", "brak błędów"),
+            ("Erro: acesso negado", "Erro:", "sucesso", "sem erros"),
+            (
+                "Ошибка: отказано в доступе",
+                "Ошибка:",
+                "успешно",
+                "без ошибок",
+            ),
+            (
+                "Помилка: відмовлено в доступі",
+                "Помилка:",
+                "успішно",
+                "немає помилок",
+            ),
+        ] {
+            has("", message, Kind::Error, error);
+            has("", &format!("» {fine}"), Kind::Success, fine);
+            let word = none.split(' ').next_back().unwrap();
+            has("", &format!("» {none}"), Kind::Success, word);
+        }
     }
 
     fn has(language: &str, content: &str, kind: Kind, text: &str) {

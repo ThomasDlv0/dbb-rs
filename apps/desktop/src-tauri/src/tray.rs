@@ -297,10 +297,11 @@ pub fn refresh(app: &AppHandle) {
         .ok()
         .and_then(|store| store.count().ok())
         .unwrap_or(0);
-    let _ = menu.info.set_text(format!(
-        "{} · version {}",
-        entries_label(count),
-        app.package_info().version
+    let _ = menu.info.set_text(tf!(
+        "{notes} · version {version}",
+        "{notes} · version {version}",
+        notes = entries_label(count),
+        version = app.package_info().version
     ));
 }
 

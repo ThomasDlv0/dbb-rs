@@ -176,6 +176,31 @@ pub fn primary_modifier(event: &web_sys::KeyboardEvent) -> bool {
     }
 }
 
+/// La touche d'un raccourci : `s` pour ⌘S ou Ctrl+S. Avec un clavier russe ou ukrainien, la touche S
+/// écrit « ы » ou « і » : c'est alors la lettre qu'elle a sur un clavier latin, comme dans les
+/// autres apps.
+pub fn shortcut_key(event: &web_sys::KeyboardEvent) -> String {
+    latin_key(&event.key(), &event.code())
+}
+
+/// `key` : ce que la touche écrit. `code` : sa place sur le clavier.
+fn latin_key(key: &str, code: &str) -> String {
+    let is_character = key.chars().count() == 1;
+    if is_character && !key.is_ascii() {
+        if let Some(letter) = code.strip_prefix("Key") {
+            return letter.to_lowercase();
+        }
+        if code == "Comma" {
+            return ",".to_string();
+        }
+    }
+    if is_character {
+        key.to_lowercase()
+    } else {
+        key.to_string()
+    }
+}
+
 /// Nom de la touche principale, pour les aides affichées.
 pub fn mod_key() -> &'static str {
     if is_mac() {
@@ -339,6 +364,30 @@ mod tests {
             assert_eq!(format_cost(0.0001), "less than 0.1 cents");
             assert_eq!(format_cost(1.234), "$1.23");
         });
+    }
+
+    #[test]
+    fn shortcuts_work_with_every_keyboard() {
+        for (key, code, expected) in [
+            ("s", "KeyS", "s"),
+            // Maj ou verrouillage des majuscules.
+            ("S", "KeyS", "s"),
+            // Clavier français : la lettre écrite compte, pas la place de la touche.
+            ("a", "KeyQ", "a"),
+            (",", "KeyM", ","),
+            // Claviers russe et ukrainien.
+            ("ы", "KeyS", "s"),
+            ("і", "KeyS", "s"),
+            ("А", "KeyF", "f"),
+            ("б", "Comma", ","),
+            // Ces lettres-là n'ont pas de raccourci.
+            ("é", "Digit2", "é"),
+            ("ö", "Semicolon", "ö"),
+            ("Enter", "Enter", "Enter"),
+            ("ArrowDown", "ArrowDown", "ArrowDown"),
+        ] {
+            assert_eq!(latin_key(key, code), expected, "{key} ({code})");
+        }
     }
 
     #[test]

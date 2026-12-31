@@ -288,7 +288,7 @@ pub fn Palette() -> impl IntoView {
             return;
         }
         let primary = util::primary_modifier(&event);
-        match event.key().as_str() {
+        match util::shortcut_key(&event).as_str() {
             "ArrowDown" => {
                 event.prevent_default();
                 let count = hits.with_untracked(Vec::len);
@@ -320,17 +320,17 @@ pub fn Palette() -> impl IntoView {
                     });
                 }
             }
-            "n" | "N" if primary => {
+            "n" if primary => {
                 event.prevent_default();
                 new_entry(None);
             }
-            "d" | "D" if primary => {
+            "d" if primary => {
                 event.prevent_default();
                 if let Some(id) = selected_id().filter(|_| !event.repeat()) {
                     toggle_star(id);
                 }
             }
-            "f" | "F" if primary => {
+            "f" if primary => {
                 event.prevent_default();
                 if !event.repeat() {
                     favorites_only.update(|only| *only = !*only);

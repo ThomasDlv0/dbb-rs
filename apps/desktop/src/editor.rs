@@ -948,7 +948,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             return;
         }
         let primary = util::primary_modifier(&event);
-        let key = event.key();
+        let key = util::shortcut_key(&event);
         // Tant que le panneau IA est ouvert, ⌘↵ envoie le message et Échap le ferme.
         if ai_open.get_untracked() {
             if primary && key == "Enter" {
@@ -962,16 +962,16 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                 return;
             }
         }
-        if primary && key.eq_ignore_ascii_case("j") {
+        if primary && key == "j" {
             event.prevent_default();
             toggle_ai();
-        } else if primary && key.eq_ignore_ascii_case("s") {
+        } else if primary && key == "s" {
             event.prevent_default();
             save(false);
         } else if primary && key == "Enter" {
             event.prevent_default();
             save(true);
-        } else if primary && key.eq_ignore_ascii_case("p") {
+        } else if primary && key == "p" {
             event.prevent_default();
             preview.update(|shown| *shown = !*shown);
         } else if key == "Escape" {

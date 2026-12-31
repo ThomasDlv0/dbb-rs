@@ -112,6 +112,9 @@ fn search_stays_fast_with_a_thousand_entries() {
         ("do", 6.0),
         ("docker", 6.0),
         ("erreur nginx", 8.0),
+        // Des mots cherchés sous beaucoup d'écritures : « l » ou « ł », « е » ou « ё »…
+        ("le parallèle de l'installeur", 12.0),
+        ("переопределение", 12.0),
     ] {
         let ms = median_ms(&store, query);
         println!("recherche « {query} » sur 1 000 fiches : {ms:.2} ms");
