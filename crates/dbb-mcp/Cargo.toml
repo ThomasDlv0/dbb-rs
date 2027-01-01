@@ -1,0 +1,15 @@
+[package]
+name = "dbb-mcp"
+description = "Connecteur MCP de DBB : les autres IA cherchent, lisent et écrivent les fiches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+dbb-types = { workspace = true }
+dbb-store = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -6,8 +6,10 @@
 //! ```
 //!
 //! Sur un Mac M4 Max (décembre 2026) : « d » ≈ 6 ms et « docker » ≈ 1 ms (10 et 2,5 ms
-//! avant que l'extrait ne soit calculé qu'aux fiches gardées). Les bornes, environ 5 fois
-//! ces durées, repèrent une régression nette, pas une différence entre machines.
+//! avant que l'extrait ne soit calculé qu'aux fiches gardées). En janvier 2027, avec 13 000 mots
+//! différents, les fiches proches en demandent 5, et 14 pour sept fautes de frappe d'un coup. Les
+//! bornes, environ 5 fois ces durées, repèrent une régression nette, pas une différence entre
+//! machines.
 
 use std::time::Instant;
 
@@ -99,11 +101,42 @@ fn median_ms(store: &Store, query: &str) -> f64 {
     samples[samples.len() / 2]
 }
 
+/// Ajoute à chaque fiche des mots que les autres n'ont pas, comme de vrais textes : la recherche
+/// des fautes de frappe parcourt tous les mots différents.
+fn vary(store: &Store, distinct: usize) {
+    let mut rng = Lcg(7);
+    let syllables = [
+        "ka", "ro", "mi", "tel", "gu", "san", "pir", "do", "ve", "lux",
+    ];
+    let hits = store.search("", 1_000).unwrap();
+    for hit in &hits {
+        let words: Vec<String> = (0..distinct / hits.len())
+            .map(|_| {
+                let length = 2 + rng.below(4);
+                (0..length)
+                    .map(|_| syllables[rng.below(syllables.len())])
+                    .collect()
+            })
+            .collect();
+        let entry = store.get(&hit.id).unwrap().unwrap();
+        store
+            .save(EntryInput {
+                id: Some(entry.id),
+                kind: entry.kind,
+                title: entry.title,
+                body: format!("{}\n{}", entry.body, words.join(" ")),
+                tags: entry.tags,
+            })
+            .unwrap();
+    }
+}
+
 #[test]
 #[ignore = "mesure de durée : cargo test -p dbb-store --release -- --ignored --nocapture"]
 fn search_stays_fast_with_a_thousand_entries() {
     let store = Store::open_in_memory().unwrap();
     fill(&store, 1_000);
+    vary(&store, 30_000);
     // Sans optimisation, tout est bien plus lent : on ne vérifie alors que l'ordre de grandeur.
     let slack = if cfg!(debug_assertions) { 10.0 } else { 1.0 };
     for (query, max_ms) in [
@@ -113,8 +146,12 @@ fn search_stays_fast_with_a_thousand_entries() {
         ("docker", 6.0),
         ("erreur nginx", 8.0),
         // Des mots cherchés sous beaucoup d'écritures : « l » ou « ł », « е » ou « ё »…
-        ("le parallèle de l'installeur", 12.0),
-        ("переопределение", 12.0),
+        ("le parallèle de l'installeur", 25.0),
+        ("переопределение", 25.0),
+        // Aucun résultat exact : les fiches proches, avec ou sans faute de frappe.
+        ("ngnix", 25.0),
+        ("comment renouveler le certifcat", 25.0),
+        ("dokcer ngnix certifcat résau erreru servuer fichire", 70.0),
     ] {
         let ms = median_ms(&store, query);
         println!("recherche « {query} » sur 1 000 fiches : {ms:.2} ms");

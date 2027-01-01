@@ -2,7 +2,7 @@
 //! l'appelle pas), les fenêtres d'édition et les réglages.
 
 use std::sync::atomic::Ordering;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{lang, t, Lang};
 use tauri::{
@@ -11,7 +11,7 @@ use tauri::{
 };
 
 use crate::state::AppState;
-use crate::{appearance, glass, shortcut};
+use crate::{appearance, glass, shortcut, sync, unsaved};
 
 pub const PALETTE: &str = "palette";
 const SETTINGS: &str = "settings";
@@ -35,6 +35,9 @@ const BLUR_GRACE_MS: i64 = 300;
 /// Sous Linux, appuyer sur le raccourci retire le focus à la fenêtre avant que DBB n'en soit
 /// averti : pendant ce délai, elle compte encore comme celle de devant.
 const SHORTCUT_BLUR_MS: i64 = 200;
+
+/// Ce qu'une IA écrit dans les fiches se voit au bout d'une seconde, pendant qu'on regarde DBB.
+const WATCH_EVERY: Duration = Duration::from_secs(1);
 
 /// Taille de la barre de recherche, et sa hauteur la plus grande pendant un aperçu.
 const PALETTE_SIZE: (f64, f64) = (780.0, 500.0);
@@ -127,6 +130,14 @@ pub fn create_palette(app: &AppHandle) -> tauri::Result<()> {
         // réglable ailleurs.
         .transparent(true)
         .visible(false);
+    // Sous Windows, une barre de taille fixe a un cadre blanc tout autour. Elle peut donc s'étirer, mais
+    // seulement vers le bas, comme pendant un aperçu ; elle reprend sa taille quand elle se rouvre.
+    #[cfg(target_os = "windows")]
+    let builder = builder
+        .resizable(true)
+        .maximizable(false)
+        .min_inner_size(PALETTE_SIZE.0, PALETTE_SIZE.1)
+        .max_inner_size(PALETTE_SIZE.0, PALETTE_LARGE_HEIGHT);
     let window = builder.build()?;
     appearance::apply(&window);
     // Le vrai verre, s'il existe : posé dès que la page aura mesuré ses pièces.
@@ -163,6 +174,7 @@ pub fn show_palette(app: &AppHandle) {
     app.state::<AppState>()
         .palette_shown_at
         .store(now_ms(), Ordering::Relaxed);
+    take_keyboard(app);
     // Un aperçu était peut-être ouvert quand la barre s'est cachée.
     enlarge_palette(app, false);
     place_on_active_screen(app, &window);
@@ -171,7 +183,7 @@ pub fn show_palette(app: &AppHandle) {
     glass::fade_in_palette(app);
     let _ = app.emit(PALETTE_SHOWN_EVENT, ());
     // Les fiches modifiées sur un autre ordinateur arrivent pendant qu'on tape.
-    crate::sync::request_if_stale(app);
+    sync::request_if_stale(app);
 }
 
 /// Agrandit la barre vers le bas, dans la limite de l'écran, le temps de regarder une source ;
@@ -195,11 +207,42 @@ pub fn enlarge_palette(app: &AppHandle, large: bool) {
     let _ = window.set_size(LogicalSize::new(width, height));
 }
 
+/// Cache la barre de recherche, et rend le clavier à l'app où on était.
 pub fn hide_palette(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(PALETTE) {
+    put_palette_away(app);
+    give_keyboard_back(app);
+}
+
+/// Cache la barre de recherche, quand une autre fenêtre de DBB prend sa place.
+fn put_palette_away(app: &AppHandle) {
+    let palette = app.get_webview_window(PALETTE);
+    if let Some(window) = palette.filter(|window| window.is_visible().unwrap_or(true)) {
         let _ = window.hide();
         let _ = app.emit(PALETTE_HIDDEN_EVENT, ());
     }
+}
+
+/// Sur Mac, une app garde le clavier même sans aucune fenêtre à l'écran : on ne peut pas coller dans
+/// l'app d'avant sans cliquer dessus. Se cacher elle-même le lui rend, comme ⌘H. Ailleurs, le
+/// système le fait tout seul.
+pub fn give_keyboard_back(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let on_screen = |window: &WebviewWindow| window.is_visible().unwrap_or(false);
+        if !app.webview_windows().values().any(on_screen) {
+            let _ = app.hide();
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// L'app s'était cachée : ses fenêtres ne se montreraient pas.
+fn take_keyboard(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 /// Le raccourci global ouvre la barre de recherche, ou la referme si elle est devant.
@@ -229,6 +272,9 @@ pub fn toggle(app: &AppHandle) {
             bring_to_front(window)
         };
     }
+    if hide {
+        give_keyboard_back(app);
+    }
 }
 
 /// Les Réglages et les fiches, même cachés ou derrière une autre app, la dernière regardée à la
@@ -255,6 +301,8 @@ pub struct Focus {
     order: Vec<String>,
     /// Moment (en ms) où elle a perdu le focus. `None` : elle l'a encore.
     lost_at: Option<i64>,
+    /// On guette ce qu'une IA écrit dans les fiches (voir [`watch_outside_changes`]).
+    watching: bool,
 }
 
 impl Focus {
@@ -274,6 +322,11 @@ impl Focus {
     fn rank(&self, label: &str) -> Option<usize> {
         self.order.iter().position(|known| known == label)
     }
+
+    /// Une fenêtre de DBB est devant.
+    fn is_here(&self) -> bool {
+        !self.order.is_empty() && self.lost_at.is_none()
+    }
 }
 
 /// Une fenêtre de DBB a pris ou perdu le focus.
@@ -283,6 +336,9 @@ pub fn note_focus(app: &AppHandle, label: &str, focused: bool) {
         return;
     };
     if focused {
+        if !std::mem::replace(&mut focus.watching, true) {
+            watch_outside_changes(app);
+        }
         // Les fenêtres fermées depuis sont oubliées.
         focus
             .order
@@ -291,6 +347,24 @@ pub fn note_focus(app: &AppHandle, label: &str, focused: bool) {
     } else {
         focus.lost(label, now_ms());
     }
+}
+
+/// Tant que DBB est devant, ce qu'une IA écrit dans les fiches s'affiche aussitôt. Le reste du temps,
+/// personne ne le regarde.
+fn watch_outside_changes(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        sync::notice_outside_changes(&app);
+        std::thread::sleep(WATCH_EVERY);
+        let state = app.state::<AppState>();
+        let Ok(mut focus) = state.focus.lock() else {
+            return;
+        };
+        if !focus.is_here() {
+            focus.watching = false;
+            return;
+        }
+    });
 }
 
 /// Vrai si cette fenêtre est devant les autres, avec le focus.
@@ -318,6 +392,7 @@ pub fn open_editor(
     id: Option<String>,
     title: Option<String>,
 ) -> tauri::Result<()> {
+    put_palette_away(app);
     let label = match &id {
         Some(id) => format!("{EDITOR_PREFIX}{}", label_part(id)),
         None => format!("{NEW_EDITOR_PREFIX}{}", now_ms()),
@@ -325,7 +400,29 @@ pub fn open_editor(
     if let Some(window) = app.get_webview_window(&label) {
         return bring_to_front(&window);
     }
+    let window = build_editor(app, &label, id, title, true)?;
+    take_keyboard(app);
+    window.set_focus()
+}
 
+/// Rouvre la fenêtre d'une fiche dont le texte n'avait pas été enregistré, sous le même nom : c'est
+/// celui de son brouillon.
+pub fn reopen_editor(
+    app: &AppHandle,
+    label: &str,
+    id: Option<String>,
+    visible: bool,
+) -> tauri::Result<()> {
+    build_editor(app, label, id, None, visible).map(|_| ())
+}
+
+fn build_editor(
+    app: &AppHandle,
+    label: &str,
+    id: Option<String>,
+    title: Option<String>,
+    visible: bool,
+) -> tauri::Result<WebviewWindow> {
     let mut params = Vec::new();
     if let Some(id) = &id {
         params.push(format!("id={}", encode_component(id)));
@@ -340,8 +437,9 @@ pub fn open_editor(
     params.push(page_params(app));
     let url = format!("index.html#/editor?{}", params.join("&"));
 
-    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
-        .title(title_of(&label))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+        .title(title_of(label))
+        .visible(visible)
         .inner_size(1080.0, 740.0)
         .min_inner_size(680.0, 460.0)
         // Les fichiers glissés sur la fiche vont à la page, qui les joint à la conversation
@@ -351,15 +449,27 @@ pub fn open_editor(
     let window = framed_window(app, builder).build()?;
     appearance::apply(&window);
     follow_glass(&window);
-    if id.is_none() {
-        back_to_palette(&window, |_| true);
-    }
-    window.set_focus()
+    // Son texte d'abord. Ensuite, une nouvelle fiche laisse la place à la barre de recherche.
+    let (handle, is_new) = (window.clone(), label.starts_with(NEW_EDITOR_PREFIX));
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            if !unsaved::may_close(&handle) {
+                api.prevent_close();
+            } else if is_new && !unsaved::is_leaving(handle.app_handle()) {
+                show_palette(handle.app_handle());
+            }
+        }
+    });
+    Ok(window)
 }
 
 /// Vrai pour une fenêtre qui montre une fiche.
 pub fn is_editor(window: &WebviewWindow) -> bool {
-    window.label().starts_with(EDITOR_PREFIX)
+    is_editor_label(window.label())
+}
+
+pub fn is_editor_label(label: &str) -> bool {
+    label.starts_with(EDITOR_PREFIX)
 }
 
 /// Ouvre les Réglages, sur un onglet précis si besoin (`general`, `appearance`, `entries`,
@@ -368,7 +478,7 @@ pub fn is_editor(window: &WebviewWindow) -> bool {
 /// La barre de recherche se ferme, et revient avec la fermeture des Réglages. Pas quand ils
 /// ont été ouverts depuis une fiche (`from_entry`) : on revient alors à cette fiche.
 pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> tauri::Result<()> {
-    hide_palette(app);
+    put_palette_away(app);
     app.state::<AppState>()
         .settings_from_entry
         .store(from_entry, Ordering::Relaxed);
@@ -400,23 +510,19 @@ pub fn open_settings(app: &AppHandle, tab: Option<&str>, from_entry: bool) -> ta
             shortcut::resume(&handle);
         }
     });
-    back_to_palette(&window, |app| {
-        let state = app.state::<AppState>();
-        !state.settings_from_entry.load(Ordering::Relaxed)
-    });
-    window.set_focus()
-}
-
-/// Quand on ferme cette fenêtre, la barre de recherche revient, si `wanted` le veut à ce
-/// moment-là. Elle s'affiche avant que la fenêtre ne disparaisse : elle garde ainsi le focus.
-/// Quitter DBB ne passe pas par là.
-fn back_to_palette(window: &WebviewWindow, wanted: impl Fn(&AppHandle) -> bool + Send + 'static) {
-    let app = window.app_handle().clone();
+    // La barre de recherche revient avant que la fenêtre ne disparaisse : DBB garde ainsi le
+    // clavier.
+    let handle = app.clone();
     window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::CloseRequested { .. }) && wanted(&app) {
-            show_palette(&app);
+        let state = handle.state::<AppState>();
+        if matches!(event, WindowEvent::CloseRequested { .. })
+            && !state.settings_from_entry.load(Ordering::Relaxed)
+        {
+            show_palette(&handle);
         }
     });
+    take_keyboard(app);
+    window.set_focus()
 }
 
 /// Le verre d'une fenêtre suit le thème clair ou sombre, et s'oublie à sa fermeture.
@@ -464,7 +570,8 @@ fn framed_window<'a>(
 #[cfg(target_os = "macos")]
 const BAND_CENTER: f64 = 34.0;
 
-fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
+pub fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
+    take_keyboard(window.app_handle());
     window.unminimize()?;
     window.show()?;
     window.set_focus()
@@ -552,20 +659,22 @@ mod tests {
     #[test]
     fn windows_come_back_in_the_order_they_were_used() {
         let mut focus = Focus::default();
+        assert!(!focus.is_here());
         focus.gained("editor-1");
         focus.gained(SETTINGS);
         // En retard : les Réglages ont déjà pris le focus, ils l'ont toujours.
         focus.lost("editor-1", 10);
-        assert_eq!(focus.lost_at, None);
+        assert!(focus.is_here());
         assert!(focus.rank("editor-1") < focus.rank(SETTINGS));
 
         focus.lost(SETTINGS, 20);
         assert_eq!(focus.lost_at, Some(20));
+        assert!(!focus.is_here());
 
         // On revient à la fiche : elle passe devant.
         focus.gained("editor-1");
         assert_eq!(focus.order, [SETTINGS, "editor-1"]);
-        assert_eq!(focus.lost_at, None);
+        assert!(focus.is_here());
         // Une fenêtre jamais regardée passe derrière.
         assert!(focus.rank("editor-2") < focus.rank(SETTINGS));
     }

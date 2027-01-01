@@ -3,7 +3,7 @@
 use dbb_types::{excerpt, spellings, Entry, EntryKind, SearchHit};
 use rusqlite::{params, Connection, Row};
 
-use crate::{entry_from_row, split_tags, Result};
+use crate::{entry_from_row, nearby, split_tags, Result};
 
 /// Les fiches où chercher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11,6 +11,21 @@ pub(crate) enum Scope {
     All,
     Favorites,
 }
+
+impl Scope {
+    /// Ce qu'une requête sur `entries AS e` doit ajouter pour s'y tenir.
+    pub(crate) fn condition(self) -> &'static str {
+        match self {
+            Scope::All => "",
+            Scope::Favorites => "AND e.id IN (SELECT entry_id FROM favorites WHERE favorite = 1)",
+        }
+    }
+}
+
+/// Avec moins de résultats exacts, on propose aussi les fiches proches.
+const ENOUGH: usize = 3;
+/// Fiches proches proposées, au plus.
+const MOST_CLOSE: usize = 10;
 
 /// Sans texte tapé, combien de fiches consultées passent devant les autres : assez pour s'y
 /// retrouver, sans repousser trop loin celles qu'on vient d'écrire.
@@ -21,7 +36,7 @@ const SIMILAR_WORDS: usize = 40;
 /// n'écrit pas toujours dans celle des menus. `make`, `which` ou `where` n'y sont pas, ni `su`,
 /// `man`, `del`, `net` ou `lo` : ce sont aussi des commandes ou des noms d'informatique.
 #[rustfmt::skip]
-const EMPTY_WORDS: &[&str] = &[
+pub(crate) const EMPTY_WORDS: &[&str] = &[
     "a", "à", "ai", "aimerais", "as", "au", "aux", "avec", "c", "ce", "ces", "cette", "comment",
     "commande", "cree", "crée", "creer", "créer", "d", "dans", "de", "des", "du", "ecris", "écris",
     "en", "est", "et", "faire", "fais", "fait", "faut", "fiche", "il", "j", "je", "l", "la", "le",
@@ -110,8 +125,9 @@ fn any_spelling(word: &str, end: &str) -> String {
     }
 }
 
-/// Cherche les fiches correspondant à `query`. Sans mot utile, renvoie les dernières consultées
-/// puis les dernières modifiées, ou les favoris en commençant par le dernier ajouté.
+/// Cherche les fiches correspondant à `query`, puis, s'il y en a peu, celles qui s'en approchent.
+/// Sans mot utile, renvoie les dernières consultées puis les dernières modifiées, ou les favoris en
+/// commençant par le dernier ajouté.
 pub(crate) fn search(
     conn: &Connection,
     query: &str,
@@ -125,10 +141,7 @@ pub(crate) fn search(
             Scope::Favorites => favorites(conn, limit),
         };
     }
-    let only = match scope {
-        Scope::All => "",
-        Scope::Favorites => "AND e.id IN (SELECT entry_id FROM favorites WHERE favorite = 1)",
-    };
+    let only = scope.condition();
     // Classement : un mot trouvé dans le titre compte 8 fois plus que dans le contenu,
     // dans les tags 4 fois plus ; à égalité, la fiche modifiée le plus récemment d'abord.
     // L'extrait n'est calculé qu'ensuite, pour les fiches gardées : le calculer pour toutes
@@ -152,11 +165,15 @@ pub(crate) fn search(
          WHERE entries_fts MATCH ?1
          ORDER BY top.score, top.updated_at DESC"
     ))?;
-    let hits = stmt
+    let mut hits = stmt
         .query_map(params![fts_query, limit as i64], |row| {
             hit_from_row(row, query)
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if hits.len() < ENOUGH {
+        let room = (limit - hits.len()).min(MOST_CLOSE);
+        hits.extend(nearby::search(conn, query, room, scope, &hits)?);
+    }
     Ok(hits)
 }
 
@@ -259,7 +276,7 @@ fn list(conn: &Connection, sql: &str, limit: usize) -> Result<Vec<SearchHit>> {
 }
 
 /// `query` est la recherche qui a trouvé la fiche, dont les passages trouvés sont marqués.
-fn hit_from_row(row: &Row<'_>, query: &str) -> rusqlite::Result<SearchHit> {
+pub(crate) fn hit_from_row(row: &Row<'_>, query: &str) -> rusqlite::Result<SearchHit> {
     let kind: String = row.get(1)?;
     let tags: String = row.get(3)?;
     Ok(SearchHit {
@@ -270,6 +287,7 @@ fn hit_from_row(row: &Row<'_>, query: &str) -> rusqlite::Result<SearchHit> {
         snippet: excerpt(row.get_ref(5)?.as_str()?, query),
         updated_at: row.get(4)?,
         favorite: row.get(6)?,
+        close: false,
     })
 }
 

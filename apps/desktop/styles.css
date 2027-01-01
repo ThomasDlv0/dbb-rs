@@ -311,11 +311,13 @@ html.mac .palette {
 .palette-body {
   display: grid;
   flex: 1;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(260px, 38%) 1fr;
   min-height: 0;
 }
 
 .results {
+  grid-area: 1 / 1;
   margin: 0;
   padding: var(--s2);
   overflow-y: auto;
@@ -327,6 +329,7 @@ html.mac .palette {
 }
 
 .result {
+  position: relative;
   padding: var(--s2) var(--s3);
   border-radius: var(--radius);
   cursor: default;
@@ -342,6 +345,47 @@ html.mac .palette {
 
 .result.selected {
   background: var(--selected);
+}
+
+/* Les fiches proches, quand presque aucune ne contient exactement ce qui est tapé. */
+.results-label {
+  padding: var(--s2) var(--s3) var(--s1);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Créer une fiche avec ce qui est tapé : sous la liste, toujours visible. */
+.results-create {
+  display: flex;
+  grid-area: 2 / 1;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: var(--s2) var(--s4);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: solid var(--border);
+  border-width: 1px 1px 0 0;
+  cursor: pointer;
+}
+
+.results-create:hover {
+  background: var(--bg-hover);
+}
+
+.results-create span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.results-create kbd {
+  flex: none;
 }
 
 .result-top {
@@ -360,22 +404,35 @@ html.mac .palette {
   text-overflow: ellipsis;
 }
 
-/* Favoris : l'étoile de chaque carte, et celle de la barre qui n'affiche qu'eux. */
+/* Le titre a toute la ligne, sauf sous une étoile : il s'efface alors juste avant elle. */
+.result:is(:hover, .selected, .starred) .result-title {
+  --fade: linear-gradient(to right, #000 calc(100% - 46px), transparent calc(100% - 20px));
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+/* Favoris : l'étoile de chaque carte, et celle de la barre qui n'affiche qu'eux. Vide, elle n'apparaît
+   que sur la carte choisie ou survolée. */
 .star-button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
   display: grid;
-  flex: none;
   place-items: center;
   width: 28px;
   height: 28px;
-  /* Facile à viser, sans agrandir la carte. */
-  margin: -4px -7px -4px 0;
   padding: 0;
   color: var(--text-muted);
   background: transparent;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
+  opacity: 0;
   transition: color var(--fast), background-color var(--fast), transform var(--fast);
+}
+
+.result:is(:hover, .selected, .starred) .star-button {
+  opacity: 1;
 }
 
 .star-button svg {
@@ -476,6 +533,7 @@ mark {
 
 .preview-pane {
   display: flex;
+  grid-area: 1 / 2 / 3;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -968,6 +1026,16 @@ mark {
   background: var(--bg-hover);
 }
 
+/* La touche qui copie ce bloc, quand la fiche en a plusieurs. */
+.copy-button kbd {
+  min-width: 0;
+  margin-left: 4px;
+  padding: 0;
+  font-size: 11px;
+  background: none;
+  border: 0;
+}
+
 .code-actions {
   display: inline-flex;
   gap: var(--s1);
@@ -1330,6 +1398,60 @@ html.route-editor body {
   height: 18px;
   margin: 0;
   accent-color: var(--primary);
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+  margin-bottom: var(--s3);
+}
+
+/* La corbeille : une ligne par fiche supprimée. */
+.trash-list {
+  max-height: 280px;
+  margin: 0 0 var(--s3);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  scrollbar-width: thin;
+}
+
+.trash-row {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s2) var(--s3);
+}
+
+.trash-row + .trash-row {
+  border-top: 1px solid var(--border);
+}
+
+.trash-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-title,
+.trash-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trash-title {
+  font-weight: 500;
+}
+
+.trash-detail {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.trash-row .button {
+  flex: none;
 }
 
 .data-path code {
@@ -2715,6 +2837,53 @@ kbd.shortcut {
   border-radius: 12px;
 }
 
+/* Fermer une fiche pas enregistrée : la question, par-dessus tout le reste. */
+
+.leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--s5);
+  background: rgb(0 0 0 / 0.32);
+  animation: fade-in var(--fast) var(--ease-out);
+}
+
+.leaving-card {
+  max-width: 440px;
+  padding: var(--s5);
+  background: var(--card, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.32);
+  animation: pop-in 240ms var(--ease-spring);
+}
+
+.leaving-card h2 {
+  margin: 0 0 var(--s1);
+  font-size: 17px;
+}
+
+.leaving-card p {
+  margin: 0 0 var(--s4);
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.leaving-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: flex-end;
+}
+
+/* Le bouton qu'Entrée actionne se voit, même venu par le clavier sans que le système le dise. */
+.leaving-actions .button:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .ai-composer:focus-within {
   border-color: color-mix(in srgb, var(--primary) 70%, var(--border));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
@@ -2845,6 +3014,19 @@ kbd.shortcut {
 
 .ai-send svg {
   stroke-width: 2.4;
+}
+
+/* Pendant que l'IA écrit, le bouton d'envoi l'arrête. */
+.ai-send .ai-send-stop,
+.ai-send.stop .ai-send-arrow {
+  display: none;
+}
+
+.ai-send.stop .ai-send-stop {
+  display: block;
+  fill: currentColor;
+  stroke: none;
+  animation: pop-in 240ms var(--ease-spring);
 }
 
 .ai-note {
@@ -3394,6 +3576,11 @@ html.glass {
 
 html.glass .palette {
   background: var(--glass);
+  border-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+html.glass .results,
+html.glass .results-create {
   border-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
 
@@ -4048,10 +4235,12 @@ html.on-glass .search-bar {
   border-bottom-color: var(--glass-line);
 }
 
-html.on-glass .results {
-  border-right-color: var(--glass-line);
+html.on-glass .results,
+html.on-glass .results-create {
+  border-color: var(--glass-line);
 }
 
+html.on-glass .results-create:hover,
 html.on-glass .result:hover {
   background: var(--glass-hover);
 }

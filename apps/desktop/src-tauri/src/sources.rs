@@ -69,8 +69,8 @@ impl SourceFiles {
         let _ = std::fs::remove_dir_all(self.dir.join(id));
     }
 
-    /// Efface les fichiers des sources qui n'existent plus.
-    pub fn clean(&self, live: &HashSet<&str>) {
+    /// Efface les fichiers des sources qui ne sont pas à garder.
+    pub fn clean(&self, kept: &HashSet<&str>) {
         let Ok(directories) = std::fs::read_dir(&self.dir) else {
             return;
         };
@@ -82,13 +82,14 @@ impl SourceFiles {
                 .and_then(|at| at.elapsed().ok())
                 .is_some_and(|age| age > CLEAN_AFTER);
             let name = directory.file_name();
-            if old_enough && !live.contains(name.to_string_lossy().as_ref()) {
+            if old_enough && !kept.contains(name.to_string_lossy().as_ref()) {
                 let _ = std::fs::remove_dir_all(directory.path());
             }
         }
     }
 
-    fn is_here(&self, local: &LocalSource) -> bool {
+    /// Le fichier est-il sur cet ordinateur, dans sa dernière version ?
+    pub fn is_here(&self, local: &LocalSource) -> bool {
         local.is_current() && self.path(&local.source).is_file()
     }
 
@@ -166,6 +167,16 @@ pub fn safe_name(name: &str) -> String {
 
 /// Joint un fichier à une fiche.
 pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<Source, String> {
+    let local = attach(&app.state::<AppState>(), entry_id, name, bytes)?;
+    Ok(SourceFiles::of(app).view(&local))
+}
+
+fn attach(
+    state: &AppState,
+    entry_id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> Result<LocalSource, String> {
     let name = safe_name(name);
     if bytes.is_empty() {
         return Err(tf!("« {name} » est vide.", "“{name}” is empty.", name));
@@ -178,7 +189,7 @@ pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<
             limit = readable_size(SOURCE_MAX_BYTES)
         ));
     }
-    let files = SourceFiles::of(app);
+    let files = SourceFiles::new(&state.data_dir);
     let id = dbb_store::new_id();
     let file = files.write(&id, &name, bytes).map_err(|err| {
         tf!(
@@ -188,7 +199,6 @@ pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<
             err
         )
     })?;
-    let state = app.state::<AppState>();
     let added = state.store().and_then(|store| {
         let source = store
             .add_source(&id, entry_id, &name, bytes.len() as u64, &file.hash)
@@ -199,13 +209,37 @@ pub fn add(app: &AppHandle, entry_id: &str, name: &str, bytes: &[u8]) -> Result<
             file: Some(file),
         })
     });
-    match added {
-        Ok(local) => Ok(files.view(&local)),
-        Err(err) => {
-            files.remove(&id);
-            Err(err)
-        }
+    if added.is_err() {
+        files.remove(&id);
     }
+    added
+}
+
+/// Joint un fichier relu dans un export, sauf si la fiche l'a déjà. Renvoie vrai s'il manquait.
+pub fn import(state: &AppState, entry_id: &str, name: &str, bytes: &[u8]) -> Result<bool, String> {
+    let files = SourceFiles::new(&state.data_dir);
+    let hash = content_hash(bytes);
+    let sources = {
+        let store = state.store()?;
+        store.sources(entry_id).map_err(|err| err.to_string())?
+    };
+    let source = match sources.into_iter().find(|local| local.source.hash == hash) {
+        Some(local) if files.is_here(&local) => return Ok(false),
+        // Connue, mais son fichier était resté sur un autre ordinateur, ou a été effacé.
+        Some(LocalSource { source, .. }) => {
+            let written = files.write(&source.id, &source.name, bytes);
+            let written = written.map_err(|err| err.to_string())?;
+            state
+                .store()?
+                .set_source_file(&source.id, &written)
+                .map_err(|err| err.to_string())?;
+            source
+        }
+        None => attach(state, entry_id, name, bytes)?.source,
+    };
+    // L'archive vient peut-être de quelqu'un d'autre.
+    mark_downloaded(&files.path(&source));
+    Ok(true)
 }
 
 /// Les sources d'une fiche.
@@ -364,14 +398,15 @@ fn reveal_path(app: &AppHandle, path: &Path) -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
-/// Efface les fichiers des sources retirées ou des fiches supprimées.
+/// Efface les fichiers des sources retirées et des fiches effacées. Ceux des fiches de la
+/// corbeille restent : on peut encore les restaurer.
 pub fn clean(app: &AppHandle) {
-    let live = match app.state::<AppState>().store() {
-        Ok(store) => store.live_sources(),
+    let kept = match app.state::<AppState>().store() {
+        Ok(store) => store.kept_sources(),
         Err(_) => return,
     };
-    if let Ok(live) = live {
-        let ids: HashSet<&str> = live.iter().map(|local| local.source.id.as_str()).collect();
+    if let Ok(kept) = kept {
+        let ids: HashSet<&str> = kept.iter().map(String::as_str).collect();
         SourceFiles::of(app).clean(&ids);
     }
 }
@@ -422,7 +457,7 @@ pub fn notice_edits(
     Ok(changed)
 }
 
-/// Un fichier arrivé d'un autre ordinateur garde la marque « téléchargé d'Internet » :
+/// Un fichier arrivé d'un autre ordinateur ou d'un export garde la marque « téléchargé d'Internet » :
 /// macOS et Windows le contrôlent avant qu'il puisse lancer quoi que ce soit.
 pub fn mark_downloaded(path: &Path) {
     #[cfg(target_os = "macos")]

@@ -19,7 +19,7 @@ const LETTERS: [(char, &str); 6] = [
 const MOST_SPELLINGS: usize = 24;
 
 /// Un texte en minuscules, sans ces lettres.
-pub(crate) fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     for letter in text.to_lowercase().chars() {
         match LETTERS.iter().find(|(special, _)| *special == letter) {

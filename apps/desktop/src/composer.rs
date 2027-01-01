@@ -33,11 +33,13 @@ pub struct Message {
     pub width: RwSignal<f64>,
 }
 
-/// `submit` envoie le message, en terminant d'abord la dictée en cours.
+/// `submit` envoie le message, en terminant d'abord la dictée en cours. `stop` arrête l'IA : pendant
+/// qu'elle répond, le bouton d'envoi devient celui-là.
 pub fn composer(
     message: Message,
     placeholder: impl Fn() -> &'static str + Copy + Send + Sync + 'static,
     submit: impl Fn() + Copy + Send + Sync + 'static,
+    stop: impl Fn() + Copy + Send + Sync + 'static,
     attach: impl Fn(Vec<web_sys::File>) + Copy + Send + Sync + 'static,
     remove_file: impl Fn(usize) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
@@ -248,14 +250,26 @@ pub fn composer(
                 <button
                     type="button"
                     class="ai-round ai-send"
-                    aria-label=t!("Envoyer", "Send")
-                    title=t!("Envoyer", "Send")
-                    disabled=move || busy.get() || nothing_to_send()
-                    on:click=move |_| submit()
+                    class:stop=move || busy.get()
+                    aria-label=move || if busy.get() {
+                        t!("Arrêter l'IA", "Stop the AI")
+                    } else {
+                        t!("Envoyer", "Send")
+                    }
+                    title=move || if busy.get() {
+                        t!("Arrêter l'IA (Échap)", "Stop the AI (Esc)")
+                    } else {
+                        t!("Envoyer", "Send")
+                    }
+                    disabled=move || !busy.get() && nothing_to_send()
+                    on:click=move |_| if busy.get_untracked() { stop() } else { submit() }
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <svg class="ai-send-arrow" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 19V5" />
                         <path d="M6 11l6-6 6 6" />
+                    </svg>
+                    <svg class="ai-send-stop" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="7" y="7" width="10" height="10" rx="2" />
                     </svg>
                 </button>
             </div>

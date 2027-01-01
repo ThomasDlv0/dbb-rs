@@ -23,6 +23,18 @@ pub struct Rendered {
 }
 
 pub fn render(markdown: &str) -> Rendered {
+    render_with(markdown, None)
+}
+
+/// Comme [`render`], pour la barre de recherche : dans une fiche qui a plusieurs blocs de code,
+/// chaque bouton « Copier » montre la touche qui le copie. `modifier` est la touche principale.
+pub fn render_with_keys(markdown: &str, modifier: &str) -> Rendered {
+    let is_block = |event: &Event| matches!(event, Event::Start(Tag::CodeBlock(_)));
+    let blocks = Parser::new(markdown).filter(is_block).take(2).count();
+    render_with(markdown, (blocks > 1).then_some(modifier))
+}
+
+fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     let mut events = Vec::new();
@@ -48,6 +60,7 @@ pub fn render(markdown: &str) -> Rendered {
                             &language,
                             &content,
                             command.is_some(),
+                            modifier,
                         );
                         events.push(Event::Html(html.into()));
                         code_blocks.push(content);
@@ -114,7 +127,13 @@ fn safe_url(url: CowStr<'_>) -> CowStr<'_> {
     }
 }
 
-fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) -> String {
+fn code_block_html(
+    index: usize,
+    language: &str,
+    content: &str,
+    runnable: bool,
+    modifier: Option<&str>,
+) -> String {
     let label = if language.is_empty() {
         "code".to_string()
     } else {
@@ -148,6 +167,12 @@ fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) 
         String::new()
     };
     let copy = t!("Copier", "Copy");
+    // Entrée copie le premier bloc. Les chiffres s'arrêtent à 9.
+    let key = match modifier {
+        Some(_) if index == 0 => " <kbd>↵</kbd>".to_string(),
+        Some(modifier) if number <= 9 => format!(" <kbd>{modifier} {number}</kbd>"),
+        _ => String::new(),
+    };
     let copy_label = tf!(
         "Copier le bloc de code {number}",
         "Copy code block {number}",
@@ -157,7 +182,7 @@ fn code_block_html(index: usize, language: &str, content: &str, runnable: bool) 
         "<div class=\"{class}\"><div class=\"code-head\"><span class=\"code-lang\">{label}</span>\
          <span class=\"code-actions\">{run}\
          <button type=\"button\" class=\"copy-button\" data-copy=\"{index}\" \
-         aria-label=\"{copy_label}\">{copy}</button></span></div>\
+         aria-label=\"{copy_label}\">{copy}{key}</button></span></div>\
          <pre><code>{code}</code></pre></div>",
         code = highlight::html(language, content),
     )
@@ -231,6 +256,20 @@ mod tests {
         let english = dbb_types::with_lang(dbb_types::Lang::En, || render(note)).html;
         assert!(english.contains("aria-label=\"Copy code block 1\">Copy</button>"));
         assert!(english.contains("aria-label=\"Open code block 1 in the terminal\""));
+    }
+
+    #[test]
+    fn several_blocks_show_the_key_that_copies_each() {
+        let note = |blocks: usize| "```bash\nls\n```\n\ntexte\n\n".repeat(blocks);
+        let html = render_with_keys(&note(10), "⌘").html;
+        assert!(html.contains("Copier <kbd>↵</kbd></button>"));
+        for number in 2..=9 {
+            assert!(html.contains(&format!("Copier <kbd>⌘ {number}</kbd></button>")));
+        }
+        assert!(!html.contains("⌘ 1<") && !html.contains("⌘ 10"));
+        // Un seul bloc : Entrée suffit, et l'aide en bas le dit déjà. Ailleurs, pas de raccourci.
+        assert!(!render_with_keys(&note(1), "⌘").html.contains("<kbd>"));
+        assert!(!render(&note(3)).html.contains("<kbd>"));
     }
 
     #[test]

@@ -32,7 +32,7 @@ jobs:
         run: cargo clippy -p dbb-ui --target wasm32-unknown-unknown -- -D warnings
 
       - name: Analyse du cœur et du serveur
-        run: cargo clippy -p dbb-types -p dbb-store -p dbb-server --all-targets -- -D warnings
+        run: cargo clippy -p dbb-types -p dbb-store -p dbb-server -p dbb-mcp --all-targets -- -D warnings
 
   voice:
     name: Dictée (${{ matrix.os }})

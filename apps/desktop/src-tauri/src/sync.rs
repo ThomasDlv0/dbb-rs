@@ -46,6 +46,8 @@ const INTERVAL: Duration = Duration::from_secs(5 * 60);
 /// À l'ouverture de la barre de recherche, on récupère les nouveautés si la dernière
 /// synchronisation date de plus d'une minute.
 const STALE_AFTER_MS: i64 = 60_000;
+/// Envois de suite, au plus, quand des fiches changent pendant l'échange.
+const EXCHANGE_ROUNDS: usize = 3;
 /// Un fichier de 30 Mo peut prendre plusieurs minutes sur une connexion lente.
 const FILE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// Événements envoyés à l'interface.
@@ -98,9 +100,23 @@ fn run_loop(app: &AppHandle, wake: &Receiver<()>) {
         std::thread::sleep(Duration::from_millis(500));
         while wake.try_recv().is_ok() {}
         timeout = INTERVAL;
+        notice_outside_changes(app);
+        empty_old_trash(app);
         if is_connected(app) {
             run_once(app);
         }
+    }
+}
+
+/// Efface pour de bon les fiches supprimées depuis plus d'un mois, avec leurs fichiers.
+fn empty_old_trash(app: &AppHandle) {
+    let erased = match app.state::<AppState>().store() {
+        Ok(store) => store.erase_old_trash().unwrap_or(0),
+        Err(_) => 0,
+    };
+    if erased > 0 {
+        let _ = app.emit(ENTRIES_EVENT, ());
+        sources::clean(app);
     }
 }
 
@@ -110,6 +126,21 @@ pub fn request(app: &AppHandle) {
         if let Ok(sender) = state.wake.lock() {
             let _ = sender.send(());
         }
+    }
+}
+
+/// Une IA branchée sur DBB a peut-être écrit une fiche : elle le fait dans la base, sans passer par
+/// l'app. Les fenêtres, le menu et le serveur l'apprennent ici.
+pub fn notice_outside_changes(app: &AppHandle) {
+    // Base occupée : on n'attend pas, la question sera reposée bientôt.
+    let changed = match app.state::<AppState>().store_lock().try_lock() {
+        Ok(store) => store.changed_outside(),
+        Err(_) => false,
+    };
+    if changed {
+        let _ = app.emit(ENTRIES_EVENT, ());
+        tray::refresh(app);
+        request(app);
     }
 }
 
@@ -394,6 +425,9 @@ impl Outcome {
 /// Envoie les modifications locales et récupère celles du serveur, par lots. Renvoie
 /// vrai si des fiches ont changé ici. La base n'est verrouillée qu'entre deux échanges
 /// réseau, jamais pendant.
+///
+/// S'il y a quelque chose à envoyer, on reçoit d'abord : le serveur ne garde que la dernière
+/// version d'une fiche, et c'est ici que deux modifications peuvent être réunies.
 async fn exchange_with(
     store: &Mutex<Store>,
     client: &reqwest::Client,
@@ -402,22 +436,41 @@ async fn exchange_with(
 ) -> Result<bool, SyncError> {
     let mut since = cursor(store, CURSOR_SETTING)?;
     let mut changed = false;
+    let mut receiving = lock(store)?.pending_count()? > 0;
+    let mut rounds = 0;
     loop {
-        let changes = lock(store)?.pending_changes(SYNC_BATCH)?;
+        let changes = if receiving {
+            Vec::new()
+        } else {
+            lock(store)?.pending_changes(SYNC_BATCH)?
+        };
         let sent = changes.len();
         let request = SyncRequest { since, changes };
         let response: SyncResponse =
             post(client, server, "/api/v1/sync", Some(token), &request).await?;
-        {
+        let pending = {
             let store = lock(store)?;
-            store.mark_sent(&request.changes)?;
+            // Avant de tenir les nôtres pour reçues : si un autre ordinateur est passé entre les
+            // deux échanges, sa version et la nôtre sont encore là toutes les deux.
             for entry in &response.entries {
                 changed |= store.apply_remote(entry)?;
             }
+            store.mark_sent(&request.changes)?;
             since = response.cursor;
             store.set_setting(CURSOR_SETTING, &since.to_string())?;
+            store.pending_count()?
+        };
+        if response.has_more || sent == SYNC_BATCH {
+            continue;
         }
-        if !response.has_more && sent < SYNC_BATCH {
+        if receiving {
+            receiving = false;
+            continue;
+        }
+        // Une fiche réunie ou modifiée pendant l'échange part tout de suite. Pas indéfiniment : ce
+        // qui resterait attendra le prochain.
+        rounds += 1;
+        if pending == 0 || rounds == EXCHANGE_ROUNDS {
             return Ok(changed);
         }
     }
@@ -989,6 +1042,26 @@ mod tests {
                 .id
         }
 
+        fn body(&self, id: &str) -> Option<String> {
+            let entry = self.store.lock().unwrap().get(id).unwrap();
+            entry.map(|entry| entry.body)
+        }
+
+        /// Ajoute une ligne à la fin d'une fiche.
+        fn append(&self, id: &str, line: &str) {
+            let store = self.store.lock().unwrap();
+            let entry = store.get(id).unwrap().unwrap();
+            store
+                .save(EntryInput {
+                    id: Some(entry.id),
+                    kind: entry.kind,
+                    title: entry.title,
+                    body: format!("{}\n{line}", entry.body),
+                    tags: entry.tags,
+                })
+                .unwrap();
+        }
+
         fn titles(&self) -> Vec<String> {
             let mut titles: Vec<String> = self
                 .store
@@ -1033,20 +1106,101 @@ mod tests {
         assert!(mac.sync(&server).await);
         assert_eq!(mac.titles(), vec!["Nginx : port 80 déjà utilisé"]);
 
-        // Modifiée des deux côtés : la dernière modification gagne partout.
+        // La même ligne modifiée des deux côtés : la dernière modification gagne partout, et
+        // l'autre reste dans une fiche à part.
         mac.save(Some(&nginx), "Version du Mac");
         std::thread::sleep(Duration::from_millis(5));
         pc.save(Some(&nginx), "Version du PC, plus récente");
         mac.sync(&server).await;
         pc.sync(&server).await;
         mac.sync(&server).await;
-        assert_eq!(mac.titles(), vec!["Version du PC, plus récente"]);
-        assert_eq!(pc.titles(), vec!["Version du PC, plus récente"]);
+        let both = vec![
+            "Version du Mac (autre version)",
+            "Version du PC, plus récente",
+        ];
+        assert_eq!(mac.titles(), both);
+        assert_eq!(pc.titles(), both);
 
         // Un troisième ordinateur reçoit tout l'état actuel, sans les fiches supprimées.
         let tower = Computer::connect(&server, "Tour").await;
         assert!(tower.sync(&server).await);
-        assert_eq!(tower.titles(), vec!["Version du PC, plus récente"]);
+        assert_eq!(tower.titles(), both);
+    }
+
+    /// Le défaut d'avant : enregistrer une fiche restée ouverte effaçait ce que l'autre ordinateur
+    /// y avait ajouté entre-temps.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn additions_from_two_computers_end_up_in_the_same_entry() {
+        let Some(server) = start_server().await else {
+            eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
+            return;
+        };
+        let mac = Computer::connect(&server, "Mac").await;
+        let pc = Computer::connect(&server, "PC").await;
+        let id = mac.save(None, "Nginx");
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+
+        // Aucun des deux ne sait que l'autre écrit, quel que soit celui qui se synchronise d'abord.
+        pc.append(&id, "ajout du PC");
+        std::thread::sleep(Duration::from_millis(5));
+        mac.append(&id, "ajout du Mac");
+        pc.sync(&server).await;
+        assert!(mac.sync(&server).await);
+        pc.sync(&server).await;
+        let expected = "## Problème\n\nNginx\najout du Mac\najout du PC";
+        for computer in [&mac, &pc] {
+            assert_eq!(computer.body(&id).as_deref(), Some(expected));
+            assert_eq!(computer.titles(), vec!["Nginx"]);
+            assert_eq!(computer.store.lock().unwrap().pending_count().unwrap(), 0);
+        }
+
+        // Supprimée sur le PC, restaurée sur le Mac depuis sa corbeille.
+        pc.store.lock().unwrap().delete(&id).unwrap();
+        pc.sync(&server).await;
+        mac.sync(&server).await;
+        assert!(mac.titles().is_empty());
+        mac.store.lock().unwrap().restore(&id).unwrap();
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+        assert_eq!(pc.body(&id).as_deref(), Some(expected));
+
+        // La corbeille vidée sur un ordinateur l'est partout, serveur compris.
+        mac.store.lock().unwrap().delete(&id).unwrap();
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+        assert_eq!(pc.store.lock().unwrap().trash().unwrap().len(), 1);
+        mac.store.lock().unwrap().empty_trash().unwrap();
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+        assert!(pc.store.lock().unwrap().trash().unwrap().is_empty());
+        let tower = Computer::connect(&server, "Tour").await;
+        tower.sync(&server).await;
+        assert!(tower.titles().is_empty());
+    }
+
+    /// Plus de fiches que n'en porte un échange, des deux côtés à la fois.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn many_entries_cross_in_several_batches() {
+        let Some(server) = start_server().await else {
+            eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
+            return;
+        };
+        let mac = Computer::connect(&server, "Mac").await;
+        let pc = Computer::connect(&server, "PC").await;
+        let count = SYNC_BATCH * 2 + 30;
+        for number in 0..count {
+            mac.save(None, &format!("Mac {number}"));
+            pc.save(None, &format!("PC {number}"));
+        }
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+        mac.sync(&server).await;
+        for computer in [&mac, &pc] {
+            let store = computer.store.lock().unwrap();
+            assert_eq!(store.count().unwrap() as usize, count * 2);
+            assert_eq!(store.pending_count().unwrap(), 0);
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

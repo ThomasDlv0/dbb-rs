@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use dbb_types::{pretty_shortcut, pretty_shortcut_labeled, t, tf, SHORTCUT_PRESETS};
+use dbb_types::{pretty_shortcut, pretty_shortcut_labeled, t, tf, Leaving, SHORTCUT_PRESETS};
 use tauri::menu::{
     CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
 };
@@ -16,7 +16,7 @@ use tauri_plugin_global_shortcut::Shortcut;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::state::AppState;
-use crate::{shortcut, updater, windows};
+use crate::{shortcut, unsaved, updater, windows};
 
 const MAC: bool = cfg!(target_os = "macos");
 const TRAY_ID: &str = "dbb";
@@ -236,8 +236,12 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
             }
         }
         "quit" => {
-            app.exit(0);
-            return;
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if unsaved::settled(&app, Leaving::Quit).await {
+                    app.exit(0);
+                }
+            });
         }
         other => {
             if let Some(accelerator) = other.strip_prefix(PRESET_PREFIX) {

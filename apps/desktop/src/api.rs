@@ -5,9 +5,10 @@
 //! bandeau « mode démo » le signale.
 
 use dbb_types::{
-    t, tf, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassState,
-    GlassStyle, Kinds, KnownEntry, Lang, MicrophonePage, OllamaModel, SearchHit, Settings, Source,
-    SourceKind, SourceText, SyncStatus, TerminalOpened, UpdateStatus, VoiceStatus, VoiceUpdate,
+    t, tf, AiApp, AiProvider, AiReply, AiRequest, Draft, Entry, EntryInput, EntryKind, GlassShape,
+    GlassState, GlassStyle, ImportReport, Kinds, KnownEntry, Lang, Leaving, MicrophonePage,
+    OllamaModel, SavedEntry, SearchHit, Settings, Source, SourceKind, SourceText, SyncStatus,
+    TerminalOpened, TrashedEntry, UpdateStatus, VoiceStatus, VoiceUpdate,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -140,7 +141,19 @@ pub fn on_voice_status(callback: impl Fn(VoiceStatus) + 'static) {
     });
 }
 
-/// Des fiches sont arrivées d'un autre ordinateur.
+/// On ferme la fenêtre, ou DBB, alors que la fiche n'est pas enregistrée : à la page de demander
+/// quoi en faire.
+pub fn on_unsaved_question(callback: impl Fn(Leaving) + 'static) {
+    listen("unsaved-question", move |event| {
+        let leaving = js_sys::Reflect::get(&event, &JsValue::from_str("payload"))
+            .ok()
+            .and_then(|payload| serde_wasm_bindgen::from_value::<Leaving>(payload).ok());
+        callback(leaving.unwrap_or(Leaving::Close));
+    });
+}
+
+/// Des fiches sont arrivées d'un autre ordinateur, ou sont allées à la corbeille ou en sont
+/// sorties.
 pub fn on_entries_changed(callback: impl Fn() + 'static) {
     listen("entries-changed", move |_| callback());
 }
@@ -381,15 +394,64 @@ pub async fn get_entry(id: &str) -> Result<Option<Entry>, String> {
     call("get_entry", &Args { id }).await
 }
 
-pub async fn save_entry(input: &EntryInput) -> Result<Entry, String> {
+/// Enregistre une fiche. `seen` : sa date de modification quand on l'a ouverte. Si elle a changé
+/// depuis, rien n'est enregistré et la nouvelle version revient.
+pub async fn save_entry(input: &EntryInput, seen: Option<i64>) -> Result<SavedEntry, String> {
     if !in_app() {
-        return demo::save(input);
+        return demo::save(input, seen);
     }
     #[derive(Serialize)]
     struct Args<'a> {
         input: &'a EntryInput,
+        seen: Option<i64>,
     }
-    call("save_entry", &Args { input }).await
+    call("save_entry", &Args { input, seen }).await
+}
+
+/// Dit à l'app native si le texte de cette fenêtre est à enregistrer.
+pub async fn set_unsaved(unsaved: bool) {
+    if !in_app() {
+        return;
+    }
+    #[derive(Serialize)]
+    struct Args {
+        unsaved: bool,
+    }
+    let _: Result<(), String> = call("set_unsaved", &Args { unsaved }).await;
+}
+
+/// Garde le texte en cours de côté, au cas où DBB s'arrêterait d'un coup.
+pub async fn keep_draft(draft: &Draft) {
+    if !in_app() {
+        return;
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        draft: &'a Draft,
+    }
+    let _: Result<(), String> = call("keep_draft", &Args { draft }).await;
+}
+
+/// Le texte que cette fenêtre avait quand DBB s'est arrêté, s'il n'était pas enregistré.
+pub async fn get_draft() -> Option<Draft> {
+    if !in_app() {
+        return None;
+    }
+    call("get_draft", &NoArgs {}).await.ok().flatten()
+}
+
+/// La page a bien posé la question.
+pub async fn unsaved_question_shown() {
+    if in_app() {
+        let _: Result<(), String> = call("unsaved_question_shown", &NoArgs {}).await;
+    }
+}
+
+/// On préfère rester : DBB ne quitte pas.
+pub async fn stay_open() {
+    if in_app() {
+        let _: Result<(), String> = call("stay_open", &NoArgs {}).await;
+    }
 }
 
 pub async fn delete_entry(id: &str) -> Result<(), String> {
@@ -402,6 +464,89 @@ pub async fn delete_entry(id: &str) -> Result<(), String> {
         id: &'a str,
     }
     call("delete_entry", &Args { id }).await
+}
+
+/// Les fiches supprimées qu'on peut encore restaurer.
+pub async fn list_trash() -> Result<Vec<TrashedEntry>, String> {
+    if !in_app() {
+        return Ok(demo::trash());
+    }
+    call("list_trash", &NoArgs {}).await
+}
+
+/// Sort une fiche de la corbeille.
+pub async fn restore_entry(id: &str) -> Result<(), String> {
+    if !in_app() {
+        demo::restore(id);
+        return Ok(());
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        id: &'a str,
+    }
+    call("restore_entry", &Args { id }).await
+}
+
+/// Efface pour de bon les fiches de la corbeille.
+pub async fn empty_trash() -> Result<(), String> {
+    if !in_app() {
+        demo::empty_trash();
+        return Ok(());
+    }
+    call("empty_trash", &NoArgs {}).await
+}
+
+/// Demande où écrire l'export, puis y met toutes les fiches. Renvoie leur nombre, ou rien si on a
+/// annulé.
+pub async fn export_entries(name: &str) -> Result<Option<usize>, String> {
+    if !in_app() {
+        return Err(t!(
+            "Le mode démo n'exporte rien.",
+            "Demo mode doesn't export anything."
+        )
+        .to_string());
+    }
+    #[derive(Serialize)]
+    struct Args<'a> {
+        name: &'a str,
+    }
+    call("export_entries", &Args { name }).await
+}
+
+/// Demande quel export relire, puis remet ses fiches. Renvoie ce qu'il a donné, ou rien si on a annulé.
+pub async fn import_entries() -> Result<Option<ImportReport>, String> {
+    if !in_app() {
+        return Err(t!(
+            "Le mode démo n'importe rien.",
+            "Demo mode doesn't import anything."
+        )
+        .to_string());
+    }
+    call("import_entries", &NoArgs {}).await
+}
+
+/// Les apps d'IA qu'on peut brancher sur les fiches.
+pub async fn ai_apps() -> Vec<AiApp> {
+    if !in_app() {
+        return AiApp::ALL.to_vec();
+    }
+    call("ai_apps", &NoArgs {}).await.unwrap_or_default()
+}
+
+/// Ouvre les fiches à cette app. Renvoie ce qu'il reste à faire.
+pub async fn connect_ai_app(app: AiApp) -> Result<String, String> {
+    if !in_app() {
+        return Err(t!(
+            "Le mode démo ne se branche à rien.",
+            "Demo mode doesn't connect to anything."
+        )
+        .to_string());
+    }
+    #[derive(Serialize)]
+    struct Args {
+        which: AiApp,
+    }
+    call("connect_ai_app", &Args { which: app }).await
 }
 
 /// Ouvre une fiche dans l'éditeur, ou une nouvelle fiche (avec un titre déjà rempli).
@@ -675,17 +820,25 @@ pub async fn ai_ollama_models() -> Result<Vec<OllamaModel>, String> {
     call("ai_ollama_models", &NoArgs {}).await
 }
 
-/// Envoie un message à l'assistant IA : il modifie la fiche ou répond.
-pub async fn ai_chat(request: &AiRequest) -> Result<AiReply, String> {
+/// Envoie un message à l'assistant IA : il modifie la fiche ou répond. Rien si on l'a arrêté.
+pub async fn ai_chat(request: &AiRequest) -> Result<Option<AiReply>, String> {
     if !in_app() {
-        demo::sleep(700).await;
-        return Ok(demo::chat(request));
+        return Ok(demo::thinks().await.then(|| demo::chat(request)));
     }
     #[derive(Serialize)]
     struct Args<'a> {
         request: &'a AiRequest,
     }
     call("ai_chat", &Args { request }).await
+}
+
+/// Arrête l'IA qui répond à cette fenêtre.
+pub async fn ai_stop() {
+    if !in_app() {
+        demo::stop();
+        return;
+    }
+    let _: Result<(), String> = call("ai_stop", &NoArgs {}).await;
 }
 
 /// Active ou coupe l'effet Liquid Glass (macOS).
@@ -897,11 +1050,12 @@ pub async fn install_update() -> Result<(), String> {
 
 /// Données d'exemple pour le mode démo (interface ouverte dans un navigateur).
 mod demo {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     use dbb_types::{
         excerpt, normalize_tags, t, tf, Entry, EntryInput, EntryKind, GlassStyle, Kinds, Lang,
-        SearchHit, Settings, Source, DEFAULT_GLASS_TINT, DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
+        SavedEntry, SearchHit, Settings, Source, TrashedEntry, DEFAULT_GLASS_TINT,
+        DEFAULT_SHORTCUT, DEFAULT_WINDOW_TINT,
     };
 
     use crate::{language, util};
@@ -909,6 +1063,10 @@ mod demo {
     thread_local! {
         static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(samples());
         static SOURCES: RefCell<Vec<(String, Source)>> = const { RefCell::new(Vec::new()) };
+        /// Fiches supprimées du mode démo, et quand : la dernière à la fin.
+        static TRASH: RefCell<Vec<(Entry, i64)>> = const { RefCell::new(Vec::new()) };
+        /// L'IA du mode démo est en train de répondre.
+        static THINKING: Cell<bool> = const { Cell::new(false) };
         /// Fiches favorites du mode démo, la dernière ajoutée à la fin.
         static FAVORITES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
         /// Effet verre du mode démo : activé, verre, teinte.
@@ -1013,15 +1171,23 @@ mod demo {
             .map(|word| word.trim_start_matches('#').to_lowercase())
             .filter(|word| !word.is_empty())
             .collect();
+        // Comme la vraie recherche, mais sans les fautes de frappe : sans fiche qui ait tous les
+        // mots, celles qui en ont un.
+        let has = |entry: &Entry, all: bool| {
+            let text = format!("{} {} {}", entry.title, entry.body, entry.tags.join(" "));
+            let text = text.to_lowercase();
+            if all {
+                words.iter().all(|word| text.contains(word.as_str()))
+            } else {
+                words.iter().any(|word| text.contains(word.as_str()))
+            }
+        };
         ENTRIES.with(|entries| {
+            let entries = entries.borrow();
+            let close = !entries.iter().any(|entry| has(entry, true));
             let mut hits: Vec<SearchHit> = entries
-                .borrow()
                 .iter()
-                .filter(|entry| {
-                    let text = format!("{} {} {}", entry.title, entry.body, entry.tags.join(" "))
-                        .to_lowercase();
-                    words.iter().all(|word| text.contains(word.as_str()))
-                })
+                .filter(|entry| has(entry, !close))
                 .map(|entry| SearchHit {
                     id: entry.id.clone(),
                     kind: entry.kind,
@@ -1030,6 +1196,7 @@ mod demo {
                     snippet: excerpt(&entry.body, ""),
                     updated_at: entry.updated_at,
                     favorite: rank(&entry.id).is_some(),
+                    close,
                 })
                 .collect();
             if favorites_only {
@@ -1052,9 +1219,13 @@ mod demo {
         })
     }
 
-    pub fn save(input: &EntryInput) -> Result<Entry, String> {
+    pub fn save(input: &EntryInput, seen: Option<i64>) -> Result<SavedEntry, String> {
         if input.title.trim().is_empty() {
             return Err(t!("Donne un titre à la fiche.", "Give the note a title.").into());
+        }
+        let current = input.id.as_deref().and_then(get);
+        if let Some(current) = current.filter(|entry| Some(entry.updated_at) != seen) {
+            return Ok(SavedEntry::Changed(current));
         }
         ENTRIES.with(|entries| {
             let mut entries = entries.borrow_mut();
@@ -1077,12 +1248,60 @@ mod demo {
                 updated_at: now(),
             };
             entries.push(entry.clone());
-            Ok(entry)
+            Ok(SavedEntry::Saved(entry))
         })
     }
 
     pub fn delete(id: &str) {
+        if let Some(entry) = get(id) {
+            TRASH.with(|trash| trash.borrow_mut().push((entry, now())));
+        }
         ENTRIES.with(|entries| entries.borrow_mut().retain(|entry| entry.id != id));
+    }
+
+    pub fn trash() -> Vec<TrashedEntry> {
+        TRASH.with(|trash| {
+            let trash = trash.borrow();
+            let show = |(entry, deleted_at): &(Entry, i64)| TrashedEntry {
+                id: entry.id.clone(),
+                kind: entry.kind,
+                title: entry.title.clone(),
+                snippet: excerpt(&entry.body, ""),
+                deleted_at: *deleted_at,
+            };
+            trash.iter().rev().map(show).collect()
+        })
+    }
+
+    pub fn restore(id: &str) {
+        let found = TRASH.with(|trash| {
+            let mut trash = trash.borrow_mut();
+            let at = trash.iter().position(|(entry, _)| entry.id == id)?;
+            Some(trash.remove(at).0)
+        });
+        if let Some(entry) = found {
+            ENTRIES.with(|entries| entries.borrow_mut().push(entry));
+        }
+    }
+
+    pub fn empty_trash() {
+        TRASH.with(|trash| trash.borrow_mut().clear());
+    }
+
+    /// L'IA du mode démo réfléchit un instant. Faux si on l'a arrêtée entre-temps.
+    pub async fn thinks() -> bool {
+        THINKING.set(true);
+        for _ in 0..10 {
+            sleep(120).await;
+            if !THINKING.get() {
+                return false;
+            }
+        }
+        THINKING.replace(false)
+    }
+
+    pub fn stop() {
+        THINKING.set(false);
     }
 
     pub fn settings() -> Settings {

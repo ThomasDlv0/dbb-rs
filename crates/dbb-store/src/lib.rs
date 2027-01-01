@@ -5,17 +5,22 @@
 
 mod consulted;
 mod favorites;
+mod import;
 mod migrations;
+mod nearby;
 mod search;
 mod sources;
 mod sync;
+mod trash;
 
+use std::cell::Cell;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::{normalize_tags, t, Entry, EntryInput, EntryKind, SearchHit};
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use dbb_types::{normalize_tags, t, Entry, EntryInput, EntryKind, SavedEntry, SearchHit};
+use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 
+pub use import::Imported;
 pub use search::build_fts_query;
 use search::Scope;
 pub use sources::{new_id, LocalFile, LocalSource};
@@ -37,6 +42,8 @@ pub enum Error {
 /// Accès à la base locale.
 pub struct Store {
     conn: Connection,
+    /// Ce que SQLite disait des écritures des autres programmes, la dernière fois qu'on a regardé.
+    outside: Cell<i64>,
 }
 
 impl Store {
@@ -57,11 +64,76 @@ impl Store {
             conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         migrations::run(&conn)?;
-        Ok(Self { conn })
+        nearby::prepare(&conn)?;
+        let store = Self {
+            conn,
+            outside: Cell::new(0),
+        };
+        store.changed_outside();
+        Ok(store)
     }
 
-    /// Crée la fiche (si `input.id` est absent) ou la met à jour, puis la renvoie.
+    /// Un autre programme a-t-il écrit dans la base depuis la dernière fois qu'on a posé la question ?
+    /// C'est le cas quand une IA branchée sur DBB crée ou modifie une fiche.
+    pub fn changed_outside(&self) -> bool {
+        let now = self
+            .conn
+            .query_row("PRAGMA data_version", [], |row| row.get(0))
+            .unwrap_or_default();
+        self.outside.replace(now) != now
+    }
+
+    /// Une suite d'écritures, toutes faites ou aucune. Un autre programme qui écrirait en même temps
+    /// attend la fin dès le début : sinon, l'un des deux échouerait en cours de route.
+    fn write(&self) -> rusqlite::Result<Transaction<'_>> {
+        Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)
+    }
+
+    /// Enregistre une fiche ouverte dans l'éditeur, sauf si elle a changé entre-temps.
+    ///
+    /// `seen` est sa date de modification quand elle a été ouverte. Une autre date, et
+    /// l'enregistrer effacerait ce qui a été écrit ailleurs sans que personne ne l'ait vu.
+    pub fn save_seen(&self, input: EntryInput, seen: Option<i64>) -> Result<SavedEntry> {
+        self.save_over(input, seen, None)
+    }
+
+    /// Comme [`Store::save_seen`], et la version remplacée va dans la corbeille sous le titre
+    /// `kept_as` : de quoi la retrouver quand personne n'a relu la modification.
+    pub fn save_over(
+        &self,
+        input: EntryInput,
+        seen: Option<i64>,
+        kept_as: Option<&str>,
+    ) -> Result<SavedEntry> {
+        let tx = self.write()?;
+        let current = match input.id.as_deref() {
+            Some(id) => self.get(id)?,
+            None => None,
+        };
+        if let Some(current) = current {
+            if seen.is_some_and(|seen| seen != current.updated_at) {
+                return Ok(SavedEntry::Changed(current));
+            }
+            if let Some(title) = kept_as {
+                self.trash_copy(&current, title)?;
+            }
+        }
+        let saved = self.put(input)?;
+        tx.commit()?;
+        Ok(SavedEntry::Saved(saved))
+    }
+
+    /// Crée la fiche (si `input.id` est absent) ou la met à jour, puis la renvoie. Supprimée
+    /// entre-temps, elle sort de la corbeille : on ne perd pas ce qu'on vient d'écrire.
     pub fn save(&self, input: EntryInput) -> Result<Entry> {
+        let tx = self.write()?;
+        let saved = self.put(input)?;
+        tx.commit()?;
+        Ok(saved)
+    }
+
+    /// L'enregistrement lui-même, dans une suite d'écritures déjà commencée.
+    fn put(&self, input: EntryInput) -> Result<Entry> {
         let title = input.title.trim();
         if title.is_empty() {
             return Err(Error::Invalid(t!(
@@ -73,10 +145,14 @@ impl Store {
         let now = now_ms();
         let id = match input.id.filter(|id| !id.is_empty()) {
             Some(id) => {
+                self.undelete(&id, now)?;
+                // Toujours plus récente que la version d'avant, même écrite par un ordinateur dont
+                // l'horloge avance : sinon le serveur la refuserait.
                 let changed = self.conn.execute(
                     "UPDATE entries
-                     SET kind = ?2, title = ?3, body = ?4, tags = ?5, updated_at = ?6, dirty = 1
-                     WHERE id = ?1 AND deleted_at IS NULL",
+                     SET kind = ?2, title = ?3, body = ?4, tags = ?5,
+                         updated_at = max(?6, updated_at + 1), dirty = 1
+                     WHERE id = ?1",
                     params![id, input.kind.as_str(), title, input.body, tags, now],
                 )?;
                 if changed == 0 {
@@ -107,11 +183,13 @@ impl Store {
         Ok(stmt.query_row([id], entry_from_row).optional()?)
     }
 
-    /// Supprime la fiche. Elle est seulement marquée supprimée, pour la synchronisation.
+    /// Supprime la fiche. Elle est seulement marquée supprimée : la synchronisation l'annonce aux
+    /// autres ordinateurs, et la corbeille peut la rendre (voir le module `trash`).
     pub fn delete(&self, id: &str) -> Result<()> {
         let now = now_ms();
         let changed = self.conn.execute(
-            "UPDATE entries SET deleted_at = ?2, updated_at = ?2, dirty = 1
+            "UPDATE entries
+             SET deleted_at = ?2, updated_at = max(?2, updated_at + 1), dirty = 1
              WHERE id = ?1 AND deleted_at IS NULL",
             params![id, now],
         )?;
@@ -132,8 +210,22 @@ impl Store {
         )?)
     }
 
+    /// Toutes les fiches, de la plus ancienne à la plus récente, et si elles ont une étoile.
+    pub fn all_entries(&self) -> Result<Vec<(Entry, bool)>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT id, kind, title, body, tags, created_at, updated_at,
+                    EXISTS (SELECT 1 FROM favorites WHERE entry_id = entries.id AND favorite = 1)
+             FROM entries
+             WHERE deleted_at IS NULL
+             ORDER BY created_at, pk",
+        )?;
+        let entries = stmt.query_map([], |row| Ok((entry_from_row(row)?, row.get(7)?)))?;
+        Ok(entries.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Cherche dans les titres, contenus et tags. Une recherche vide renvoie les dernières
-    /// fiches consultées, puis les autres en commençant par la dernière modifiée.
+    /// fiches consultées, puis les autres en commençant par la dernière modifiée. Quand presque
+    /// aucune ne contient tout ce qui est tapé, les plus proches suivent, marquées `close`.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
         search::search(&self.conn, query, limit, Scope::All)
     }
@@ -260,9 +352,13 @@ mod tests {
                 .map(|entry| entry.title.clone())
                 .unwrap_or_default()
         };
-        // Demandées autrement que par leur titre : une recherche classique ne trouve rien.
+        // Demandées autrement que par leur titre : aucune ne contient tous ces mots.
         let request = "fais-moi une fiche pour ouvrir le gestionnaire de disque avec windows r";
-        assert!(store.search(request, 5).unwrap().is_empty());
+        assert!(store
+            .search(request, 5)
+            .unwrap()
+            .iter()
+            .all(|hit| hit.close));
         assert_eq!(closest(request), "diskmgmt.msc : gérer les disques");
         assert_eq!(
             closest("comment réparer mon système ?"),

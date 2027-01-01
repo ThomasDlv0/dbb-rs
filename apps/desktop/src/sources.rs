@@ -533,21 +533,6 @@ pub fn viewer_key(
     true
 }
 
-/// La touche vise-t-elle un bouton de la rangée ou de l'aperçu ? Entrée doit alors l'actionner,
-/// pas copier la commande de la fiche.
-pub fn on_source_button(event: &ev::KeyboardEvent) -> bool {
-    event
-        .target()
-        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-        .and_then(|element| {
-            element
-                .closest(".source-strip, .source-viewer")
-                .ok()
-                .flatten()
-        })
-        .is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

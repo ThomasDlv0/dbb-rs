@@ -1,59 +1,18 @@
-//! Comparaison ligne à ligne, pour surligner ce que l'IA a écrit.
+//! Comparaison ligne à ligne, pour surligner ce qui a été ajouté à une fiche.
 
-/// Au-delà, la comparaison serait trop coûteuse : tout est alors considéré comme modifié.
-const MAX_LINES: usize = 3_000;
+use dbb_types::common_lines;
 
 /// Pour chaque ligne de `after`, vrai si elle n'existait pas dans `before` (ajoutée ou
 /// modifiée). Les lignes vides ne sont jamais marquées, pour un surlignage plus lisible.
 ///
-/// Méthode : plus longue sous-suite commune des lignes ; les lignes qui n'en font pas
-/// partie sont les nouveautés.
+/// Trop longs pour être comparés, les deux textes n'ont rien en commun : tout est marqué.
 pub fn changed_lines(before: &str, after: &str) -> Vec<bool> {
-    let lines: Vec<&str> = after.split('\n').collect();
-    // Les lignes se comparent sans leurs espaces de fin : rognées une fois pour toutes.
+    // Les lignes se comparent sans leurs espaces de fin.
     let old: Vec<&str> = before.split('\n').map(str::trim_end).collect();
-    let new: Vec<&str> = lines.iter().map(|line| line.trim_end()).collect();
-    if old.len() > MAX_LINES || new.len() > MAX_LINES {
-        return lines.iter().map(|line| !line.trim().is_empty()).collect();
-    }
-
-    // Le début commun aux deux textes est inchangé : le parcours ci-dessous l'associerait de
-    // toute façon ligne à ligne. Seule la suite est comparée, pour le même résultat.
-    let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
-    let (old_rest, new_rest) = (&old[start..], &new[start..]);
-
-    // lengths[i][j] : longueur de la plus longue sous-suite commune de old_rest[i..] et
-    // new_rest[j..].
-    let width = new_rest.len() + 1;
-    let mut lengths = vec![0u16; (old_rest.len() + 1) * width];
-    for i in (0..old_rest.len()).rev() {
-        for j in (0..new_rest.len()).rev() {
-            lengths[i * width + j] = if old_rest[i] == new_rest[j] {
-                lengths[(i + 1) * width + j + 1] + 1
-            } else {
-                lengths[(i + 1) * width + j].max(lengths[i * width + j + 1])
-            };
-        }
-    }
-
-    let mut changed = vec![true; new.len()];
-    changed[..start].fill(false);
-    let (mut i, mut j) = (0, 0);
-    while i < old_rest.len() && j < new_rest.len() {
-        if old_rest[i] == new_rest[j] {
-            changed[start + j] = false;
-            i += 1;
-            j += 1;
-        } else if lengths[(i + 1) * width + j] >= lengths[i * width + j + 1] {
-            i += 1;
-        } else {
-            j += 1;
-        }
-    }
-    for (flag, line) in changed.iter_mut().zip(&lines) {
-        if line.trim().is_empty() {
-            *flag = false;
-        }
+    let new: Vec<&str> = after.split('\n').map(str::trim_end).collect();
+    let mut changed: Vec<bool> = new.iter().map(|line| !line.trim().is_empty()).collect();
+    for (_, line) in common_lines(&old, &new).unwrap_or_default() {
+        changed[line] = false;
     }
     changed
 }

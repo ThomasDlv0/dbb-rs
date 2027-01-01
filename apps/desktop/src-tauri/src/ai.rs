@@ -6,6 +6,8 @@
 //! Gestionnaire d'identification sous Windows, Secret Service sous Linux). Elles ne passent
 //! jamais par l'interface et ne sont jamais écrites dans la base de fiches.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dbb_types::{
@@ -15,6 +17,8 @@ use dbb_types::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tauri::{AppHandle, Manager};
+use tokio::task::AbortHandle;
 
 use crate::state::AppState;
 use crate::{kinds, secrets};
@@ -405,8 +409,51 @@ fn api_key(provider: AiProvider) -> Result<String, String> {
 // Rédaction
 // ---------------------------------------------------------------------------------------
 
+/// Les demandes en cours, une au plus par fenêtre : de quoi les arrêter.
+#[derive(Default)]
+pub struct Running(Mutex<HashMap<String, AbortHandle>>);
+
+impl Running {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, AbortHandle>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// Envoie le nouveau message d'une fenêtre à l'IA. `None` si on l'a arrêtée avant sa réponse.
+pub async fn ask(
+    app: &AppHandle,
+    window: &str,
+    request: AiRequest,
+) -> Result<Option<AiReply>, String> {
+    let handle = app.clone();
+    let task =
+        tauri::async_runtime::spawn(
+            async move { chat(&handle.state::<AppState>(), request).await },
+        );
+    let running = app.state::<Running>();
+    let abort = task.inner().abort_handle();
+    running.lock().insert(window.to_string(), abort.clone());
+    let reply = task.await;
+    running.lock().retain(|_, other| other.id() != abort.id());
+    match reply {
+        Ok(reply) => reply.map(Some),
+        Err(tauri::Error::JoinError(err)) if err.is_cancelled() => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+/// Arrête l'IA qui répond à cette fenêtre : la connexion se ferme, et un modèle local cesse
+/// d'écrire.
+pub fn stop(app: &AppHandle, window: &str) {
+    if let Some(running) = app.state::<Running>().lock().remove(window) {
+        running.abort();
+    }
+}
+
 /// Envoie le nouveau message à l'IA choisie dans les réglages, avec un peu de contexte.
-pub async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, String> {
+async fn chat(state: &AppState, request: AiRequest) -> Result<AiReply, String> {
     validate(&request)?;
 
     let settings = settings(state);

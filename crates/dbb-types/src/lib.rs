@@ -5,14 +5,18 @@
 
 use serde::{Deserialize, Serialize};
 
+mod dates;
 mod excerpt;
 mod lang;
 mod letters;
+mod merge;
 mod voice;
 
+pub use dates::{calendar, iso_date, parse_date};
 pub use excerpt::excerpt;
 pub use lang::{filled, lang, set_lang, translated, with_lang, Lang, Text};
-pub use letters::spellings;
+pub use letters::{plain as without_special_letters, spellings};
+pub use merge::{common_lines, merge, merge_entries, Merged};
 pub use voice::{
     MicrophonePage, VoiceEnded, VoiceModel, VoiceProblem, VoiceStatus, VoiceUpdate,
     VOICE_MODEL_SIZE,
@@ -387,6 +391,64 @@ pub struct SearchHit {
     pub updated_at: i64,
     /// La fiche a une étoile.
     pub favorite: bool,
+    /// Elle ne contient pas exactement ce qui est cherché, mais s'en approche.
+    #[serde(default)]
+    pub close: bool,
+}
+
+/// Ce que devient une fiche qu'on enregistre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedEntry {
+    Saved(Entry),
+    /// Rien n'est enregistré : elle a changé depuis qu'on l'a ouverte, sur un autre ordinateur par
+    /// exemple. La voici telle qu'elle est devenue.
+    Changed(Entry),
+}
+
+/// Un texte pas encore enregistré, gardé de côté au cas où DBB s'arrêterait d'un coup.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Draft {
+    pub entry: EntryInput,
+    /// La version enregistrée dont on est parti. Rien pour une nouvelle fiche.
+    pub base: Option<Entry>,
+}
+
+/// Ce qu'on s'apprêtait à faire alors qu'une fiche n'était pas enregistrée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Leaving {
+    /// Fermer sa fenêtre.
+    Close,
+    /// Quitter DBB.
+    Quit,
+    /// Installer une mise à jour, qui relance DBB.
+    Update,
+}
+
+/// Combien de jours une fiche supprimée reste dans la corbeille.
+pub const TRASH_DAYS: i64 = 30;
+
+/// Ce qu'a donné un import, en nombre de fiches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ImportReport {
+    /// Ajoutées, sorties de la corbeille, mises à jour ou complétées.
+    pub imported: usize,
+    /// Déjà là, telles quelles ou dans une version plus récente.
+    pub kept: usize,
+    /// Illisibles : un fichier abîmé, ou beaucoup trop long.
+    pub unreadable: usize,
+}
+
+/// Une fiche de la corbeille.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrashedEntry {
+    pub id: String,
+    pub kind: EntryKind,
+    pub title: String,
+    /// Extrait du contenu, sur une ligne.
+    pub snippet: String,
+    /// Date de suppression, en millisecondes depuis le 1er janvier 1970 (UTC).
+    pub deleted_at: i64,
 }
 
 /// Les réglages de l'app, tels qu'affichés dans la fenêtre Réglages.
@@ -756,9 +818,10 @@ pub struct SyncEntry {
     pub body: String,
     pub tags: Vec<String>,
     pub created_at: i64,
-    /// Date de la dernière modification : en cas de conflit, la plus récente gagne.
+    /// Date de la dernière modification : le serveur garde la plus récente.
     pub updated_at: i64,
-    /// Date de suppression : la fiche est alors supprimée sur tous les ordinateurs.
+    /// Date de suppression : la fiche est alors supprimée sur tous les ordinateurs. Effacée de la
+    /// corbeille, elle n'a plus ni titre ni contenu.
     pub deleted_at: Option<i64>,
 }
 
@@ -885,6 +948,39 @@ pub struct UpdateStatus {
     pub error: Option<String>,
     /// Date de la dernière vérification réussie, en millisecondes depuis 1970.
     pub checked_at: Option<i64>,
+}
+
+/// Une app d'IA à qui ouvrir les fiches (voir la bibliothèque `dbb-mcp`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiApp {
+    Claude,
+    ChatGpt,
+    LmStudio,
+    VsCode,
+    /// N'importe quelle autre, à régler soi-même.
+    Other,
+}
+
+impl AiApp {
+    pub const ALL: [AiApp; 5] = [
+        AiApp::Claude,
+        AiApp::ChatGpt,
+        AiApp::LmStudio,
+        AiApp::VsCode,
+        AiApp::Other,
+    ];
+
+    /// Ce qui est écrit sur son bouton.
+    pub fn label(self) -> &'static str {
+        match self {
+            AiApp::Claude => "Claude",
+            AiApp::ChatGpt => "ChatGPT",
+            AiApp::LmStudio => "LM Studio",
+            AiApp::VsCode => "VS Code",
+            AiApp::Other => t!("Copier pour une autre app", "Copy for another app"),
+        }
+    }
 }
 
 /// Fournisseur de l'assistant IA.

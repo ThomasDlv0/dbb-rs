@@ -141,7 +141,7 @@ pub fn Palette() -> impl IntoView {
             rendered.set(
                 entry
                     .as_ref()
-                    .map(|entry| markdown::render(&entry.body))
+                    .map(|entry| markdown::render_with_keys(&entry.body, util::mod_key()))
                     .unwrap_or_default(),
             );
             preview.set(entry);
@@ -238,13 +238,42 @@ pub fn Palette() -> impl IntoView {
         });
     };
 
+    // Ce qu'on a tapé, si aucune fiche ne le contient exactement : de quoi en créer une.
+    let missing = move || {
+        let text = query.get().trim().to_string();
+        let found = hits.with(|hits| hits.iter().any(|hit| !hit.close));
+        (!text.is_empty() && !found && !favorites_only.get()).then_some(text)
+    };
+
+    // Copie un bloc de code de la fiche choisie et ferme la barre. Faux si elle ne l'a pas.
+    let copy_block = move |hit: SearchHit, index: usize| async move {
+        let entry = match preview.get_untracked().filter(|entry| entry.id == hit.id) {
+            Some(entry) => Some(entry),
+            None => api::get_entry(&hit.id).await.ok().flatten(),
+        };
+        let blocks = entry.map(|entry| markdown::render(&entry.body).code_blocks);
+        let Some(code) = blocks.and_then(|blocks| blocks.into_iter().nth(index)) else {
+            return false;
+        };
+        mark_used(hit.id);
+        match api::copy_text(&code).await {
+            Ok(()) => {
+                let _ = api::hide_palette().await;
+                notify(t!("Commande copiée", "Command copied"));
+            }
+            Err(err) => error.set(Some(err)),
+        }
+        true
+    };
+    let selected_hit =
+        move || hits.with_untracked(|list| list.get(selected.get_untracked()).cloned());
+
     // Entrée : copie le premier bloc de code de la fiche et ferme la barre.
     // Si la fiche n'a pas de code, ou avec Cmd/Ctrl, elle s'ouvre dans l'éditeur.
     // Sans résultat, Entrée crée une fiche avec le texte tapé comme titre ; dans les favoris,
     // elle cherche d'abord dans toutes les fiches.
     let activate = move |edit: bool| {
-        let Some(hit) = hits.with_untracked(|list| list.get(selected.get_untracked()).cloned())
-        else {
+        let Some(hit) = selected_hit() else {
             if favorites_only.get_untracked() {
                 favorites_only.set(false);
             } else {
@@ -252,26 +281,11 @@ pub fn Palette() -> impl IntoView {
             }
             return;
         };
-        mark_used(hit.id.clone());
         spawn_local(async move {
-            if !edit {
-                let entry = match preview.get_untracked().filter(|entry| entry.id == hit.id) {
-                    Some(entry) => Some(entry),
-                    None => api::get_entry(&hit.id).await.ok().flatten(),
-                };
-                let first_code = entry
-                    .and_then(|entry| markdown::render(&entry.body).code_blocks.into_iter().next());
-                if let Some(code) = first_code {
-                    match api::copy_text(&code).await {
-                        Ok(()) => {
-                            let _ = api::hide_palette().await;
-                            notify(t!("Commande copiée", "Command copied"));
-                        }
-                        Err(err) => error.set(Some(err)),
-                    }
-                    return;
-                }
+            if !edit && copy_block(hit.clone(), 0).await {
+                return;
             }
+            mark_used(hit.id.clone());
             if let Err(err) = api::open_editor(Some(&hit.id), None).await {
                 error.set(Some(err));
             }
@@ -282,12 +296,23 @@ pub fn Palette() -> impl IntoView {
         if event.is_composing() || sources::viewer_key(&event, source_list, viewed) {
             return;
         }
-        // Dans l'aperçu ou sur une source, Entrée actionne le bouton choisi.
-        if viewing.get_untracked() || (event.key() == "Enter" && sources::on_source_button(&event))
+        let primary = util::primary_modifier(&event);
+        // Dans l'aperçu ou sur un bouton, Entrée actionne ce bouton, pas la fiche choisie.
+        if viewing.get_untracked()
+            || (event.key() == "Enter" && !primary && util::on_button(&event))
         {
             return;
         }
-        let primary = util::primary_modifier(&event);
+        // ⌘ 2 copie le deuxième bloc de code, ⌘ 3 le troisième…
+        if let Some(number) = util::digit(&event).filter(|_| primary) {
+            event.prevent_default();
+            if let Some(hit) = selected_hit().filter(|_| !event.repeat()) {
+                spawn_local(async move {
+                    copy_block(hit, number - 1).await;
+                });
+            }
+            return;
+        }
         match util::shortcut_key(&event).as_str() {
             "ArrowDown" => {
                 event.prevent_default();
@@ -322,7 +347,7 @@ pub fn Palette() -> impl IntoView {
             }
             "n" if primary => {
                 event.prevent_default();
-                new_entry(None);
+                new_entry(untrack(missing));
             }
             "d" if primary => {
                 event.prevent_default();
@@ -566,15 +591,37 @@ pub fn Palette() -> impl IntoView {
                                 "Results"
                             )>
                                 {move || {
-                                    hits.get()
-                                        .into_iter()
+                                    let hits = hits.get();
+                                    // Les fiches proches viennent après les autres.
+                                    let first_close = hits.iter().position(|hit| hit.close);
+                                    hits.into_iter()
                                         .enumerate()
-                                        .map(|(index, hit)| {
-                                            result_row(index, hit, selected, kinds, starred, toggle_star, activate)
+                                        .map(|(index, hit)| view! {
+                                            {(first_close == Some(index)).then(|| view! {
+                                                <li class="results-label" role="presentation">{t!(
+                                                    "Fiches proches",
+                                                    "Similar notes"
+                                                )}</li>
+                                            })}
+                                            {result_row(index, hit, selected, kinds, starred, toggle_star, activate)}
                                         })
                                         .collect_view()
                                 }}
                             </ul>
+                            {move || missing().map(|text| {
+                                let title = text.clone();
+                                view! {
+                                    <button
+                                        type="button"
+                                        class="results-create"
+                                        on:mousedown=|event| event.prevent_default()
+                                        on:click=move |_| new_entry(Some(title.clone()))
+                                    >
+                                        <span>{tf!("Créer « {text} »", "Create “{text}”", text)}</span>
+                                        <kbd>{mod_key}" N"</kbd>
+                                    </button>
+                                }
+                            })}
                             <div class="preview-pane">
                                 <section class="preview" aria-label=t!(
                                     "Aperçu de la fiche",
@@ -639,6 +686,7 @@ fn result_row(
             id=format!("result-{index}")
             class="result"
             role="option"
+            class:starred=move || star.get()
             class:selected=move || selected.get() == index
             aria-selected=move || (selected.get() == index).to_string()
             on:mousedown=move |event| {

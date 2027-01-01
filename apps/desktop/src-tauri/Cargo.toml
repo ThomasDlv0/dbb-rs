@@ -14,10 +14,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 dbb-types = { workspace = true }
 dbb-store = { workspace = true }
+dbb-mcp = { workspace = true }
 dbb-voice = { workspace = true }
 tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
@@ -36,6 +38,12 @@ flate2 = "1"
 roxmltree = "0.21"
 percent-encoding = "2"
 tokio = { version = "1", features = ["rt", "sync", "time"] }
+# Connecteur pour les autres IA : le dossier des données sans passer par Tauri, et les réglages des
+# apps qu'on branche. Base64 sert aussi à transmettre une commande à PowerShell sans qu'il
+# l'interprète.
+dirs = "7"
+toml_edit = "0.25"
+base64 = "0.22"
 
 # Trousseau du système pour les clés d'API (Claude, OpenAI).
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -60,6 +68,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSStatusItem",
     "NSView",
     "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
@@ -67,12 +76,14 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSData",
     "NSEnumerator",
     "NSGeometry",
+    "NSString",
+    "NSURL",
 ] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
-# Commande transmise à PowerShell sans qu'il l'interprète.
-base64 = "0.22"
+# Les apps d'IA installées. Même version que celle de Tauri.
+windows = { version = "0.62", features = ["Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

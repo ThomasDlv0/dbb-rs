@@ -6,8 +6,9 @@
 use std::time::Duration;
 
 use dbb_types::{
-    parse_tags, t, tf, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest, AiRole, AiSettings,
-    EntryInput, EntryKind, Kinds, KnownEntry, Source, TerminalOpened, Text,
+    merge_entries, parse_tags, t, tf, AiAttachment, AiMessage, AiModel, AiProvider, AiRequest,
+    AiRole, AiSettings, Draft, Entry, EntryInput, EntryKind, Kinds, KnownEntry, Leaving,
+    SavedEntry, Source, TerminalOpened, Text,
 };
 use leptos::ev;
 use leptos::prelude::*;
@@ -17,6 +18,7 @@ use wasm_bindgen::JsCast;
 use crate::composer::{self, composer, Message};
 use crate::dictation::Dictation;
 use crate::kinds::color_style;
+use crate::leaving::leaving_question;
 use crate::markdown::{self, ClickAction};
 use crate::provider_menu::provider_menu;
 use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
@@ -31,6 +33,8 @@ const PANEL_MAX: f64 = 720.0;
 const TEXT_MIN: f64 = 320.0;
 /// La largeur choisie est retenue sur cet ordinateur.
 const PANEL_WIDTH_KEY: &str = "dbb.ai-panel-width";
+/// Pendant qu'on écrit, le brouillon est mis à jour à ce rythme.
+const DRAFT_EVERY: Duration = Duration::from_secs(2);
 /// Pas du séparateur au clavier (flèches gauche et droite).
 const PANEL_STEP: f64 = 24.0;
 
@@ -56,14 +60,34 @@ impl Status {
     }
 }
 
-/// La fiche juste avant le passage de l'IA : sert à surligner ce qu'elle a écrit et à
-/// tout annuler.
+/// La fiche juste avant que l'IA, ou quelqu'un d'autre, n'y écrive : sert à surligner ce qui a
+/// été ajouté et à tout annuler.
 #[derive(Clone, PartialEq)]
-struct BeforeAi {
+struct Before {
     title: String,
     kind: EntryKind,
     tags: String,
     body: String,
+}
+
+/// Ce qui vient d'être ajouté à la fiche, à garder ou à annuler.
+#[derive(Clone, Copy, PartialEq)]
+enum Added {
+    /// Par l'IA.
+    ByAi,
+    /// Ailleurs, pendant qu'on écrivait ici : sur un autre ordinateur, ou par une IA branchée.
+    Elsewhere,
+}
+
+/// Une fiche, telle qu'on l'enregistrerait.
+fn content(entry: &Entry) -> EntryInput {
+    EntryInput {
+        id: Some(entry.id.clone()),
+        kind: entry.kind,
+        title: entry.title.clone(),
+        body: entry.body.clone(),
+        tags: entry.tags.clone(),
+    }
 }
 
 /// Un message de la conversation avec l'IA, tel qu'affiché dans le panneau.
@@ -125,13 +149,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     } else {
         String::new()
     });
-    let loading = RwSignal::new(!is_new);
+    // Une nouvelle fiche aussi attend un instant : un brouillon l'attend peut-être.
+    let loading = RwSignal::new(true);
     let preview = RwSignal::new(false);
     let dirty = RwSignal::new(false);
     let saving = RwSignal::new(false);
     let status = RwSignal::new(None::<Status>);
     let confirm_delete = RwSignal::new(false);
-    let confirm_close = RwSignal::new(false);
+    // On ferme alors que le texte n'est pas enregistré : que veut-on en faire ?
+    let question = RwSignal::new(None::<Leaving>);
+    // La version de la fiche d'où l'on est parti : la dernière lue ou enregistrée.
+    let known = StoredValue::new(None::<Entry>);
+    // Supprimée depuis cette fenêtre : plus rien à suivre.
+    let deleted = StoredValue::new(false);
     // Compte les modifications, pour savoir si on a retapé pendant un enregistrement.
     let edits = StoredValue::new(0u64);
     let title_ref = NodeRef::<leptos::html::Input>::new();
@@ -141,11 +171,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let ai_open = RwSignal::new(false);
     let ai_prompt = RwSignal::new(String::new());
     let ai_busy = RwSignal::new(false);
+    // On a arrêté l'IA, peut-être avant même que la demande ne parte.
+    let ai_stopped = StoredValue::new(false);
     let ai_settings = RwSignal::new(None::<AiSettings>);
     let ai_messages = RwSignal::new(Vec::<ChatMessage>::new());
     let next_message = StoredValue::new(0u64);
-    let before_ai = RwSignal::new(None::<BeforeAi>);
-    let ai_summary = RwSignal::new(None::<String>);
+    let before = RwSignal::new(None::<Before>);
+    let added = RwSignal::new(None::<(Added, String)>);
     // Vrai un court instant après une modification de l'IA : ses lignes s'illuminent.
     let ai_flash = RwSignal::new(false);
     let prompt_ref = NodeRef::<leptos::html::Textarea>::new();
@@ -201,25 +233,6 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         current
     });
 
-    if let Some(id) = id {
-        spawn_local(async move {
-            match api::get_entry(&id).await {
-                Ok(Some(entry)) => {
-                    title_text.set(entry.title);
-                    kind.set(entry.kind);
-                    tags.set(entry.tags.join(", "));
-                    body.set(entry.body);
-                }
-                Ok(None) => status.set(Some(Status::error(t!(
-                    "Cette fiche n'existe plus.",
-                    "This note no longer exists."
-                )))),
-                Err(err) => status.set(Some(Status::error(err))),
-            }
-            loading.set(false);
-        });
-    }
-
     // Curseur dans le titre s'il est vide, sinon dans le contenu.
     Effect::new(move |_| {
         if loading.get() {
@@ -234,11 +247,46 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
     });
 
+    // La fiche telle qu'elle est à l'écran.
+    let current = move || EntryInput {
+        id: entry_id.get_untracked(),
+        kind: kind.get_untracked(),
+        title: title_text.get_untracked(),
+        body: body.get_untracked(),
+        tags: parse_tags(&tags.get_untracked()),
+    };
+    // Le brouillon : rien à voir à l'écran, mais une coupure de courant n'emporte pas le texte.
+    let draft_due = StoredValue::new(false);
+    let keep_draft = move || {
+        if draft_due.get_value() {
+            return;
+        }
+        draft_due.set_value(true);
+        let keep = move || {
+            draft_due.set_value(false);
+            if dirty.get_untracked() {
+                let draft = Draft {
+                    entry: current(),
+                    base: known.get_value(),
+                };
+                spawn_local(async move { api::keep_draft(&draft).await });
+            }
+        };
+        set_timeout(keep, DRAFT_EVERY);
+    };
     let mark_dirty = move || {
         edits.update_value(|count| *count += 1);
         dirty.set(true);
-        confirm_close.set(false);
+        keep_draft();
     };
+    // L'app native ne ferme pas une fenêtre dont le texte n'est pas enregistré.
+    Effect::new(move |previous: Option<bool>| {
+        let unsaved = dirty.get();
+        if unsaved != previous.unwrap_or(false) {
+            spawn_local(api::set_unsaved(unsaved));
+        }
+        unsaved
+    });
 
     let show_status = move |next: Status| {
         status.set(Some(next.clone()));
@@ -274,11 +322,147 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         mark_dirty();
     };
 
-    // Garder ce que l'IA a écrit : on retire le surlignage.
-    let accept_ai = move || {
-        before_ai.set(None);
-        ai_summary.set(None);
+    // Garder ce qui a été ajouté : on retire le surlignage.
+    let accept = move || {
+        before.set(None);
+        added.set(None);
     };
+
+    let snapshot = move || Before {
+        title: title_text.get_untracked(),
+        kind: kind.get_untracked(),
+        tags: tags.get_untracked(),
+        body: body.get_untracked(),
+    };
+    let show = move |entry: EntryInput| {
+        title_text.set(entry.title);
+        kind.set(entry.kind);
+        tags.set(entry.tags.join(", "));
+        body.set(entry.body);
+    };
+
+    // La fiche a changé ailleurs. Sans texte en cours ici, on montre la nouvelle
+    // version. Sinon, les deux sont réunies, et ce qui vient d'ailleurs est surligné.
+    //
+    // Renvoie vrai s'il y a quelque chose à relire. `at_save` : on s'apprêtait à enregistrer.
+    let take_in = move |theirs: Entry, at_save: bool| {
+        let base = known.get_value().as_ref().map(content).unwrap_or_default();
+        let (ours, theirs_now) = (current(), content(&theirs));
+        known.set_value(Some(theirs));
+        if !dirty.get_untracked() || ours == theirs_now {
+            show(theirs_now);
+            dirty.set(false);
+            show_status(Status::ok(t!(
+                "Modifiée ailleurs : voici la dernière version",
+                "Changed elsewhere: this is the latest version"
+            )));
+            return false;
+        }
+        let (merged, text) = merge_entries(&base, &ours, &theirs_now, true);
+        if merged == ours {
+            return false;
+        }
+        if before.with_untracked(Option::is_none) {
+            before.set(Some(snapshot()));
+        }
+        let summary = if at_save {
+            t!(
+                "Pas encore enregistrée : elle a aussi changé ailleurs",
+                "Not saved yet: it also changed elsewhere"
+            )
+        } else {
+            t!(
+                "Réunie avec ce qui a été écrit ailleurs",
+                "Combined with what was written elsewhere"
+            )
+        };
+        added.set(Some((Added::Elsewhere, summary.to_string())));
+        // Le curseur reste dans la même phrase, même si des lignes arrivent au-dessus.
+        let writing = body_ref.get_untracked().is_some_and(|area| {
+            let active = util::document().active_element();
+            active.is_some_and(|active| active.is_same_node(Some(&area)))
+        });
+        let (from, to) = composer::selection(body_ref);
+        show(merged);
+        mark_dirty();
+        if writing {
+            let follow = |at: u32| text.follow(&ours.body, at as usize) as u32;
+            composer::select(body_ref, (follow(from), follow(to)));
+        }
+        true
+    };
+    let in_trash = move || {
+        show_status(Status::error(t!(
+            "Cette fiche est dans la corbeille. L'enregistrer l'en fera sortir.",
+            "This note is in the trash. Saving it will bring it back."
+        )));
+    };
+
+    // La fiche, et le texte qu'on y écrivait si DBB s'est arrêté avant de l'enregistrer.
+    spawn_local(async move {
+        let stored = match &id {
+            Some(id) => api::get_entry(id).await,
+            None => Ok(None),
+        };
+        let draft = api::get_draft().await;
+        if let Some(Draft { entry, base }) = draft {
+            entry_id.set(entry.id.clone());
+            known.set_value(base);
+            show(entry);
+            mark_dirty();
+            status.set(Some(Status::ok(t!(
+                "Ton texte est revenu. Il n'est pas encore enregistré.",
+                "Your text is back. It isn't saved yet."
+            ))));
+            let seen = known.with_value(|known| known.as_ref().map(|known| known.updated_at));
+            match stored {
+                Ok(Some(entry)) if Some(entry.updated_at) != seen => {
+                    take_in(entry, false);
+                }
+                Ok(None) if seen.is_some() => in_trash(),
+                _ => {}
+            }
+        } else if id.is_some() {
+            match stored {
+                Ok(Some(entry)) => {
+                    known.set_value(Some(entry.clone()));
+                    show(content(&entry));
+                }
+                Ok(None) => status.set(Some(Status::error(t!(
+                    "Cette fiche n'existe plus.",
+                    "This note no longer exists."
+                )))),
+                Err(err) => status.set(Some(Status::error(err))),
+            }
+        }
+        loading.set(false);
+    });
+
+    api::on_entries_changed(move || {
+        let Some(id) = entry_id.get_untracked() else {
+            return;
+        };
+        if saving.get_untracked() || loading.get_untracked() || deleted.get_value() {
+            return;
+        }
+        spawn_local(async move {
+            let Ok(found) = api::get_entry(&id).await else {
+                return;
+            };
+            if saving.get_untracked() || deleted.get_value() {
+                return;
+            }
+            match found {
+                Some(entry) => {
+                    let seen = known.with_value(|known| known.as_ref().map(|k| k.updated_at));
+                    if seen != Some(entry.updated_at) {
+                        take_in(entry, false);
+                    }
+                }
+                None => in_trash(),
+            }
+        });
+    });
 
     // La liste des sources enregistrées. Celles d'une fiche neuve attendent dans la page.
     let refresh_sources = move || {
@@ -386,23 +570,34 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         // Une nouvelle fiche, une fois enregistrée, laisse la place à la barre de recherche.
         let close_after = close_after || is_new;
         saving.set(true);
-        let edits_at_save = edits.get_value();
-        let input = EntryInput {
-            id: entry_id.get_untracked(),
-            kind: kind.get_untracked(),
-            title: title_text.get_untracked(),
-            body: body.get_untracked(),
-            tags: parse_tags(&tags.get_untracked()),
+        let seen = move || known.with_value(|known| known.as_ref().map(|known| known.updated_at));
+        // Une question restée sans suite : rien ne se ferme.
+        let stay = move || {
+            if question.get_untracked().is_some() {
+                question.set(None);
+                spawn_local(api::stay_open());
+            }
         };
         spawn_local(async move {
-            match api::save_entry(&input).await {
-                Ok(entry) => {
+            let mut edits_at_save = edits.get_value();
+            let mut saved = api::save_entry(&current(), seen()).await;
+            // Elle a changé ailleurs, mais rien de plus que ce qui est déjà ici : on enregistre.
+            while let Ok(SavedEntry::Changed(entry)) = &saved {
+                if take_in(entry.clone(), true) {
+                    break;
+                }
+                edits_at_save = edits.get_value();
+                saved = api::save_entry(&current(), seen()).await;
+            }
+            match saved {
+                Ok(SavedEntry::Saved(entry)) => {
+                    known.set_value(Some(entry.clone()));
                     entry_id.set(Some(entry.id.clone()));
                     if edits.get_value() == edits_at_save {
                         dirty.set(false);
                     }
-                    // Enregistrer, c'est garder ce que l'IA a écrit.
-                    accept_ai();
+                    // Enregistrer, c'est garder ce qui a été ajouté.
+                    accept();
                     // Les fichiers joints avant le premier enregistrement.
                     let mut problem = None;
                     for source in source_list.get_untracked() {
@@ -417,14 +612,27 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     viewed.set(None);
                     refresh_sources();
                     if let Some(err) = problem {
+                        stay();
                         show_status(Status::error(err));
                     } else if close_after {
                         let _ = api::close_window().await;
                     } else {
+                        question.set(None);
                         show_status(Status::ok(t!("Fiche enregistrée", "Note saved")));
                     }
                 }
-                Err(err) => show_status(Status::error(err)),
+                // Rien n'est enregistré : on relit d'abord ce qui vient d'ailleurs.
+                Ok(SavedEntry::Changed(_)) => stay(),
+                Err(err) => {
+                    stay();
+                    show_status(Status::error(err));
+                    // Sans titre, c'est lui qu'on attend.
+                    if title_text.with_untracked(|title| title.trim().is_empty()) {
+                        if let Some(title) = title_ref.get_untracked() {
+                            let _ = title.focus();
+                        }
+                    }
+                }
             }
             saving.set(false);
         });
@@ -436,33 +644,55 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         };
         if !confirm_delete.get_untracked() {
             confirm_delete.set(true);
+            show_status(Status::ok(t!(
+                "Elle ira dans la corbeille : Réglages → Fiches",
+                "It will go to the trash: Settings → Notes"
+            )));
             set_timeout(move || confirm_delete.set(false), Duration::from_secs(4));
             return;
         }
+        deleted.set_value(true);
         spawn_local(async move {
             match api::delete_entry(&id).await {
                 Ok(()) => {
                     let _ = api::close_window().await;
                 }
-                Err(err) => show_status(Status::error(err)),
+                Err(err) => {
+                    deleted.set_value(false);
+                    show_status(Status::error(err));
+                }
             }
         });
     };
 
-    let close = move || {
-        if dirty.get_untracked() && !confirm_close.get_untracked() {
-            confirm_close.set(true);
-            show_status(Status::error(
-                t!(
-                    "Modifications non enregistrées. Appuie encore sur Échap pour fermer sans enregistrer.",
-                    "Unsaved changes. Press Esc again to close without saving."
-                ),
-            ));
-            return;
-        }
+    let leave = move || {
         spawn_local(async {
             let _ = api::close_window().await;
         });
+    };
+    let close = move || {
+        if dirty.get_untracked() {
+            question.set(Some(Leaving::Close));
+        } else {
+            leave();
+        }
+    };
+    // Le bouton de la fenêtre, « Quitter DBB » et les mises à jour passent par l'app native, qui
+    // attend la réponse.
+    api::on_unsaved_question(move |leaving| {
+        if dirty.get_untracked() {
+            question.set(Some(leaving));
+            spawn_local(api::unsaved_question_shown());
+        } else {
+            leave();
+        }
+    });
+    let stay = move || {
+        question.set(None);
+        spawn_local(api::stay_open());
+        if let Some(area) = body_ref.get_untracked() {
+            let _ = area.focus();
+        }
     };
 
     // La fiche a-t-elle déjà du contenu à compléter (autre que le modèle vide) ?
@@ -533,13 +763,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
         let subject = (check_existing && files.is_empty() && from_scratch.get_untracked())
             .then(|| format!("{}\n{text}", title_text.get_untracked()));
-        let snapshot = BeforeAi {
-            title: title_text.get_untracked(),
-            kind: kind.get_untracked(),
-            tags: tags.get_untracked(),
-            body: body.get_untracked(),
-        };
-        push_message(ChatMessage::user(text, files));
+        let sent = current();
+        push_message(ChatMessage::user(text.clone(), files.clone()));
         ai_prompt.set(String::new());
         ai_files.set(Vec::new());
         ai_files_error.set(None);
@@ -558,21 +783,44 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }),
             current: has_content().then(|| EntryInput {
                 id: None,
-                kind: snapshot.kind,
-                title: snapshot.title.clone(),
-                body: snapshot.body.clone(),
-                tags: parse_tags(&snapshot.tags),
+                ..sent.clone()
             }),
             known: Vec::new(),
         };
         ai_busy.set(true);
+        ai_stopped.set_value(false);
         spawn_local(async move {
             if let Some(subject) = subject {
                 // La recherche a échoué : l'IA écrit la fiche, sans comparer.
                 request.known = api::similar_entries(&subject).await.unwrap_or_default();
             }
-            match api::ai_chat(&request).await {
-                Ok(reply) => {
+            let reply = if ai_stopped.get_value() {
+                Ok(None)
+            } else {
+                api::ai_chat(&request).await
+            };
+            match reply {
+                // Arrêtée : le message revient dans le champ, prêt à être corrigé. Ce qu'on a tapé
+                // pendant qu'elle écrivait reste à la suite.
+                Ok(None) => {
+                    ai_messages.update(|messages| {
+                        let last = messages.iter().rposition(|m| m.role == AiRole::User);
+                        if let Some(last) = last {
+                            messages.remove(last);
+                        }
+                    });
+                    ai_prompt.update(|typed| {
+                        let typed_since = std::mem::replace(typed, text);
+                        if !typed_since.trim().is_empty() {
+                            typed.push('\n');
+                            typed.push_str(&typed_since);
+                        }
+                    });
+                    ai_files.update(|pending| {
+                        pending.splice(0..0, files);
+                    });
+                }
+                Ok(Some(reply)) => {
                     let (model, by) = if reply.model == api::DEMO_MODEL {
                         (
                             t!("Mode démo", "Demo mode").to_string(),
@@ -591,21 +839,28 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     if let Some(entry) = reply.entry {
                         // Plusieurs modifications d'affilée : on compare toujours avec la
                         // fiche d'avant la première, pour surligner tout ce que l'IA a écrit.
-                        if before_ai.with_untracked(Option::is_none) {
-                            before_ai.set(Some(snapshot));
+                        if before.with_untracked(Option::is_none) {
+                            before.set(Some(snapshot()));
                         }
-                        title_text.set(entry.title);
-                        kind.set(entry.kind);
-                        tags.set(entry.tags.join(", "));
-                        body.set(entry.body);
+                        let now = current();
+                        let by_ai = EntryInput {
+                            id: now.id.clone(),
+                            kind: entry.kind,
+                            title: entry.title,
+                            body: entry.body,
+                            tags: entry.tags,
+                        };
+                        // Ce qu'on a écrit pendant que l'IA répondait reste, à côté de ses ajouts.
+                        show(if now == sent {
+                            by_ai
+                        } else {
+                            merge_entries(&sent, &now, &by_ai, false).0
+                        });
                         mark_dirty();
                         preview.set(false);
                         status.set(None);
-                        ai_summary.set(Some(tf!(
-                            "Fiche modifiée par {by}",
-                            "Note edited by {by}",
-                            by
-                        )));
+                        let summary = tf!("Fiche modifiée par {by}", "Note edited by {by}", by);
+                        added.set(Some((Added::ByAi, summary)));
                         // Les lignes écrites par l'IA s'illuminent un instant.
                         ai_flash.set(false);
                         request_animation_frame(move || ai_flash.set(true));
@@ -632,6 +887,10 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     };
 
     let send = move || ask(true);
+    let stop_ai = move || {
+        ai_stopped.set_value(true);
+        spawn_local(api::ai_stop());
+    };
 
     let dictation = Dictation::new(
         ai_prompt,
@@ -833,39 +1092,41 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         });
     });
 
-    // Annuler : la fiche revient à son état d'avant l'IA.
-    let undo_ai = move || {
-        if let Some(before) = before_ai.get_untracked() {
+    // Annuler : la fiche revient à son état d'avant.
+    let undo = move || {
+        if let Some(before) = before.get_untracked() {
             title_text.set(before.title);
             kind.set(before.kind);
             tags.set(before.tags);
             body.set(before.body);
             mark_dirty();
         }
-        accept_ai();
-        show_status(Status::ok(t!(
-            "Modifications de l'IA annulées",
-            "AI changes undone"
-        )));
+        let by_ai = added.with_untracked(|added| matches!(added, Some((Added::ByAi, _))));
+        accept();
+        show_status(Status::ok(if by_ai {
+            t!("Modifications de l'IA annulées", "AI changes undone")
+        } else {
+            t!("Ta version est revenue", "Your version is back")
+        }));
     };
 
     // Lignes écrites par l'IA, recalculées à chaque frappe tant qu'on ne les a pas gardées.
     let changed = Memo::new(move |_| {
-        before_ai.with(|before| {
+        before.with(|before| {
             before
                 .as_ref()
                 .map(|before| body.with(|current| diff::changed_lines(&before.body, current)))
         })
     });
     let title_touched = move || {
-        before_ai.with(|before| {
+        before.with(|before| {
             before
                 .as_ref()
                 .is_some_and(|before| title_text.with(|title| title.trim() != before.title.trim()))
         })
     };
     let tags_touched = move || {
-        before_ai.with(|before| {
+        before.with(|before| {
             before.as_ref().is_some_and(|before| {
                 tags.with(|tags| parse_tags(tags) != parse_tags(&before.tags))
             })
@@ -959,7 +1220,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         if sources::viewer_key(&event, source_list, viewed) {
             return;
         }
-        if event.is_composing() {
+        // La question a ses propres touches.
+        if event.is_composing() || question.get_untracked().is_some() {
             return;
         }
         let primary = util::primary_modifier(&event);
@@ -973,9 +1235,13 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             }
             if key == "Escape" {
                 event.prevent_default();
-                // En pleine dictée, Échap ne fait que l'arrêter.
+                // En pleine dictée, ou pendant que l'IA écrit, Échap ne fait que l'arrêter.
                 if !dictation.stop() {
-                    close_ai();
+                    if ai_busy.get_untracked() {
+                        stop_ai();
+                    } else {
+                        close_ai();
+                    }
                 }
                 return;
             }
@@ -1074,6 +1340,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let actions = AiActions {
         send,
         submit,
+        stop: stop_ai,
         retry,
         create_anyway,
         open_existing,
@@ -1311,19 +1578,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             </div>
 
             <footer class="editor-foot">
-                {move || match ai_summary.get() {
-                    Some(summary) => view! {
+                {move || match added.get() {
+                    Some((_, summary)) => view! {
                         <div class="ai-review" role="status">
                             <span class="ai-review-mark" aria-hidden="true"></span>
                             <span class="ai-review-text">{summary}{t!(
                                 " · ajouts surlignés",
                                 " · additions highlighted"
                             )}</span>
-                            <button type="button" class="button small" on:click=move |_| undo_ai()>{t!(
+                            <button type="button" class="button small" on:click=move |_| undo()>{t!(
                                 "Annuler",
                                 "Undo"
                             )}</button>
-                            <button type="button" class="button small" on:click=move |_| accept_ai()>{t!(
+                            <button type="button" class="button small" on:click=move |_| accept()>{t!(
                                 "Garder",
                                 "Keep"
                             )}</button>
@@ -1357,6 +1624,14 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     </button>
                 </div>
             </footer>
+
+            {move || question.get().map(|leaving| leaving_question(
+                leaving,
+                saving,
+                move || save(true),
+                leave,
+                stay,
+            ))}
         </main>
     }
 }
@@ -1377,10 +1652,12 @@ struct AiChat {
 
 /// Ce que les boutons du panneau déclenchent.
 #[derive(Clone, Copy)]
-struct AiActions<Send, Submit, Retry, Create, Open, Reset, Switch, Close, Attach, Remove> {
+struct AiActions<Send, Submit, Stop, Retry, Create, Open, Reset, Switch, Close, Attach, Remove> {
     send: Send,
     /// Envoie aussi, en terminant d'abord la dictée en cours.
     submit: Submit,
+    /// Arrête l'IA avant sa réponse.
+    stop: Stop,
     retry: Retry,
     create_anyway: Create,
     open_existing: Open,
@@ -1462,6 +1739,7 @@ fn ai_panel(
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
+        impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(String) + Copy + Send + Sync + 'static,
         impl Fn() + Copy + Send + Sync + 'static,
         impl Fn(AiProvider) + Copy + Send + Sync + 'static,
@@ -1482,6 +1760,7 @@ fn ai_panel(
     let AiActions {
         send,
         submit,
+        stop,
         retry,
         create_anyway,
         open_existing,
@@ -1733,7 +2012,7 @@ fn ai_panel(
                 })
             }}
         </div>
-        {composer(message, placeholder, submit, attach, remove_file)}
+        {composer(message, placeholder, submit, stop, attach, remove_file)}
         <p class="ai-note">
             {note}
             <span>{keys_hint}</span>

@@ -105,6 +105,20 @@ impl Store {
         )
     }
 
+    /// Les sources dont le fichier est à garder : celles des fiches existantes, et celles parties à
+    /// la corbeille avec leur fiche.
+    pub fn kept_sources(&self) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT s.id
+             FROM sources AS s
+             JOIN entries AS e ON e.id = s.entry_id
+             WHERE (s.deleted_at IS NULL AND e.deleted_at IS NULL)
+                OR (s.deleted_at = e.deleted_at AND e.title <> '')",
+        )?;
+        let ids = stmt.query_map([], |row| row.get(0))?;
+        Ok(ids.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Retient le fichier écrit sur cet ordinateur pour une source.
     pub fn set_source_file(&self, id: &str, file: &LocalFile) -> Result<()> {
         self.conn.execute(
@@ -155,6 +169,23 @@ impl Store {
         Ok(())
     }
 
+    /// La fiche sort de la corbeille : les sources supprimées avec elle, à `deleted_at`, reviennent.
+    /// Pas celles qu'on avait retirées avant.
+    pub(crate) fn restore_sources_of(
+        &self,
+        entry_id: &str,
+        deleted_at: i64,
+        at: i64,
+    ) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sources
+             SET deleted_at = NULL, updated_at = max(?3, updated_at + 1), dirty = 1
+             WHERE entry_id = ?1 AND deleted_at = ?2",
+            params![entry_id, deleted_at, at],
+        )?;
+        Ok(())
+    }
+
     /// Sources modifiées ici depuis le dernier envoi, retraits compris.
     pub fn pending_sources(&self, limit: usize) -> Result<Vec<SyncSource>> {
         let pending = self.select_sources(
@@ -166,7 +197,7 @@ impl Store {
 
     /// Le serveur a reçu ces sources, sauf celles modifiées pendant l'échange.
     pub fn mark_sources_sent(&self, sources: &[SyncSource]) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.write()?;
         for source in sources {
             tx.execute(
                 "UPDATE sources SET dirty = 0 WHERE id = ?1 AND updated_at = ?2",

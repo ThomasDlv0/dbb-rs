@@ -26,6 +26,7 @@ fn sources() -> Vec<PathBuf> {
     for folder in [
         "crates/dbb-types/src",
         "crates/dbb-store/src",
+        "crates/dbb-mcp/src",
         "apps/desktop/src",
         "apps/desktop/src-tauri/src",
     ] {

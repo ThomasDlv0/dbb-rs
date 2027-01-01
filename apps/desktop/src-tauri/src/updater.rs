@@ -9,12 +9,12 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::{t, tf, UpdateStatus};
+use dbb_types::{t, tf, Leaving, UpdateStatus};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::tray::{self, UpdateBadge};
-use crate::voice;
+use crate::{unsaved, voice};
 
 /// Première vérification peu après le démarrage, pour ne pas le ralentir.
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(10);
@@ -144,7 +144,7 @@ pub fn retry(app: &AppHandle) {
 }
 
 /// Télécharge et installe la mise à jour trouvée, puis relance DBB. Ne revient qu'en cas
-/// d'erreur.
+/// d'erreur, ou si une fiche pas encore enregistrée a fait préférer attendre.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
     let update = {
         let updates = app.state::<Updates>();
@@ -168,7 +168,7 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     let mut downloaded = 0u64;
     let mut shown = 0u64;
     let result = update
-        .download_and_install(
+        .download(
             |chunk, total| {
                 downloaded += chunk as u64;
                 if let Some(total) = total.filter(|total| *total > 0) {
@@ -180,32 +180,51 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
                     }
                 }
             },
-            // Sous Windows, le fichier d'un programme en marche ne se remplace pas.
-            || voice::shut_down(app),
+            || {},
         )
         .await;
 
-    match result {
-        // Sous Windows, l'installeur ferme DBB lui-même avant d'arriver ici.
-        Ok(()) => app.restart(),
-        Err(err) => {
-            let message = tf!(
-                "L'installation de la mise à jour a échoué : {err}",
-                "The update couldn't be installed: {err}",
-                err
-            );
-            eprintln!("DBB : {message}");
-            let version = update.version.clone();
-            {
-                let updates = app.state::<Updates>();
-                let mut inner = updates.lock();
-                inner.status.installing = false;
-                inner.status.error = Some(message.clone());
-                inner.pending = Some(update);
+    let problem = match result {
+        // L'installer relance DBB, et on a pu écrire pendant le téléchargement.
+        Ok(_) if !unsaved::settled(app, Leaving::Update).await => None,
+        Ok(package) => {
+            // Sous Windows, le fichier d'un programme en marche ne se remplace pas.
+            voice::shut_down(app);
+            match update.install(package) {
+                // Sous Windows, l'installeur ferme DBB lui-même avant d'arriver ici.
+                Ok(()) => app.restart(),
+                Err(err) => Some(err),
             }
-            tray::show_update(app, UpdateBadge::Available(version));
+        }
+        Err(err) => Some(err),
+    };
+    let message = problem.map(|err| {
+        tf!(
+            "L'installation de la mise à jour a échoué : {err}",
+            "The update couldn't be installed: {err}",
+            err
+        )
+    });
+    unsaved::stay(app);
+    let version = update.version.clone();
+    {
+        let updates = app.state::<Updates>();
+        let mut inner = updates.lock();
+        inner.status.installing = false;
+        inner.status.error = message.clone();
+        inner.pending = Some(update);
+    }
+    tray::show_update(app, UpdateBadge::Available(version));
+    match message {
+        Some(message) => {
+            eprintln!("DBB : {message}");
             Err(message)
         }
+        None => Err(t!(
+            "Mise à jour en attente : une fiche n'est pas enregistrée.",
+            "Update on hold: a note isn't saved."
+        )
+        .to_string()),
     }
 }
 

@@ -4,22 +4,24 @@
 //! est obligatoire sous Windows pour celles qui créent des fenêtres.
 
 use dbb_types::{
-    t, AiProvider, AiReply, AiRequest, Entry, EntryInput, EntryKind, GlassShape, GlassStyle, Kinds,
-    KnownEntry, Lang, MicrophonePage, OllamaModel, SearchHit, Settings, Source, SourceText,
-    SyncStatus, TerminalOpened, UpdateStatus, VoiceStatus,
+    t, AiApp, AiProvider, AiReply, AiRequest, Draft, Entry, EntryInput, EntryKind, GlassShape,
+    GlassStyle, ImportReport, Kinds, KnownEntry, Lang, MicrophonePage, OllamaModel, SavedEntry,
+    SearchHit, Settings, Source, SourceText, SyncStatus, TerminalOpened, TrashedEntry,
+    UpdateStatus, VoiceStatus,
 };
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::sources::SOURCES_EVENT;
 use crate::state::AppState;
 use crate::{
-    ai, appearance, glass, kinds, language, shortcut, sources, sync, terminal, tray, updater,
-    voice, windows,
+    ai, appearance, connector, drafts, export, glass, import, kinds, language, shortcut, sources,
+    sync, terminal, tray, unsaved, updater, voice, windows,
 };
 
 type CommandResult<T> = Result<T, String>;
@@ -70,13 +72,15 @@ pub async fn get_entry(state: State<'_, AppState>, id: String) -> CommandResult<
     state.store()?.get(&id).map_err(message)
 }
 
+/// Enregistre une fiche. `seen` : sa date de modification quand elle a été ouverte.
 #[tauri::command]
 pub async fn save_entry(
     app: AppHandle,
     state: State<'_, AppState>,
     input: EntryInput,
-) -> CommandResult<Entry> {
-    let entry = state.store()?.save(input).map_err(message)?;
+    seen: Option<i64>,
+) -> CommandResult<SavedEntry> {
+    let entry = state.store()?.save_seen(input, seen).map_err(message)?;
     // Le menu de l'icône affiche le nombre de fiches.
     tray::refresh(&app);
     sync::request(&app);
@@ -90,9 +94,97 @@ pub async fn delete_entry(
     id: String,
 ) -> CommandResult<()> {
     state.store()?.delete(&id).map_err(message)?;
-    tray::refresh(&app);
-    sync::request(&app);
+    entries_changed(&app);
     Ok(())
+}
+
+/// Les fiches supprimées qu'on peut encore restaurer.
+#[tauri::command]
+pub async fn list_trash(state: State<'_, AppState>) -> CommandResult<Vec<TrashedEntry>> {
+    state.store()?.trash().map_err(message)
+}
+
+/// Sort une fiche de la corbeille.
+#[tauri::command]
+pub async fn restore_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CommandResult<()> {
+    state.store()?.restore(&id).map_err(message)?;
+    entries_changed(&app);
+    Ok(())
+}
+
+/// Efface pour de bon les fiches de la corbeille, avec leurs fichiers.
+#[tauri::command]
+pub async fn empty_trash(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
+    state.store()?.empty_trash().map_err(message)?;
+    entries_changed(&app);
+    blocking(move || {
+        sources::clean(&app);
+        Ok(())
+    })
+    .await
+}
+
+/// Demande où écrire l'export, puis y met toutes les fiches. Renvoie leur nombre, ou rien si on a
+/// annulé. `name` : le nom de fichier proposé.
+#[tauri::command]
+pub async fn export_entries(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+) -> CommandResult<Option<usize>> {
+    blocking(move || {
+        let dialog = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(sources::safe_name(&name))
+            .add_filter("ZIP", &["zip"]);
+        let Some(path) = dialog.blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(message)?;
+        let count = export::run(&app.state::<AppState>(), &path)?;
+        // Montré dans son dossier : on voit où il est. Sans faire attendre le message : sous Windows,
+        // l'Explorateur met parfois des secondes à s'ouvrir.
+        std::thread::spawn(move || app.opener().reveal_item_in_dir(&path));
+        Ok(Some(count))
+    })
+    .await
+}
+
+/// Demande quel export relire, puis remet ses fiches. Renvoie ce qu'il a donné, ou rien si on a annulé.
+#[tauri::command]
+pub async fn import_entries(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> CommandResult<Option<ImportReport>> {
+    blocking(move || {
+        let dialog = app.dialog().file();
+        let dialog = dialog.set_parent(&window).add_filter("ZIP", &["zip"]);
+        let Some(path) = dialog.blocking_pick_file() else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(message)?;
+        let report = import::run(&app.state::<AppState>(), &path)?;
+        if report.imported > 0 {
+            entries_changed(&app);
+            let _ = app.emit(SOURCES_EVENT, ());
+        }
+        Ok(Some(report))
+    })
+    .await
+}
+
+/// Des fiches ont été supprimées, restaurées ou importées : les fenêtres, le menu et le serveur
+/// l'apprennent.
+fn entries_changed(app: &AppHandle) {
+    let _ = app.emit(sync::ENTRIES_EVENT, ());
+    tray::refresh(app);
+    sync::request(app);
 }
 
 /// Met ou retire l'étoile d'une fiche.
@@ -124,7 +216,6 @@ pub async fn open_editor(
     id: Option<String>,
     title: Option<String>,
 ) -> CommandResult<()> {
-    windows::hide_palette(&app);
     windows::open_editor(&app, id, title).map_err(message)
 }
 
@@ -156,10 +247,49 @@ pub async fn hide_palette(app: AppHandle) -> CommandResult<()> {
     Ok(())
 }
 
-/// Ferme la fenêtre qui appelle la commande (éditeur ou réglages).
+/// Ferme la fenêtre qui appelle la commande (éditeur ou réglages). Sa page a déjà posé la question
+/// si son texte n'était pas enregistré.
 #[tauri::command]
-pub async fn close_window(window: WebviewWindow) -> CommandResult<()> {
+pub async fn close_window(app: AppHandle, window: WebviewWindow) -> CommandResult<()> {
+    drafts::forget(&app, window.label());
     window.close().map_err(message)
+}
+
+/// Le texte de la fiche est à enregistrer, ou ne l'est plus. Pas asynchrone : deux appels qui se
+/// suivent passent ainsi dans l'ordre.
+#[tauri::command]
+pub fn set_unsaved(app: AppHandle, window: WebviewWindow, unsaved: bool) {
+    if unsaved {
+        unsaved::set(&app, window.label(), true);
+    } else {
+        drafts::forget(&app, window.label());
+    }
+}
+
+/// Garde le texte en cours de côté, au cas où DBB s'arrêterait d'un coup.
+#[tauri::command]
+pub async fn keep_draft(app: AppHandle, window: WebviewWindow, draft: Draft) -> CommandResult<()> {
+    blocking(move || drafts::keep(&app, window.label(), &draft).map_err(message)).await
+}
+
+/// Le texte que cette fenêtre avait quand DBB s'est arrêté, s'il n'était pas enregistré.
+#[tauri::command]
+pub async fn get_draft(app: AppHandle, window: WebviewWindow) -> CommandResult<Option<Draft>> {
+    Ok(drafts::read(&app, window.label()))
+}
+
+/// La page demande quoi faire du texte pas enregistré.
+#[tauri::command]
+pub async fn unsaved_question_shown(app: AppHandle, window: WebviewWindow) -> CommandResult<()> {
+    unsaved::question_shown(&app, window.label());
+    Ok(())
+}
+
+/// On a répondu qu'on préfère rester : DBB ne quitte pas.
+#[tauri::command]
+pub async fn stay_open(app: AppHandle) -> CommandResult<()> {
+    unsaved::stay(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -386,10 +516,22 @@ pub async fn ai_ollama_models(state: State<'_, AppState>) -> CommandResult<Vec<O
     ai::ollama_models(&state).await
 }
 
-/// Envoie un message à l'assistant IA de l'éditeur, qui modifie la fiche ou répond.
+/// Envoie un message à l'assistant IA de l'éditeur, qui modifie la fiche ou répond. Rien si on l'a
+/// arrêté entre-temps.
 #[tauri::command]
-pub async fn ai_chat(state: State<'_, AppState>, request: AiRequest) -> CommandResult<AiReply> {
-    ai::chat(&state, request).await
+pub async fn ai_chat(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: AiRequest,
+) -> CommandResult<Option<AiReply>> {
+    ai::ask(&app, window.label(), request).await
+}
+
+/// Arrête l'IA qui répond à cette fenêtre.
+#[tauri::command]
+pub async fn ai_stop(app: AppHandle, window: WebviewWindow) -> CommandResult<()> {
+    ai::stop(&app, window.label());
+    Ok(())
 }
 
 /// Met le raccourci global en pause pendant l'enregistrement d'un nouveau.
@@ -404,6 +546,19 @@ pub async fn suspend_shortcut(app: AppHandle) -> CommandResult<()> {
 pub async fn resume_shortcut(app: AppHandle) -> CommandResult<()> {
     shortcut::resume(&app);
     Ok(())
+}
+
+/// Les apps d'IA installées, à qui on peut ouvrir les fiches. Pas asynchrone : macOS ne répond à cette
+/// question que sur le fil principal.
+#[tauri::command]
+pub fn ai_apps() -> Vec<AiApp> {
+    connector::apps()
+}
+
+/// Ouvre les fiches à une app d'IA. Renvoie ce qu'il reste à faire.
+#[tauri::command]
+pub async fn connect_ai_app(app: AppHandle, which: AiApp) -> CommandResult<String> {
+    blocking(move || connector::connect(&app, which)).await
 }
 
 /// Montre la base de fiches dans le Finder (ou l'explorateur de fichiers).

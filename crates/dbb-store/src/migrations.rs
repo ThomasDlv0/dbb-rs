@@ -4,7 +4,7 @@
 //! retient la dernière appliquée. Ne jamais modifier une migration déjà publiée :
 //! en ajouter une nouvelle à la fin de la liste.
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 const MIGRATIONS: &[&str] = &[
     // 1 : fiches, index plein texte, réglages.
@@ -99,15 +99,46 @@ const MIGRATIONS: &[&str] = &[
         consulted_at  INTEGER NOT NULL
     );
     "#,
+    // 5 : ce que le serveur connaît d'une fiche modifiée ici, tant que la modification n'est pas
+    // partie. Si la fiche a aussi changé ailleurs, c'est à partir de là qu'on réunit les deux.
+    r#"
+    CREATE TABLE bases (
+        entry_id  TEXT PRIMARY KEY,
+        kind      TEXT NOT NULL,
+        title     TEXT NOT NULL,
+        body      TEXT NOT NULL,
+        tags      TEXT NOT NULL
+    );
+
+    CREATE TRIGGER entries_keep_base
+    BEFORE UPDATE OF kind, title, body, tags, deleted_at ON entries
+    WHEN old.dirty = 0 AND new.dirty = 1 BEGIN
+        INSERT OR REPLACE INTO bases (entry_id, kind, title, body, tags)
+        VALUES (old.id, old.kind, old.title, old.body, old.tags);
+    END;
+
+    CREATE TRIGGER entries_forget_base
+    AFTER UPDATE OF dirty ON entries
+    WHEN new.dirty = 0 BEGIN
+        DELETE FROM bases WHERE entry_id = new.id;
+    END;
+    "#,
 ];
 
 /// Applique les migrations manquantes.
 pub(crate) fn run(conn: &Connection) -> rusqlite::Result<()> {
-    let applied: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    for (index, sql) in MIGRATIONS.iter().enumerate().skip(applied.max(0) as usize) {
-        let tx = conn.unchecked_transaction()?;
-        tx.execute_batch(sql)?;
-        tx.pragma_update(None, "user_version", (index + 1) as i64)?;
+    let applied = || -> rusqlite::Result<usize> {
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        Ok(version.max(0) as usize)
+    };
+    while applied()? < MIGRATIONS.len() {
+        // L'app et le connecteur démarrent parfois ensemble : celui qui attendait son tour ne refait
+        // pas ce que l'autre vient de faire.
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        if let Some(sql) = MIGRATIONS.get(applied()?) {
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", applied()? as i64 + 1)?;
+        }
         tx.commit()?;
     }
     Ok(())

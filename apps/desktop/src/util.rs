@@ -167,6 +167,15 @@ pub fn local_set(key: &str, value: &str) {
     }
 }
 
+/// La touche vise-t-elle un bouton ou un lien ? Entrée doit alors l'actionner, et rien d'autre.
+pub fn on_button(event: &web_sys::KeyboardEvent) -> bool {
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .and_then(|element| element.closest("button, a[href]").ok().flatten())
+        .is_some()
+}
+
 /// Vrai si la touche principale est enfoncée : Cmd sur Mac, Ctrl ailleurs.
 pub fn primary_modifier(event: &web_sys::KeyboardEvent) -> bool {
     if is_mac() {
@@ -199,6 +208,17 @@ fn latin_key(key: &str, code: &str) -> String {
     } else {
         key.to_string()
     }
+}
+
+/// Le chiffre d'une touche, de 1 à 9. C'est sa place qui compte : sur un clavier français, la touche 2
+/// écrit « é ».
+pub fn digit(event: &web_sys::KeyboardEvent) -> Option<usize> {
+    digit_of(&event.code())
+}
+
+fn digit_of(code: &str) -> Option<usize> {
+    let digit = code.strip_prefix("Digit").or(code.strip_prefix("Numpad"))?;
+    digit.parse().ok().filter(|digit| (1..=9).contains(digit))
 }
 
 /// La personne a demandé à son système de réduire les animations.
@@ -324,6 +344,17 @@ pub fn relative_time(timestamp_ms: i64) -> String {
     }
 }
 
+/// La date du jour, pour nommer un fichier : `2027-01-31`.
+pub fn today() -> String {
+    let now = js_sys::Date::new_0();
+    format!(
+        "{}-{:02}-{:02}",
+        now.get_full_year(),
+        now.get_month() + 1,
+        now.get_date()
+    )
+}
+
 fn date(date: &js_sys::Date) -> String {
     let options = js_sys::Object::new();
     if lang() != Lang::Fr {
@@ -359,6 +390,15 @@ pub fn query_param(query: &str, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn digits_are_read_from_their_place() {
+        assert_eq!(digit_of("Digit2"), Some(2));
+        assert_eq!(digit_of("Numpad9"), Some(9));
+        for other in ["Digit0", "KeyA", "Numpad0", "NumpadEnter", "F2", ""] {
+            assert_eq!(digit_of(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn costs_are_readable() {

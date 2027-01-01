@@ -6,8 +6,8 @@ use std::future::Future;
 use std::time::Duration;
 
 use dbb_types::{
-    t, tf, AiModel, AiProvider, EntryKind, GlassStyle, Kinds, Lang, OllamaModel, Settings,
-    SyncStatus, UpdateStatus, VoiceStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX,
+    t, tf, AiModel, AiProvider, EntryKind, GlassStyle, ImportReport, Kinds, Lang, OllamaModel,
+    Settings, SyncStatus, UpdateStatus, VoiceStatus, DEFAULT_GLASS_TINT, KIND_LABEL_MAX,
     KIND_SHORT_LABEL_MAX, SHORTCUT_PRESETS,
 };
 use leptos::ev;
@@ -15,10 +15,12 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 
+use crate::connector_card::{connector_card, OtherAis};
 use crate::kind_switch::kind_switch;
 use crate::kinds::{color_style, original_color};
 use crate::language_picker::{self, come_back, language_picker};
 use crate::logos::provider_logo;
+use crate::trash_card::{trash_card, Trash};
 use crate::voice_card::voice_card;
 use crate::{api, language, util};
 
@@ -364,6 +366,10 @@ pub fn SettingsPage() -> impl IntoView {
     let status = RwSignal::new(None::<(bool, String)>);
     // Onglet Fiches : le type de fiche qu'on renomme.
     let kind_form = KindForm::new(settings, status);
+    let trash = Trash::new(settings, status);
+    let other_ais = OtherAis::new();
+    // Un export ou un import est en cours.
+    let archiving = RwSignal::new(false);
     // Enregistrement d'un raccourci personnalisé : en cours ?, combinaison captée,
     // touches de modification tenues en ce moment, conseil affiché sous le champ.
     let recording = RwSignal::new(false);
@@ -637,6 +643,37 @@ pub fn SettingsPage() -> impl IntoView {
             if let Err(err) = api::open_data_folder().await {
                 status.set(Some((true, err)));
             }
+        });
+    };
+
+    let export = move |_| {
+        archiving.set(true);
+        spawn_local(async move {
+            let name = format!("DBB {}.zip", util::today());
+            match api::export_entries(&name).await {
+                Ok(None) => {}
+                Ok(Some(count)) => status.set(Some((
+                    false,
+                    tf!(
+                        "Export terminé : {entries}",
+                        "Export finished: {entries}",
+                        entries = entries_label(count as i64)
+                    ),
+                ))),
+                Err(err) => status.set(Some((true, err))),
+            }
+            archiving.set(false);
+        });
+    };
+    let import = move |_| {
+        archiving.set(true);
+        spawn_local(async move {
+            match api::import_entries().await {
+                Ok(None) => {}
+                Ok(Some(report)) => status.set(Some((false, import_message(report)))),
+                Err(err) => status.set(Some((true, err))),
+            }
+            archiving.set(false);
         });
     };
 
@@ -1158,7 +1195,19 @@ pub fn SettingsPage() -> impl IntoView {
                         " on this computer, in an SQLite database."
                     )}
                 </p>
-                <button type="button" class="button" on:click=open_folder>{file_manager}</button>
+                <div class="row wrap">
+                    <button type="button" class="button" on:click=open_folder>{file_manager}</button>
+                    <button type="button" class="button" disabled=move || archiving.get() on:click=export>
+                        {t!("Exporter mes fiches…", "Export my notes…")}
+                    </button>
+                    <button type="button" class="button" disabled=move || archiving.get() on:click=import>
+                        {t!("Importer…", "Import…")}
+                    </button>
+                </div>
+                <p class="help small">{t!(
+                    "L'export est une archive ZIP : un fichier Markdown par fiche, que n'importe quel éditeur de texte ouvre, et les fichiers joints à côté. L'import remet les fiches qui manquent, sans toucher à celles que tu as modifiées depuis.",
+                    "The export is a ZIP archive: one Markdown file per note, which any text editor can open, with the attached files beside them. The import brings back missing notes, and leaves alone the ones you've changed since."
+                )}</p>
                 {move || settings.get().map(|s| view! {
                     <p class="help small data-path">{t!(
                         "Emplacement : ",
@@ -1166,6 +1215,8 @@ pub fn SettingsPage() -> impl IntoView {
                     )} <code>{s.data_dir}</code></p>
                 })}
             </section>
+
+            {trash_card(trash)}
         }
     };
 
@@ -1286,7 +1337,7 @@ pub fn SettingsPage() -> impl IntoView {
                     Tab::Appearance if mac => liquid_glass_panel().into_any(),
                     Tab::Appearance => transparency_panel().into_any(),
                     Tab::Entries => entries_panel().into_any(),
-                    Tab::Ai => ai_section(settings, voice, status).into_any(),
+                    Tab::Ai => ai_section(settings, voice, other_ais, status).into_any(),
                     Tab::Sync => sync_section(sync).into_any(),
                     Tab::Updates => updates_section(update).into_any(),
                 }}
@@ -1447,6 +1498,42 @@ fn kinds_section(form: KindForm) -> impl IntoView {
             </button>
         </section>
     }
+}
+
+/// « Import terminé : 12 fiches. Déjà là : 116 ».
+fn import_message(report: ImportReport) -> String {
+    let ImportReport {
+        imported,
+        kept,
+        unreadable,
+    } = report;
+    let mut parts = Vec::new();
+    if imported == 0 && kept > 0 {
+        parts.push(
+            t!(
+                "Rien de nouveau : tout est déjà là",
+                "Nothing new: everything is already here"
+            )
+            .to_string(),
+        );
+    } else {
+        parts.push(tf!(
+            "Import terminé : {entries}",
+            "Import finished: {entries}",
+            entries = entries_label(imported as i64)
+        ));
+        if kept > 0 {
+            parts.push(tf!("Déjà là : {kept}", "Already here: {kept}", kept));
+        }
+    }
+    if unreadable > 0 {
+        parts.push(tf!(
+            "Illisibles : {unreadable}",
+            "Unreadable: {unreadable}",
+            unreadable
+        ));
+    }
+    parts.join(". ")
 }
 
 fn entries_label(count: i64) -> String {
@@ -1658,6 +1745,7 @@ fn provider_note(provider: AiProvider) -> &'static str {
 fn ai_section(
     settings: RwSignal<Option<Settings>>,
     voice: RwSignal<Option<VoiceStatus>>,
+    other_ais: OtherAis,
     status: RwSignal<Option<(bool, String)>>,
 ) -> impl IntoView {
     let key_input = RwSignal::new(String::new());
@@ -2046,6 +2134,7 @@ fn ai_section(
         </section>
 
         {voice_card(voice)}
+        {connector_card(other_ais)}
     }
 }
 
@@ -2414,5 +2503,28 @@ fn sync_section(sync: RwSignal<Option<SyncStatus>>) -> impl IntoView {
                 }
             }}
         </section>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_import_says_what_it_did() {
+        let message = |imported, kept, unreadable| {
+            import_message(ImportReport {
+                imported,
+                kept,
+                unreadable,
+            })
+        };
+        assert_eq!(message(128, 0, 0), "Import terminé : 128 fiches");
+        assert_eq!(message(1, 12, 0), "Import terminé : 1 fiche. Déjà là : 12");
+        assert_eq!(message(0, 5, 0), "Rien de nouveau : tout est déjà là");
+        assert_eq!(
+            message(0, 0, 2),
+            "Import terminé : Aucune fiche. Illisibles : 2"
+        );
     }
 }

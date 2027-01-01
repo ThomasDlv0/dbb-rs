@@ -4,13 +4,14 @@ members = [
     "crates/dbb-types",
     "crates/dbb-store",
     "crates/dbb-server",
+    "crates/dbb-mcp",
     "crates/dbb-voice",
     "apps/desktop",
     "apps/desktop/src-tauri",
 ]
-# `cargo test` à la racine teste le cœur et le serveur. L'app de bureau se construit avec
-# `cargo tauri`.
-default-members = ["crates/dbb-types", "crates/dbb-store", "crates/dbb-server"]
+# `cargo test` à la racine teste le cœur, le serveur et le connecteur. L'app de bureau se construit
+# avec `cargo tauri`.
+default-members = ["crates/dbb-types", "crates/dbb-store", "crates/dbb-server", "crates/dbb-mcp"]
 
 [workspace.package]
 version = "1.0.3"
@@ -22,6 +23,7 @@ license = "MIT"
 [workspace.dependencies]
 dbb-types = { path = "crates/dbb-types" }
 dbb-store = { path = "crates/dbb-store" }
+dbb-mcp = { path = "crates/dbb-mcp" }
 dbb-voice = { path = "crates/dbb-voice" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

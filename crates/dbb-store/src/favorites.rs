@@ -55,7 +55,7 @@ impl Store {
 
     /// Le serveur a reçu ces étoiles, sauf celles changées pendant l'échange.
     pub fn mark_favorites_sent(&self, favorites: &[SyncFavorite]) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.write()?;
         for favorite in favorites {
             tx.execute(
                 "UPDATE favorites SET dirty = 0 WHERE entry_id = ?1 AND updated_at = ?2",
