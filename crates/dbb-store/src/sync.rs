@@ -5,24 +5,64 @@
 //! la nôtre a changé aussi, les deux modifications sont réunies ; et si elles portent sur les mêmes
 //! lignes, la plus récente gagne et l'autre est gardée dans une fiche à part.
 
-use dbb_types::{merge_entries, normalize_tags, tf, EntryInput, EntryKind, SyncEntry};
+use dbb_types::{
+    cut, merge_entries, normalize_tags, tf, EntryInput, EntryKind, SyncEntry, TITLE_MAX_CHARS,
+};
 use rusqlite::{params, OptionalExtension, Row};
 
-use crate::{now_ms, split_tags, Result, Store};
+use crate::{now_ms, split_tags, without_nul, Result, Store};
+
+/// Le serveur accepte 32 Mo par envoi. Écrit en JSON, un texte prend un peu plus de place.
+const MOST_BYTES: usize = 8 * 1024 * 1024;
+
+/// Les fiches qui attendent de partir, les plus anciennes d'abord.
+const PENDING: &str = "SELECT id, kind, title, body, tags, created_at, updated_at, deleted_at
+     FROM entries
+     WHERE dirty = 1
+     ORDER BY updated_at, pk";
 
 impl Store {
     /// Fiches modifiées ici depuis le dernier envoi, suppressions comprises, les plus
-    /// anciennes d'abord.
+    /// anciennes d'abord : `limit` au plus, et pas plus qu'un envoi ne peut en porter.
+    ///
+    /// Le serveur refuse tout un envoi pour une seule fiche trop longue. Celle-là reste donc ici (voir
+    /// [`Store::stuck_entry`]), ou part raccourcie si elle est supprimée : il ne s'agit plus que de
+    /// l'annoncer.
     pub fn pending_changes(&self, limit: usize) -> Result<Vec<SyncEntry>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT id, kind, title, body, tags, created_at, updated_at, deleted_at
-             FROM entries
-             WHERE dirty = 1
-             ORDER BY updated_at, pk
-             LIMIT ?1",
-        )?;
-        let rows = stmt.query_map([limit as i64], sync_entry_from_row)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut stmt = self.conn.prepare_cached(PENDING)?;
+        let mut rows = stmt.query([])?;
+        let mut changes: Vec<SyncEntry> = Vec::new();
+        let mut bytes = 0;
+        while changes.len() < limit {
+            let Some(row) = rows.next()? else { break };
+            let mut entry = sync_entry_from_row(row)?;
+            if entry.problem().is_some() {
+                if entry.deleted_at.is_none() {
+                    continue;
+                }
+                entry = entry.shortened();
+            }
+            bytes += entry.title.len() + entry.body.len();
+            if bytes > MOST_BYTES && !changes.is_empty() {
+                break;
+            }
+            changes.push(entry);
+        }
+        Ok(changes)
+    }
+
+    /// Une fiche que le serveur refuserait, et pourquoi. Elle attend sur cet ordinateur qu'on la
+    /// corrige, sans retenir les autres.
+    pub fn stuck_entry(&self) -> Result<Option<(SyncEntry, &'static str)>> {
+        let mut stmt = self.conn.prepare_cached(PENDING)?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let entry = sync_entry_from_row(row)?;
+            if let Some(problem) = entry.problem().filter(|_| entry.deleted_at.is_none()) {
+                return Ok(Some((entry, problem)));
+            }
+        }
+        Ok(None)
     }
 
     /// Nombre de fiches modifiées ici et pas encore envoyées.
@@ -153,7 +193,7 @@ impl Store {
                 title: tf!(
                     "{title} (autre version)",
                     "{title} (other version)",
-                    title = other.title
+                    title = cut(&other.title, TITLE_MAX_CHARS - 50)
                 ),
                 ..other.clone()
             })?;
@@ -272,12 +312,17 @@ pub(crate) fn erased(entry: &SyncEntry) -> bool {
 fn sync_entry_from_row(row: &Row<'_>) -> rusqlite::Result<SyncEntry> {
     let kind: String = row.get(1)?;
     let tags: String = row.get(4)?;
+    // Une fiche écrite par un ancien DBB peut avoir un caractère nul, que le serveur refuse.
+    let text = |index| -> rusqlite::Result<String> {
+        let text: String = row.get(index)?;
+        Ok(without_nul(&text).into_owned())
+    };
     Ok(SyncEntry {
         id: row.get(0)?,
         kind: EntryKind::parse(&kind).unwrap_or_default(),
-        title: row.get(2)?,
-        body: row.get(3)?,
-        tags: split_tags(&tags),
+        title: text(2)?,
+        body: text(3)?,
+        tags: split_tags(&without_nul(&tags)),
         created_at: row.get(5)?,
         updated_at: row.get(6)?,
         deleted_at: row.get(7)?,
@@ -665,5 +710,95 @@ mod tests {
         store.mark_sent(&sent).unwrap();
         store.mark_all_pending().unwrap();
         assert_eq!(store.pending_count().unwrap(), 2);
+    }
+
+    /// Écrit dans la base ce que l'app refuse maintenant d'enregistrer, comme l'a fait un ancien DBB.
+    fn force(store: &Store, id: &str, title: &str, tags: &str) {
+        store
+            .conn
+            .execute(
+                "UPDATE entries SET title = ?2, tags = ?3, dirty = 1 WHERE id = ?1",
+                params![id, title, tags],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn an_entry_the_server_refuses_does_not_hold_back_the_others() {
+        let store = store();
+        let (long, tagged) = (save(&store, "Longue"), save(&store, "Tags"));
+        save(&store, "Bonne");
+        force(&store, &long, &"é".repeat(600), "");
+        force(&store, &tagged, "Tags", &"t".repeat(65));
+        let titles = |store: &Store| -> Vec<String> {
+            let sent = store.pending_changes(10).unwrap().into_iter();
+            sent.map(|entry| entry.title).collect()
+        };
+        assert_eq!(titles(&store), ["Bonne"]);
+        // Même quand un envoi ne prend qu'une fiche.
+        assert_eq!(store.pending_changes(1).unwrap().len(), 1);
+        assert_eq!(store.stuck_entry().unwrap().unwrap().0.id, long);
+        assert_eq!(store.pending_count().unwrap(), 3);
+
+        // Supprimée, elle part quand même : les autres ordinateurs doivent l'apprendre.
+        store.delete(&long).unwrap();
+        let sent = store.pending_changes(10).unwrap();
+        let deleted = sent.iter().find(|entry| entry.id == long).unwrap();
+        assert_eq!(deleted.title.chars().count(), TITLE_MAX_CHARS);
+        assert!(deleted.deleted_at.is_some() && deleted.problem().is_none());
+        assert_eq!(store.stuck_entry().unwrap().unwrap().0.id, tagged);
+
+        // Corrigée, elle part aussi.
+        store
+            .save(EntryInput {
+                id: Some(tagged),
+                title: "Tags".into(),
+                ..EntryInput::default()
+            })
+            .unwrap();
+        assert!(store.stuck_entry().unwrap().is_none());
+        assert_eq!(store.pending_changes(10).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_nul_letter_never_reaches_the_server() {
+        let store = store();
+        let id = save(&store, "Avant");
+        force(&store, &id, "a\0b", "c\0d");
+        let sent = store.pending_changes(10).unwrap().remove(0);
+        assert_eq!(
+            (sent.title.as_str(), &sent.tags[..]),
+            ("ab", &["cd".to_string()][..])
+        );
+        let saved = store
+            .save(EntryInput {
+                title: "x\0y".into(),
+                body: "1\u{0}2".into(),
+                ..EntryInput::default()
+            })
+            .unwrap();
+        assert_eq!((saved.title.as_str(), saved.body.as_str()), ("xy", "12"));
+    }
+
+    #[test]
+    fn an_exchange_stays_under_what_the_server_accepts() {
+        let store = store();
+        for number in 0..12 {
+            store
+                .save(EntryInput {
+                    title: format!("Journal {number}"),
+                    body: "a".repeat(1_000_000),
+                    ..EntryInput::default()
+                })
+                .unwrap();
+        }
+        let mut sent = 0;
+        while store.pending_count().unwrap() > 0 {
+            let changes = store.pending_changes(200).unwrap();
+            assert!((1..=8).contains(&changes.len()), "{}", changes.len());
+            sent += changes.len();
+            store.mark_sent(&changes).unwrap();
+        }
+        assert_eq!(sent, 12);
     }
 }

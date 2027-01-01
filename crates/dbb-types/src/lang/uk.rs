@@ -643,4 +643,12 @@ pub(super) const TEXTS: super::Texts = &[
     ("Read a note", "Прочитати нотатку"),
     ("Edit a note", "Змінити нотатку"),
     ("{title} (previous version)", "{title} (попередня версія)"),
+    // Limites, premier lancement, base qui ne s'ouvre pas.
+    ("This title is too long: 500 characters at most.", "Ця назва задовга: не більше 500 символів."),
+    ("This text is too long: 1 million characters at most. Attach it as a file instead.", "Цей текст задовгий: не більше 1 мільйона символів. Краще прикріпіть його файлом."),
+    ("One of the tags is too long: 64 characters at most.", "Один із тегів задовгий: не більше 64 символів."),
+    ("There are too many tags: 50 at most.", "Забагато тегів: не більше 50."),
+    ("“{title}” stays on this computer. {problem}", "«{title}» залишається на цьому комп’ютері. {problem}"),
+    ("{shortcut} brings this bar back from any app.", "{shortcut} знову відкриє цей рядок із будь-якої програми."),
+    ("DBB can't open your notes ({err}).\n\nThey are in this file: {path}\n\nIf you sync them, rename it, start DBB again and sign in: they'll come back from the server.", "DBB не може відкрити ваші нотатки ({err}).\n\nВони в цьому файлі: {path}\n\nЯкщо ви їх синхронізуєте, перейменуйте його, перезапустіть DBB і ввійдіть: нотатки повернуться із сервера."),
 ];

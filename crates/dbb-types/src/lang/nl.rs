@@ -643,4 +643,12 @@ pub(super) const TEXTS: super::Texts = &[
     ("Read a note", "Een notitie lezen"),
     ("Edit a note", "Een notitie bewerken"),
     ("{title} (previous version)", "{title} (vorige versie)"),
+    // Limites, premier lancement, base qui ne s'ouvre pas.
+    ("This title is too long: 500 characters at most.", "Deze titel is te lang: maximaal 500 tekens."),
+    ("This text is too long: 1 million characters at most. Attach it as a file instead.", "Deze tekst is te lang: maximaal 1 miljoen tekens. Voeg hem liever toe als bestand."),
+    ("One of the tags is too long: 64 characters at most.", "Een van de tags is te lang: maximaal 64 tekens."),
+    ("There are too many tags: 50 at most.", "Er zijn te veel tags: maximaal 50."),
+    ("“{title}” stays on this computer. {problem}", "“{title}” blijft op deze computer. {problem}"),
+    ("{shortcut} brings this bar back from any app.", "Met {shortcut} open je deze balk weer vanuit elke app."),
+    ("DBB can't open your notes ({err}).\n\nThey are in this file: {path}\n\nIf you sync them, rename it, start DBB again and sign in: they'll come back from the server.", "DBB kan je notities niet openen ({err}).\n\nZe staan in dit bestand: {path}\n\nSynchroniseer je ze? Geef het bestand dan een andere naam, start DBB opnieuw en log in: ze komen terug van de server."),
 ];

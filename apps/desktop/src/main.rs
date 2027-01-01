@@ -14,6 +14,7 @@ mod editor;
 mod flags;
 mod glass;
 mod highlight;
+mod indent;
 mod kind_switch;
 mod kinds;
 mod language;

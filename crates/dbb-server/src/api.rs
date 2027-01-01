@@ -23,7 +23,8 @@ use axum::{Json, Router};
 use dbb_types::{
     is_content_hash, is_id, readable_size, ApiError, FavoritesRequest, FavoritesResponse,
     LoginRequest, LoginResponse, ServerInfo, SourcesRequest, SourcesResponse, SyncEntry,
-    SyncFavorite, SyncRequest, SyncResponse, SOURCE_SYNC_MAX_BYTES, SYNC_API_VERSION, SYNC_BATCH,
+    SyncFavorite, SyncRequest, SyncResponse, BODY_MAX_CHARS, SOURCE_SYNC_MAX_BYTES,
+    SYNC_API_VERSION, SYNC_BATCH, TAGS_MAX, TAG_MAX_CHARS, TITLE_MAX_CHARS,
 };
 use sqlx::PgPool;
 
@@ -36,8 +37,6 @@ const MAX_LOGIN_FAILURES: u32 = 10;
 const LOGIN_WINDOW: Duration = Duration::from_secs(15 * 60);
 /// Taille maximale d'une requête (200 fiches).
 const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
-const MAX_BODY_CHARS: usize = 1_000_000;
-const MAX_TITLE_CHARS: usize = 500;
 /// Place par défaut pour les fichiers d'un compte : 5 Go.
 pub const DEFAULT_QUOTA_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 
@@ -357,21 +356,23 @@ fn disk(err: std::io::Error) -> Failure {
     Failure::Internal
 }
 
-/// Une fiche envoyée doit être raisonnable : l'app ne produit jamais le contraire.
+/// Une fiche envoyée doit être raisonnable. L'app garde les autres chez elle (voir
+/// `dbb_types::entry_problem`) : en refuser une, c'est refuser tout l'envoi.
 fn invalid_entry(entry: &SyncEntry) -> Option<String> {
     if !is_id(&entry.id) {
         return Some("Fiche invalide : identifiant inattendu.".into());
     }
-    if entry.title.chars().count() > MAX_TITLE_CHARS {
+    if entry.title.chars().count() > TITLE_MAX_CHARS {
         return Some(format!("Fiche « {} » : titre trop long.", entry.id));
     }
-    if entry.body.chars().count() > MAX_BODY_CHARS {
+    if entry.body.chars().count() > BODY_MAX_CHARS {
         return Some(format!(
-            "Fiche « {} » : contenu trop long ({MAX_BODY_CHARS} caractères au plus).",
+            "Fiche « {} » : contenu trop long ({BODY_MAX_CHARS} caractères au plus).",
             entry.title
         ));
     }
-    if entry.tags.len() > 50 || entry.tags.iter().any(|tag| tag.chars().count() > 64) {
+    let too_long = |tag: &String| tag.chars().count() > TAG_MAX_CHARS;
+    if entry.tags.len() > TAGS_MAX || entry.tags.iter().any(too_long) {
         return Some(format!("Fiche « {} » : trop de tags.", entry.title));
     }
     if entry.created_at < 0 || entry.updated_at < 0 {

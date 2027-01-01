@@ -396,9 +396,10 @@ pub async fn open_terminal(app: AppHandle, command: String) -> CommandResult<Ter
 /// Ouvre un lien d'une fiche dans le navigateur. Seuls les liens web et e-mail sont permis.
 #[tauri::command]
 pub async fn open_url(app: AppHandle, url: String) -> CommandResult<()> {
+    let lower = url.to_ascii_lowercase();
     let allowed = ["https://", "http://", "mailto:"]
         .iter()
-        .any(|scheme| url.starts_with(scheme));
+        .any(|scheme| lower.starts_with(scheme));
     if !allowed {
         return Err(t!(
             "Seuls les liens web et e-mail peuvent être ouverts.",

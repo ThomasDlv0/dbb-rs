@@ -6,7 +6,9 @@
 //! web et e-mail sont neutralisés, et les images deviennent de simples liens.
 
 use dbb_types::{t, tf};
-use pulldown_cmark::{html, CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{
+    html, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, TextMergeStream,
+};
 use wasm_bindgen::JsCast;
 
 use crate::highlight;
@@ -42,8 +44,9 @@ fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
     let mut commands = Vec::new();
     // Bloc de code en cours de lecture : (langage, contenu).
     let mut code: Option<(String, String)> = None;
+    let mut in_link = false;
 
-    for event in Parser::new_ext(markdown, options) {
+    for event in TextMergeStream::new(Parser::new_ext(markdown, options)) {
         if code.is_some() {
             match event {
                 Event::Text(text) => {
@@ -82,6 +85,11 @@ fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
                 code = Some((language, String::new()));
             }
             Event::Html(raw) | Event::InlineHtml(raw) => events.push(Event::Text(raw)),
+            Event::Start(Tag::HtmlBlock) => {
+                events.push(Event::Html("<p class=\"raw-html\">".into()));
+            }
+            Event::End(TagEnd::HtmlBlock) => events.push(Event::Html("</p>\n".into())),
+            Event::Text(text) if !in_link => push_text(&mut events, &text),
             Event::Start(Tag::Link {
                 link_type,
                 dest_url,
@@ -94,6 +102,7 @@ fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
                 title,
                 id,
             }) => {
+                in_link = true;
                 events.push(Event::Start(Tag::Link {
                     link_type,
                     dest_url: safe_url(dest_url),
@@ -101,7 +110,10 @@ fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
                     id,
                 }));
             }
-            Event::End(TagEnd::Image) => events.push(Event::End(TagEnd::Link)),
+            Event::End(TagEnd::Image | TagEnd::Link) => {
+                in_link = false;
+                events.push(Event::End(TagEnd::Link));
+            }
             other => events.push(other),
         }
     }
@@ -112,6 +124,63 @@ fn render_with(markdown: &str, modifier: Option<&str>) -> Rendered {
         html: html_output,
         code_blocks,
         commands,
+    }
+}
+
+/// Un texte, où les adresses web collées telles quelles deviennent des liens.
+fn push_text(events: &mut Vec<Event<'_>>, text: &str) {
+    let mut rest = text;
+    while let Some((start, length)) = find_address(rest) {
+        let (before, address) = (&rest[..start], &rest[start..start + length]);
+        if !before.is_empty() {
+            events.push(Event::Text(before.to_string().into()));
+        }
+        events.push(Event::Start(Tag::Link {
+            link_type: LinkType::Autolink,
+            dest_url: address.to_string().into(),
+            title: "".into(),
+            id: "".into(),
+        }));
+        events.push(Event::Text(address.to_string().into()));
+        events.push(Event::End(TagEnd::Link));
+        rest = &rest[start + length..];
+    }
+    if !rest.is_empty() {
+        events.push(Event::Text(rest.to_string().into()));
+    }
+}
+
+/// La première adresse web d'un texte : où elle commence, et sa longueur. La ponctuation de la phrase
+/// n'en fait pas partie.
+fn find_address(text: &str) -> Option<(usize, usize)> {
+    let mut from = 0;
+    loop {
+        let found = ["https://", "http://"].map(|scheme| {
+            let at = text[from..].find(scheme)?;
+            Some((from + at, scheme.len()))
+        });
+        let (start, scheme) = found.into_iter().flatten().min()?;
+        let ends = |letter: char| letter.is_whitespace() || "<>\"«»“”`".contains(letter);
+        let length = text[start..].find(ends).unwrap_or(text.len() - start);
+        let mut address = &text[start..start + length];
+        loop {
+            // `(voir https://exemple.fr)`, mais `https://fr.wikipedia.org/wiki/Port_(réseau)`.
+            let closes = |open: char, close: char| {
+                address.ends_with(close)
+                    && address.matches(close).count() > address.matches(open).count()
+            };
+            let punctuation =
+                address.ends_with(['.', ',', ';', ':', '!', '?', '\'', '*', '_', '~']);
+            if !punctuation && !closes('(', ')') && !closes('[', ']') {
+                break;
+            }
+            address = &address[..address.len() - 1];
+        }
+        let inside_a_word = text[..start].ends_with(char::is_alphanumeric);
+        if address.len() > scheme && !inside_a_word {
+            return Some((start, address.len()));
+        }
+        from = start + scheme;
     }
 }
 
@@ -291,6 +360,46 @@ mod tests {
         assert!(!rendered.html.contains("<script>"));
         assert!(!rendered.html.contains("<b>"));
         assert!(rendered.html.contains("&lt;b&gt;"));
+    }
+
+    #[test]
+    fn pasted_addresses_become_links() {
+        let links = |markdown: &str| -> Vec<String> {
+            let html = render(markdown).html;
+            html.split("<a href=\"")
+                .skip(1)
+                .filter_map(|rest| Some(rest.split_once('"')?.0.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            links("Voir https://exemple.fr/a_b_c, puis http://b.fr."),
+            ["https://exemple.fr/a_b_c", "http://b.fr"]
+        );
+        assert_eq!(
+            links("(https://exemple.fr/Port_(réseau)) « https://c.fr »").len(),
+            2
+        );
+        assert!(links("(https://exemple.fr)")[0].ends_with(".fr"));
+        // Un lien déjà écrit reste un seul lien, et le code n'en a pas.
+        assert_eq!(
+            links("[https://a.fr](https://b.fr) <https://c.fr>"),
+            ["https://b.fr", "https://c.fr"]
+        );
+        assert!(links("`https://a.fr`\n\n```\nhttps://a.fr\n```\n").is_empty());
+        assert!(links("https:// xhttps://a.fr <b href=\"https://a.fr\">").is_empty());
+        assert!(render("https://a.fr/?a=1&b=<script>")
+            .html
+            .contains("?a=1&amp;b="));
+    }
+
+    #[test]
+    fn pasted_html_keeps_its_lines() {
+        let html = render("<server>\n  <port>80</port>\n</server>\n\nFin").html;
+        assert!(
+            html.contains("<p class=\"raw-html\">&lt;server&gt;\n  &lt;port&gt;80"),
+            "{html}"
+        );
+        assert!(html.ends_with("</p>\n<p>Fin</p>\n"), "{html}");
     }
 
     #[test]

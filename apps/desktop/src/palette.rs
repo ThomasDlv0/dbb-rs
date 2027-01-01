@@ -46,6 +46,23 @@ pub fn Palette() -> impl IntoView {
     let starred = RwSignal::new(HashSet::<String>::new());
     let saving_stars = StoredValue::new(HashSet::<String>::new());
     let favorites_only = RwSignal::new(false);
+    // Le raccourci qui ouvre la barre, montré tant qu'il n'y a aucune fiche.
+    let shortcut = RwSignal::new(None::<String>);
+    Effect::new(move |_| {
+        let new_here = searched.get() && hits.with(Vec::is_empty) && query.with(String::is_empty);
+        if !new_here || favorites_only.get() {
+            return;
+        }
+        spawn_local(async move {
+            if let Ok(settings) = api::get_settings().await {
+                let label = settings.shortcut_label.as_deref();
+                shortcut.set(Some(util::pretty_shortcut_labeled(
+                    &settings.shortcut,
+                    label,
+                )));
+            }
+        });
+    });
 
     let selected_id = move || {
         hits.with_untracked(|list| list.get(selected.get_untracked()).map(|hit| hit.id.clone()))
@@ -181,9 +198,18 @@ pub fn Palette() -> impl IntoView {
         util::keep_visible(format!("result-{}", selected.get()));
     });
 
+    // Le temps d'un message ne coupe pas celui qui l'a remplacé.
+    let toasts = StoredValue::new(0u64);
     let notify = move |message: &str| {
         toast.set(Some(message.to_string()));
-        set_timeout(move || toast.set(None), Duration::from_millis(1800));
+        toasts.update_value(|count| *count += 1);
+        let this = toasts.get_value();
+        let forget = move || {
+            if toasts.get_value() == this {
+                toast.set(None);
+            }
+        };
+        set_timeout(forget, Duration::from_millis(1800));
     };
 
     let copy = move |text: String| {
@@ -437,15 +463,10 @@ pub fn Palette() -> impl IntoView {
                         // Écrite dans le terminal : il passe devant, rien d'autre à dire.
                         match api::open_terminal(&command).await {
                             Ok(TerminalOpened::Typed) => {}
-                            Ok(TerminalOpened::Copied) => {
-                                toast.set(Some(
-                                    t!(
-                                        "Terminal ouvert : colle la commande",
-                                        "Terminal open: paste the command"
-                                    )
-                                    .to_string(),
-                                ));
-                            }
+                            Ok(TerminalOpened::Copied) => notify(t!(
+                                "Terminal ouvert : colle la commande",
+                                "Terminal open: paste the command"
+                            )),
                             Err(err) => error.set(Some(err)),
                         }
                     });
@@ -582,7 +603,7 @@ pub fn Palette() -> impl IntoView {
                 if empty && favorites_only.get() {
                     no_favorite(query.get(), mod_key, favorites_only).into_any()
                 } else if empty {
-                    empty_state(query.get(), mod_key, new_entry).into_any()
+                    empty_state(query.get(), mod_key, shortcut, new_entry).into_any()
                 } else {
                     view! {
                         <div class="palette-body">
@@ -813,6 +834,7 @@ fn no_favorite(
 fn empty_state(
     query: String,
     mod_key: &'static str,
+    shortcut: RwSignal<Option<String>>,
     new_entry: impl Fn(Option<String>) + Copy + 'static,
 ) -> impl IntoView {
     let query = query.trim().to_string();
@@ -827,6 +849,12 @@ fn empty_state(
                 <button type="button" class="button primary" on:click=move |_| new_entry(None)>
                     {t!("Créer une fiche", "Create a note")} <kbd>{mod_key}" N"</kbd>
                 </button>
+                // Sans icône dans le Dock ni fenêtre, rien d'autre ne dit comment revenir.
+                {move || shortcut.get().map(|shortcut| view! { <p>{tf!(
+                    "{shortcut} rouvre cette barre depuis n'importe quelle app.",
+                    "{shortcut} brings this bar back from any app.",
+                    shortcut
+                )}</p> })}
             </div>
         }
         .into_any()

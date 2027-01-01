@@ -18,9 +18,9 @@ use std::time::Duration;
 
 use dbb_store::Store;
 use dbb_types::{
-    t, tf, ApiError, FavoritesRequest, FavoritesResponse, LoginRequest, LoginResponse, ServerInfo,
-    SourcesRequest, SourcesResponse, SyncRequest, SyncResponse, SyncStatus, SOURCE_SYNC_MAX_BYTES,
-    SYNC_API_VERSION, SYNC_BATCH,
+    cut, t, tf, ApiError, FavoritesRequest, FavoritesResponse, LoginRequest, LoginResponse,
+    ServerInfo, SourcesRequest, SourcesResponse, SyncRequest, SyncResponse, SyncStatus,
+    SOURCE_SYNC_MAX_BYTES, SYNC_API_VERSION, SYNC_BATCH,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -240,7 +240,7 @@ struct Outcome {
     /// Le serveur est trop ancien pour les sources, pour les favoris.
     sources_unsupported: bool,
     favorites_unsupported: bool,
-    /// Un fichier n'est pas passé ; tout le reste est synchronisé.
+    /// Un fichier ou une fiche n'est pas passé ; tout le reste est synchronisé.
     problem: Option<String>,
 }
 
@@ -262,7 +262,28 @@ async fn exchange(app: &AppHandle) -> Result<Outcome, SyncError> {
     .await?;
     outcome.entries_changed = entries_changed || favorites == Some(true);
     outcome.favorites_unsupported = favorites.is_none();
+    if outcome.problem.is_none() {
+        outcome.problem = stuck(&*lock(state.store_lock())?)?;
+    }
     Ok(outcome)
+}
+
+/// Ce qu'on dit d'une fiche que le serveur refuserait : son titre, pour la retrouver, et pourquoi.
+fn stuck(store: &Store) -> Result<Option<String>, SyncError> {
+    const SHOWN: usize = 60;
+    let Some((entry, problem)) = store.stuck_entry()? else {
+        return Ok(None);
+    };
+    let mut title = cut(&entry.title, SHOWN).to_string();
+    if title.len() < entry.title.len() {
+        title.push('…');
+    }
+    Ok(Some(tf!(
+        "« {title} » reste sur cet ordinateur. {problem}",
+        "“{title}” stays on this computer. {problem}",
+        title,
+        problem
+    )))
 }
 
 /// Échange les étoiles des favoris. Renvoie vrai si certaines ont changé ici, ou `None` si le
@@ -436,7 +457,8 @@ async fn exchange_with(
 ) -> Result<bool, SyncError> {
     let mut since = cursor(store, CURSOR_SETTING)?;
     let mut changed = false;
-    let mut receiving = lock(store)?.pending_count()? > 0;
+    let mut waiting = lock(store)?.pending_count()?;
+    let mut receiving = waiting > 0;
     let mut rounds = 0;
     loop {
         let changes = if receiving {
@@ -444,11 +466,10 @@ async fn exchange_with(
         } else {
             lock(store)?.pending_changes(SYNC_BATCH)?
         };
-        let sent = changes.len();
         let request = SyncRequest { since, changes };
         let response: SyncResponse =
             post(client, server, "/api/v1/sync", Some(token), &request).await?;
-        let pending = {
+        let (pending, done) = {
             let store = lock(store)?;
             // Avant de tenir les nôtres pour reçues : si un autre ordinateur est passé entre les
             // deux échanges, sa version et la nôtre sont encore là toutes les deux.
@@ -458,19 +479,24 @@ async fn exchange_with(
             store.mark_sent(&request.changes)?;
             since = response.cursor;
             store.set_setting(CURSOR_SETTING, &since.to_string())?;
-            store.pending_count()?
+            // Une fiche que le serveur refuserait attend encore, mais il n'y a rien à envoyer.
+            let done = store.pending_changes(1)?.is_empty();
+            (store.pending_count()?, done)
         };
-        if response.has_more || sent == SYNC_BATCH {
+        if response.has_more {
             continue;
         }
         if receiving {
             receiving = false;
             continue;
         }
-        // Une fiche réunie ou modifiée pendant l'échange part tout de suite. Pas indéfiniment : ce
-        // qui resterait attendra le prochain.
-        rounds += 1;
-        if pending == 0 || rounds == EXCHANGE_ROUNDS {
+        // Le lot suivant, ou une fiche réunie ou modifiée pendant l'échange, part tout de suite. Pas
+        // indéfiniment, si leur nombre ne baisse pas : ce qui resterait attendra le prochain.
+        if pending >= waiting {
+            rounds += 1;
+        }
+        waiting = pending;
+        if done || rounds == EXCHANGE_ROUNDS {
             return Ok(changed);
         }
     }
@@ -1201,6 +1227,49 @@ mod tests {
             assert_eq!(store.count().unwrap() as usize, count * 2);
             assert_eq!(store.pending_count().unwrap(), 0);
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_entry_the_server_refuses_does_not_stop_the_others() {
+        let Some(server) = start_server().await else {
+            eprintln!("DBB_TEST_DATABASE_URL absent : test ignoré");
+            return;
+        };
+        let mac = Computer::connect(&server, "Mac").await;
+        let pc = Computer::connect(&server, "PC").await;
+        let long = "Erreur interminable ".repeat(40);
+        // L'app ne l'enregistre plus. Un DBB plus ancien l'a fait.
+        mac.store
+            .lock()
+            .unwrap()
+            .apply_remote(&dbb_types::SyncEntry {
+                id: "longue".into(),
+                kind: EntryKind::Fix,
+                title: long.trim().into(),
+                body: "texte".into(),
+                tags: Vec::new(),
+                created_at: 1,
+                updated_at: 1,
+                deleted_at: None,
+            })
+            .unwrap();
+        mac.store.lock().unwrap().mark_all_pending().unwrap();
+        mac.save(None, "Bonne");
+        mac.sync(&server).await;
+        pc.sync(&server).await;
+        assert_eq!(pc.titles(), ["Bonne"]);
+        let said = stuck(&mac.store.lock().unwrap()).ok().flatten().unwrap();
+        assert!(
+            said.starts_with("« Erreur interminable") && said.contains("… »"),
+            "{said}"
+        );
+        assert!(said.contains("500"), "{said}");
+
+        // Supprimée, elle ne gêne plus personne.
+        mac.store.lock().unwrap().delete("longue").unwrap();
+        mac.sync(&server).await;
+        assert_eq!(mac.store.lock().unwrap().pending_count().unwrap(), 0);
+        assert!(stuck(&mac.store.lock().unwrap()).ok().flatten().is_none());
     }
 
     #[tokio::test(flavor = "multi_thread")]

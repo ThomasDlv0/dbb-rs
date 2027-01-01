@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use dbb_types::{without_special_letters, SearchHit};
 use rusqlite::{params, Connection, ToSql};
 
-use crate::search::{hit_from_row, Scope, EMPTY_WORDS};
+use crate::search::{hit_from_row, words_of, Scope, EMPTY_WORDS, FOUND_TEXT};
 use crate::Result;
 
 /// Au-delà, les mots d'un long texte collé n'aident plus à départager les fiches.
@@ -125,9 +125,17 @@ pub(crate) fn search(
         .flatten()
         .map(|(_, terms)| terms.as_str())
         .collect();
+    // Les mots entre guillemets, sauf ceux qui ne se cherchent que dans les tags.
+    let in_text = all_terms
+        .iter()
+        .filter(|terms| !terms.starts_with("tags : "));
+    let words: Vec<&str> = in_text
+        .flat_map(|terms| terms.split('"').skip(1).step_by(2))
+        .flat_map(words_of)
+        .collect();
     let mut hits = Vec::new();
     for (entry, ..) in ranked {
-        let hit = read_hit(conn, entry, &all_terms.join(" OR "))?;
+        let hit = read_hit(conn, entry, &all_terms.join(" OR "), &words)?;
         if found.iter().all(|exact| exact.id != hit.id) {
             hits.push(hit);
         }
@@ -354,17 +362,17 @@ fn ranks(conn: &Connection, terms: &str, scope: Scope) -> Result<Vec<(i64, f64)>
 }
 
 /// Une fiche, avec son extrait là où ces mots sont.
-fn read_hit(conn: &Connection, entry: i64, terms: &str) -> Result<SearchHit> {
-    let mut stmt = conn.prepare_cached(
+fn read_hit(conn: &Connection, entry: i64, terms: &str, words: &[&str]) -> Result<SearchHit> {
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT e.id, e.kind, e.title, e.tags, e.updated_at,
-                highlight(entries_fts, 1, char(2), char(3)),
+                {FOUND_TEXT},
                 EXISTS (SELECT 1 FROM favorites WHERE entry_id = e.id AND favorite = 1)
          FROM entries_fts
          JOIN entries AS e ON e.pk = entries_fts.rowid
-         WHERE entries_fts MATCH ?1 AND entries_fts.rowid = ?2",
-    )?;
+         WHERE entries_fts MATCH ?1 AND entries_fts.rowid = ?2"
+    ))?;
     let hit = stmt.query_row([&terms as &dyn ToSql, &entry], |row| {
-        let hit = hit_from_row(row, "")?;
+        let hit = hit_from_row(row, "", words)?;
         Ok(SearchHit { close: true, ..hit })
     })?;
     Ok(hit)

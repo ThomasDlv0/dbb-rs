@@ -6,7 +6,8 @@
 use dbb_store::Store;
 use dbb_types::{
     iso_date, lang, normalize_tags, readable_size, t, tf, Entry, EntryInput, EntryKind, Kinds,
-    SavedEntry, SearchHit, HIGHLIGHT_END, HIGHLIGHT_START, TRASH_DAYS,
+    SavedEntry, SearchHit, BODY_MAX_CHARS, HIGHLIGHT_END, HIGHLIGHT_START, TITLE_MAX_CHARS,
+    TRASH_DAYS,
 };
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -21,9 +22,6 @@ const EDIT: &str = "edit_note";
 
 const FOUND_BY_DEFAULT: usize = 10;
 const MOST_FOUND: usize = 50;
-/// Ce que le serveur DBB accepte. Une fiche plus longue resterait sur cet ordinateur.
-const MAX_TITLE_CHARS: usize = 500;
-const MAX_BODY_CHARS: usize = 1_000_000;
 
 const WRITING_RULES: &str = "\
 Write in the language the user speaks to you in. Give a short, precise title, with the words they \
@@ -424,8 +422,8 @@ fn new_body(body: &str, edit: &Edit) -> Result<String, String> {
 
 fn check_size(input: &EntryInput) -> Result<(), String> {
     for (what, text, most) in [
-        ("title", &input.title, MAX_TITLE_CHARS),
-        ("body", &input.body, MAX_BODY_CHARS),
+        ("title", &input.title, TITLE_MAX_CHARS),
+        ("body", &input.body, BODY_MAX_CHARS),
     ] {
         if text.chars().count() > most {
             return Err(format!(

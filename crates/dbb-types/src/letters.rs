@@ -30,6 +30,52 @@ pub fn plain(text: &str) -> String {
     plain
 }
 
+/// Les lettres accentuées des langues de l'app, et la même sans son accent.
+const ACCENTS: [(char, &str); 20] = [
+    ('a', "àáâãäåāăą"),
+    ('c', "çćĉċč"),
+    ('d', "ď"),
+    ('e', "èéêëēĕėęě"),
+    ('g', "ĝğġģ"),
+    ('h', "ĥ"),
+    ('i', "ìíîïĩīĭį"),
+    ('j', "ĵ"),
+    ('k', "ķ"),
+    ('l', "ĺļľ"),
+    ('n', "ñńņň"),
+    ('o', "òóôõöōŏő"),
+    ('r', "ŕŗř"),
+    ('s', "śŝşšș"),
+    ('t', "ţťț"),
+    ('u', "ùúûüũūŭůűų"),
+    ('y', "ýÿŷ"),
+    ('z', "źżž"),
+    ('и', "й"),
+    ('і', "ї"),
+];
+
+/// Un texte tel que la recherche le compare : en minuscules, sans accents ni [`LETTERS`].
+pub(crate) fn folded(text: &str) -> impl Iterator<Item = char> + '_ {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .flat_map(|letter| {
+            let special = |(special, _): &&(char, &str)| *special == letter;
+            let usual = match letter.is_ascii() {
+                true => None,
+                false => LETTERS.iter().find(special).map(|(_, usual)| *usual),
+            };
+            let alone = match usual {
+                Some(_) => None,
+                None if letter.is_ascii() => Some(letter),
+                None => {
+                    let bare = ACCENTS.iter().find(|(_, all)| all.contains(letter));
+                    Some(bare.map_or(letter, |(bare, _)| *bare))
+                }
+            };
+            usual.unwrap_or_default().chars().chain(alone)
+        })
+}
+
 /// Les écritures d'un mot tapé, à chercher toutes : `usluga` donne `usluga`, `usługa`, et
 /// `usługa` donne les deux aussi. Un mot sans aucune de ces lettres est rendu tel quel.
 pub fn spellings(word: &str) -> Vec<String> {

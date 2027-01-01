@@ -549,7 +549,9 @@ fn framed_window<'a>(
     app: &AppHandle,
     builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
-    let mut builder = builder.transparent(true);
+    // Un portable réglé à 150 % n'a que 720 points de haut : sans ça, les boutons du bas de l'éditeur
+    // passent sous la barre des tâches.
+    let mut builder = builder.transparent(true).prevent_overflow();
     if cfg!(target_os = "windows") {
         let theme = app
             .get_webview_window(PALETTE)
@@ -577,7 +579,8 @@ pub fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// Centre la fenêtre horizontalement, au premier cinquième de l'écran où est la souris.
+/// Centre la fenêtre horizontalement, au premier cinquième de l'écran où est la souris, ou plus haut
+/// s'il est trop petit pour elle.
 fn place_on_active_screen(app: &AppHandle, window: &WebviewWindow) {
     let monitor = app
         .cursor_position()
@@ -595,8 +598,21 @@ fn place_on_active_screen(app: &AppHandle, window: &WebviewWindow) {
     // pas encore la bonne au premier affichage.
     let width = PALETTE_SIZE.0 * monitor.scale_factor();
     let x = origin.x + (screen.width as i32 - width as i32) / 2;
-    let y = origin.y + (screen.height as f64 * 0.2) as i32;
+    let work = monitor.work_area();
+    let y = palette_top(
+        (origin.y, screen.height),
+        (work.position.y, work.size.height),
+        (PALETTE_SIZE.1 * monitor.scale_factor()) as i32,
+    );
     let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Où commence la barre de recherche. `screen` et `work` : le haut et la hauteur de l'écran, puis de ce
+/// que la barre des menus et celle des tâches en laissent.
+fn palette_top(screen: (i32, u32), work: (i32, u32), height: i32) -> i32 {
+    let usual = screen.0 + (f64::from(screen.1) * 0.2) as i32;
+    let lowest = work.0 + work.1 as i32 - height;
+    usual.min(lowest).max(work.0)
 }
 
 /// Les étiquettes de fenêtre n'acceptent que certains caractères.
@@ -677,6 +693,17 @@ mod tests {
         assert!(focus.is_here());
         // Une fenêtre jamais regardée passe derrière.
         assert!(focus.rank("editor-2") < focus.rank(SETTINGS));
+    }
+
+    #[test]
+    fn the_search_bar_fits_on_small_screens() {
+        // 1920 × 1080 : au premier cinquième.
+        assert_eq!(palette_top((0, 1080), (0, 1032), 500), 216);
+        // 1366 × 768 à 125 % : elle remonte, au-dessus de la barre des tâches.
+        assert_eq!(palette_top((0, 768), (0, 708), 625), 83);
+        // Trop petit pour elle : son champ reste visible. Un deuxième écran commence ailleurs.
+        assert_eq!(palette_top((0, 480), (25, 400), 500), 25);
+        assert_eq!(palette_top((-1080, 1080), (-1080, 1040), 500), -864);
     }
 
     #[test]

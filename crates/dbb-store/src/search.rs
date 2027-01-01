@@ -1,6 +1,6 @@
 //! Recherche dans les fiches.
 
-use dbb_types::{excerpt, spellings, Entry, EntryKind, SearchHit};
+use dbb_types::{excerpt, mark_words, spellings, Entry, EntryKind, SearchHit, HIGHLIGHT_START};
 use rusqlite::{params, Connection, Row};
 
 use crate::{entry_from_row, nearby, split_tags, Result};
@@ -21,6 +21,14 @@ impl Scope {
         }
     }
 }
+
+/// Le texte d'une fiche trouvée, avec les mots cherchés marqués. Pas dans une longue fiche : SQLite y
+/// mettrait une seconde, et [`hit_from_row`] s'en charge.
+pub(crate) const FOUND_TEXT: &str = "CASE WHEN length(entries_fts.body) > 50000
+          THEN entries_fts.body
+          ELSE highlight(entries_fts, 1, char(2), char(3)) END";
+/// Aucune longue fiche ne tient en moins d'octets.
+const LONG: usize = 50_000;
 
 /// Avec moins de résultats exacts, on propose aussi les fiches proches.
 const ENOUGH: usize = 3;
@@ -158,16 +166,21 @@ pub(crate) fn search(
              LIMIT ?2
          )
          SELECT top.id, top.kind, top.title, top.tags, top.updated_at,
-                highlight(entries_fts, 1, char(2), char(3)),
+                {FOUND_TEXT},
                 EXISTS (SELECT 1 FROM favorites WHERE entry_id = top.id AND favorite = 1)
          FROM entries_fts
          JOIN top ON top.pk = +entries_fts.rowid
          WHERE entries_fts MATCH ?1
          ORDER BY top.score, top.updated_at DESC"
     ))?;
+    // Un mot précédé d'un `#` ne se cherche que dans les tags.
+    let in_text = query
+        .split_whitespace()
+        .filter(|word| !word.starts_with('#'));
+    let words: Vec<&str> = in_text.flat_map(words_of).collect();
     let mut hits = stmt
         .query_map(params![fts_query, limit as i64], |row| {
-            hit_from_row(row, query)
+            hit_from_row(row, query, &words)
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if hits.len() < ENOUGH {
@@ -270,21 +283,38 @@ fn favorites(conn: &Connection, limit: usize) -> Result<Vec<SearchHit>> {
 fn list(conn: &Connection, sql: &str, limit: usize) -> Result<Vec<SearchHit>> {
     let mut stmt = conn.prepare_cached(sql)?;
     let hits = stmt
-        .query_map(params![limit as i64], |row| hit_from_row(row, ""))?
+        .query_map(params![limit as i64], |row| hit_from_row(row, "", &[]))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(hits)
 }
 
-/// `query` est la recherche qui a trouvé la fiche, dont les passages trouvés sont marqués.
-pub(crate) fn hit_from_row(row: &Row<'_>, query: &str) -> rusqlite::Result<SearchHit> {
+/// Les mots d'un texte, comme SQLite les découpe.
+pub(crate) fn words_of(text: &str) -> impl Iterator<Item = &str> {
+    let words = text.split(|letter: char| !letter.is_alphanumeric());
+    words.filter(|word| !word.is_empty())
+}
+
+/// `query` est la recherche qui a trouvé la fiche, dont les passages trouvés sont marqués ; `words`,
+/// les mots à marquer soi-même dans une longue fiche.
+pub(crate) fn hit_from_row(
+    row: &Row<'_>,
+    query: &str,
+    words: &[&str],
+) -> rusqlite::Result<SearchHit> {
     let kind: String = row.get(1)?;
     let tags: String = row.get(3)?;
+    let text = row.get_ref(5)?.as_str()?;
+    let snippet = if text.len() > LONG && !text.contains(HIGHLIGHT_START) {
+        excerpt(&mark_words(text, words), query)
+    } else {
+        excerpt(text, query)
+    };
     Ok(SearchHit {
         id: row.get(0)?,
         kind: EntryKind::parse(&kind).unwrap_or_default(),
         title: row.get(2)?,
         tags: split_tags(&tags),
-        snippet: excerpt(row.get_ref(5)?.as_str()?, query),
+        snippet,
         updated_at: row.get(4)?,
         favorite: row.get(6)?,
         close: false,
@@ -363,6 +393,41 @@ mod tests {
             }
             store.delete(&saved.id).unwrap();
         }
+    }
+
+    /// Le texte d'une longue fiche n'est pas marqué par SQLite : l'extrait doit être le même.
+    #[test]
+    fn a_long_entry_is_shown_where_its_words_are() {
+        let store = crate::Store::open_in_memory().unwrap();
+        let filling = "Une ligne de journal sans rien d'utile.\n".repeat(2_000);
+        store
+            .save(dbb_types::EntryInput {
+                title: "Journal".into(),
+                body: format!("{filling}Le Café déborde sur le réseau.\n{filling}"),
+                tags: vec!["cafe".into()],
+                ..Default::default()
+            })
+            .unwrap();
+        let snippet = |query: &str| {
+            let hits = search(&store.conn, query, 50, Scope::All).unwrap();
+            let snippet = hits[0].snippet.clone();
+            (
+                snippet.replace([HIGHLIGHT_START, HIGHLIGHT_END], "|"),
+                hits[0].close,
+            )
+        };
+        let (found, close) = snippet("café réseau");
+        assert!(
+            found.starts_with("…Le |Café| déborde sur le |réseau|."),
+            "{found}"
+        );
+        assert!(!close);
+        // Avec une faute de frappe.
+        let (found, close) = snippet("réesau");
+        assert!(found.contains("déborde sur le |réseau|."), "{found}");
+        assert!(close);
+        // Un tag ne se cherche pas dans le texte : on en voit le début.
+        assert!(snippet("#cafe").0.starts_with("Une ligne de journal"));
     }
 
     #[test]

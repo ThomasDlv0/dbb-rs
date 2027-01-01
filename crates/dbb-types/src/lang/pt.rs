@@ -643,4 +643,12 @@ pub(super) const TEXTS: super::Texts = &[
     ("Read a note", "Ler uma nota"),
     ("Edit a note", "Editar uma nota"),
     ("{title} (previous version)", "{title} (versão anterior)"),
+    // Limites, premier lancement, base qui ne s'ouvre pas.
+    ("This title is too long: 500 characters at most.", "Este título é longo demais: no máximo 500 caracteres."),
+    ("This text is too long: 1 million characters at most. Attach it as a file instead.", "Este texto é longo demais: no máximo 1 milhão de caracteres. É melhor anexá-lo como arquivo."),
+    ("One of the tags is too long: 64 characters at most.", "Uma das tags é longa demais: no máximo 64 caracteres."),
+    ("There are too many tags: 50 at most.", "Há tags demais: no máximo 50."),
+    ("“{title}” stays on this computer. {problem}", "“{title}” fica neste computador. {problem}"),
+    ("{shortcut} brings this bar back from any app.", "{shortcut} abre esta barra de novo a partir de qualquer aplicativo."),
+    ("DBB can't open your notes ({err}).\n\nThey are in this file: {path}\n\nIf you sync them, rename it, start DBB again and sign in: they'll come back from the server.", "O DBB não consegue abrir suas notas ({err}).\n\nElas estão neste arquivo: {path}\n\nSe você as sincroniza, renomeie o arquivo, abra o DBB de novo e entre na sua conta: elas voltarão do servidor."),
 ];

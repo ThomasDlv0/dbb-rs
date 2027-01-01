@@ -10,7 +10,7 @@ use dbb_types::{
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{closure::Closure, JsCast};
 
 use crate::{api, highlight, markdown, util};
 
@@ -181,7 +181,7 @@ pub fn SourceStrip(
             <svg class="source-clip" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m21 11.5-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.6-8.6a3.7 3.7 0 0 1 5.3 5.3l-8.6 8.5a1.9 1.9 0 0 1-2.7-2.6l8-7.9" />
             </svg>
-            <ul class="source-list">
+            <ul class="source-list" on:wheel=scroll_sideways>
                 <For each=move || list.get() key=|source| (source.id.clone(), source.here, source.size) children=chip />
             </ul>
             {editing.map(|editing| view! {
@@ -410,7 +410,7 @@ pub fn SourceViewer(
                     Shown::Pdf(url) => view! { <iframe class="source-pdf" title=t!(
                         "Document PDF",
                         "PDF document"
-                    ) src=url></iframe> }.into_any(),
+                    ) src=url on:load=relay_keys></iframe> }.into_any(),
                     Shown::Markdown(html) => view! { <div class="markdown source-document" inner_html=html on:click=open_links></div> }.into_any(),
                     Shown::Text(html) => view! { <pre class="source-text" inner_html=html></pre> }.into_any(),
                     Shown::Nothing(message) => view! { <p class="source-message">{message}</p> }.into_any(),
@@ -422,6 +422,50 @@ pub fn SourceViewer(
                 </Show>
             })}
         </section>
+    }
+}
+
+/// Une fois qu'on a cliqué dans un PDF, son cadre garde le clavier : Échap ne fermerait plus l'aperçu,
+/// et ⌘S n'enregistrerait plus la fiche. Ses touches sont donc redites à la page. Sous Windows, le
+/// lecteur de PDF les garde pour lui.
+fn relay_keys(event: ev::Event) {
+    let inside = event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::HtmlIFrameElement>().ok())
+        .and_then(|frame| frame.content_window());
+    let Some(inside) = inside else { return };
+    let relay = Closure::<dyn Fn(web_sys::KeyboardEvent)>::new(|event: web_sys::KeyboardEvent| {
+        let same = web_sys::KeyboardEventInit::new();
+        same.set_key(&event.key());
+        same.set_code(&event.code());
+        same.set_meta_key(event.meta_key());
+        same.set_ctrl_key(event.ctrl_key());
+        same.set_alt_key(event.alt_key());
+        same.set_shift_key(event.shift_key());
+        same.set_repeat(event.repeat());
+        same.set_bubbles(true);
+        same.set_cancelable(true);
+        let same = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &same);
+        // La page s'en est servie : pas le PDF.
+        if same.is_ok_and(|same| util::window().dispatch_event(&same) == Ok(false)) {
+            event.prevent_default();
+        }
+    });
+    let _ = inside.add_event_listener_with_callback("keydown", relay.as_ref().unchecked_ref());
+    // Il vit aussi longtemps que le cadre.
+    relay.forget();
+}
+
+/// La molette d'une souris fait défiler la rangée des fichiers, qui est à l'horizontale.
+fn scroll_sideways(event: ev::WheelEvent) {
+    let list = event
+        .current_target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+    let Some(list) = list else { return };
+    let (x, y) = (event.delta_x(), event.delta_y());
+    if y.abs() > x.abs() && list.scroll_width() > list.client_width() {
+        event.prevent_default();
+        list.set_scroll_left(list.scroll_left() + y as i32);
     }
 }
 

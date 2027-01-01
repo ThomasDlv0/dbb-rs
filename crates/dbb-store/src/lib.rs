@@ -13,11 +13,14 @@ mod sources;
 mod sync;
 mod trash;
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbb_types::{normalize_tags, t, Entry, EntryInput, EntryKind, SavedEntry, SearchHit};
+use dbb_types::{
+    entry_problem, normalize_tags, t, Entry, EntryInput, EntryKind, SavedEntry, SearchHit,
+};
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 
 pub use import::Imported;
@@ -105,6 +108,7 @@ impl Store {
         seen: Option<i64>,
         kept_as: Option<&str>,
     ) -> Result<SavedEntry> {
+        check(&input)?;
         let tx = self.write()?;
         let current = match input.id.as_deref() {
             Some(id) => self.get(id)?,
@@ -126,6 +130,7 @@ impl Store {
     /// Crée la fiche (si `input.id` est absent) ou la met à jour, puis la renvoie. Supprimée
     /// entre-temps, elle sort de la corbeille : on ne perd pas ce qu'on vient d'écrire.
     pub fn save(&self, input: EntryInput) -> Result<Entry> {
+        check(&input)?;
         let tx = self.write()?;
         let saved = self.put(input)?;
         tx.commit()?;
@@ -134,14 +139,15 @@ impl Store {
 
     /// L'enregistrement lui-même, dans une suite d'écritures déjà commencée.
     fn put(&self, input: EntryInput) -> Result<Entry> {
-        let title = input.title.trim();
+        let (title, body) = (without_nul(&input.title), without_nul(&input.body));
+        let title = title.trim();
         if title.is_empty() {
             return Err(Error::Invalid(t!(
                 "Donne un titre à la fiche.",
                 "Give the note a title."
             )));
         }
-        let tags = normalize_tags(&input.tags).join(" ");
+        let tags = without_nul(&normalize_tags(&input.tags).join(" ")).into_owned();
         let now = now_ms();
         let id = match input.id.filter(|id| !id.is_empty()) {
             Some(id) => {
@@ -153,7 +159,7 @@ impl Store {
                      SET kind = ?2, title = ?3, body = ?4, tags = ?5,
                          updated_at = max(?6, updated_at + 1), dirty = 1
                      WHERE id = ?1",
-                    params![id, input.kind.as_str(), title, input.body, tags, now],
+                    params![id, input.kind.as_str(), title, body, tags, now],
                 )?;
                 if changed == 0 {
                     return Err(Error::NotFound);
@@ -165,7 +171,7 @@ impl Store {
                 self.conn.execute(
                     "INSERT INTO entries (id, kind, title, body, tags, created_at, updated_at)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-                    params![id, input.kind.as_str(), title, input.body, tags, now],
+                    params![id, input.kind.as_str(), title, body, tags, now],
                 )?;
                 id
             }
@@ -269,6 +275,26 @@ fn entry_from_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
         created_at: row.get(5)?,
         updated_at: row.get(6)?,
     })
+}
+
+/// Une fiche trop longue pour le serveur est refusée tout de suite, pendant qu'on l'a sous les yeux.
+fn check(input: &EntryInput) -> Result<()> {
+    let problem = entry_problem(
+        input.title.trim(),
+        &input.body,
+        &normalize_tags(&input.tags),
+    );
+    problem.map_or(Ok(()), |problem| Err(Error::Invalid(problem)))
+}
+
+/// Un texte sans caractère nul : collé depuis un fichier abîmé, il ne se voit pas, et PostgreSQL, la
+/// base du serveur, le refuse.
+pub(crate) fn without_nul(text: &str) -> Cow<'_, str> {
+    if text.contains('\0') {
+        Cow::Owned(text.replace('\0', ""))
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 pub(crate) fn split_tags(tags: &str) -> Vec<String> {
@@ -401,6 +427,21 @@ mod tests {
             .save(new_entry(EntryKind::Note, "   ", "texte", &[]))
             .unwrap_err();
         assert!(matches!(err, Error::Invalid(_)));
+    }
+
+    #[test]
+    fn what_the_server_would_refuse_is_not_saved() {
+        let store = store();
+        let refused = |title: &str, body: &str, tags: &[&str]| {
+            let saved = store.save(new_entry(EntryKind::Note, title, body, tags));
+            matches!(saved, Err(Error::Invalid(_)))
+        };
+        assert!(refused(&"a".repeat(501), "texte", &[]));
+        assert!(refused("Titre", &"a".repeat(1_000_001), &[]));
+        assert!(refused("Titre", "texte", &[&"t".repeat(65)]));
+        assert_eq!(store.count().unwrap(), 0);
+        // Les espaces autour du titre ne sont pas gardés : ils ne comptent pas.
+        assert!(!refused(&format!("  {}  ", "a".repeat(500)), "texte", &[]));
     }
 
     #[test]

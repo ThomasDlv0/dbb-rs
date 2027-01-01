@@ -13,7 +13,7 @@ mod merge;
 mod voice;
 
 pub use dates::{calendar, iso_date, parse_date};
-pub use excerpt::excerpt;
+pub use excerpt::{excerpt, mark_words};
 pub use lang::{filled, lang, set_lang, translated, with_lang, Lang, Text};
 pub use letters::{plain as without_special_letters, spellings};
 pub use merge::{common_lines, merge, merge_entries, Merged};
@@ -665,50 +665,86 @@ pub fn extension(name: &str) -> String {
 /// Un fichier qui lance un programme ou change le système quand on l'ouvre. DBB le montre
 /// dans son dossier au lieu de l'ouvrir : il a pu arriver d'un autre ordinateur.
 pub fn launches_code(name: &str) -> bool {
-    const LAUNCHABLE: [&str; 44] = [
+    const LAUNCHABLE: [&str; 80] = [
         "app",
         "appimage",
+        "appinstaller",
         "applescript",
-        "bat",
+        "application",
+        "appref-ms",
+        "appx",
+        "appxbundle",
         "bash",
+        "bat",
+        "chm",
         "cmd",
         "com",
         "command",
         "cpl",
+        "csh",
         "deb",
         "desktop",
+        "diagcab",
         "dmg",
         "exe",
+        "fileloc",
         "fish",
+        "flatpakref",
+        "flatpakrepo",
+        "gadget",
         "hta",
-        "inf",
+        "img",
         "inetloc",
+        "inf",
+        "iso",
         "jar",
+        "jnlp",
         "js",
         "jse",
+        "ksh",
+        "library-ms",
         "lnk",
+        "mobileconfig",
         "mpkg",
+        "msc",
         "msi",
         "msix",
+        "msixbundle",
+        "msp",
+        "mst",
+        "osax",
         "pif",
         "pkg",
+        "prefpane",
         "ps1",
+        "psm1",
         "py",
+        "rdp",
         "reg",
         "rpm",
         "run",
+        "saver",
+        "scf",
         "scpt",
+        "scptd",
         "scr",
+        "search-ms",
+        "settingcontent-ms",
         "sh",
+        "snap",
         "terminal",
         "tool",
         "url",
         "vbe",
         "vbs",
+        "vhd",
+        "vhdx",
         "webloc",
         "workflow",
         "ws",
         "wsf",
+        "wsh",
+        "xll",
         "zsh",
     ];
     let extension = extension(name);
@@ -823,6 +859,68 @@ pub struct SyncEntry {
     /// Date de suppression : la fiche est alors supprimée sur tous les ordinateurs. Effacée de la
     /// corbeille, elle n'a plus ni titre ni contenu.
     pub deleted_at: Option<i64>,
+}
+
+/// Ce que le serveur accepte d'une fiche, en caractères. L'app le vérifie en enregistrant : une
+/// fiche refusée resterait sur cet ordinateur.
+pub const TITLE_MAX_CHARS: usize = 500;
+pub const BODY_MAX_CHARS: usize = 1_000_000;
+pub const TAG_MAX_CHARS: usize = 64;
+/// Nombre maximal de tags par fiche.
+pub const TAGS_MAX: usize = 50;
+
+/// Pourquoi le serveur refuserait cette fiche ; `None` s'il l'accepte.
+pub fn entry_problem(title: &str, body: &str, tags: &[String]) -> Option<&'static str> {
+    // Compter les lettres d'une longue fiche prend du temps, pas ses octets.
+    let exceeds = |text: &str, most: usize| text.len() > most && text.chars().count() > most;
+    if exceeds(title, TITLE_MAX_CHARS) {
+        return Some(t!(
+            "Ce titre est trop long : 500 caractères au plus.",
+            "This title is too long: 500 characters at most."
+        ));
+    }
+    if exceeds(body, BODY_MAX_CHARS) {
+        return Some(t!(
+            "Ce texte est trop long : 1 million de caractères au plus. Joins-le plutôt en fichier.",
+            "This text is too long: 1 million characters at most. Attach it as a file instead."
+        ));
+    }
+    if tags.iter().any(|tag| exceeds(tag, TAG_MAX_CHARS)) {
+        return Some(t!(
+            "Un des tags est trop long : 64 caractères au plus.",
+            "One of the tags is too long: 64 characters at most."
+        ));
+    }
+    if tags.len() > TAGS_MAX {
+        return Some(t!(
+            "Il y a trop de tags : 50 au plus.",
+            "There are too many tags: 50 at most."
+        ));
+    }
+    None
+}
+
+/// Le début d'un texte, de `most` caractères au plus.
+pub fn cut(text: &str, most: usize) -> &str {
+    text.char_indices()
+        .nth(most)
+        .map_or(text, |(end, _)| &text[..end])
+}
+
+impl SyncEntry {
+    /// Pourquoi le serveur refuserait cette fiche ; `None` s'il l'accepte.
+    pub fn problem(&self) -> Option<&'static str> {
+        entry_problem(&self.title, &self.body, &self.tags)
+    }
+
+    /// La même fiche, ramenée à ce que le serveur accepte.
+    pub fn shortened(mut self) -> Self {
+        self.title = cut(&self.title, TITLE_MAX_CHARS).to_string();
+        self.body = cut(&self.body, BODY_MAX_CHARS).to_string();
+        self.tags.retain(|tag| tag.chars().count() <= TAG_MAX_CHARS);
+        self.tags.truncate(TAGS_MAX);
+        self
+    }
 }
 
 /// Un échange de synchronisation : les fiches modifiées sur cet ordinateur, et la
@@ -1808,9 +1906,21 @@ where
     normalized
 }
 
-/// Découpe une saisie comme `docker, nginx #linux` en tags normalisés.
+/// Découpe une saisie comme `docker, nginx #linux` en tags normalisés. `c#` garde son `#`. Un point à
+/// la fin d'un tag est celui que macOS écrit à la place de deux espaces.
 pub fn parse_tags(input: &str) -> Vec<String> {
-    normalize_tags(input.split(|c: char| c == ',' || c == ';' || c == '#' || c.is_whitespace()))
+    let words = input.split(|c: char| c == ',' || c == ';' || c.is_whitespace());
+    let tags = words.flat_map(|word| {
+        let word = word.trim_end_matches('.');
+        let name = word.trim_end_matches('#');
+        let mut tags: Vec<&str> = name.split('#').collect();
+        // Le `#` qui suit le dernier en fait partie.
+        if let Some(last) = tags.last_mut().filter(|last| !last.is_empty()) {
+            *last = &word[name.len() - last.len()..];
+        }
+        tags
+    });
+    normalize_tags(tags)
 }
 
 #[cfg(test)]
@@ -1945,6 +2055,55 @@ mod tests {
             vec!["docker", "nginx", "linux", "réseau"]
         );
         assert!(parse_tags("  , # ;").is_empty());
+    }
+
+    #[test]
+    fn typed_tags_keep_their_signs() {
+        assert_eq!(
+            parse_tags("c#, F# node.js .net"),
+            ["c#", "f#", "node.js", ".net"]
+        );
+        assert_eq!(parse_tags("#docker#linux #c#"), ["docker", "linux", "c#"]);
+        // macOS a remplacé deux espaces par un point.
+        assert_eq!(parse_tags("docker. linux"), ["docker", "linux"]);
+        assert!(parse_tags(" # ## ... , ;").is_empty());
+    }
+
+    #[test]
+    fn an_entry_fits_what_the_server_accepts() {
+        let tags = |count: usize| -> Vec<String> { (0..count).map(|n| format!("t{n}")).collect() };
+        // Des caractères, pas des octets.
+        let title = "é".repeat(TITLE_MAX_CHARS);
+        assert_eq!(entry_problem(&title, "texte", &tags(TAGS_MAX)), None);
+        for (title, body, tags) in [
+            (title.clone() + "é", "texte".to_string(), tags(1)),
+            (title.clone(), "é".repeat(BODY_MAX_CHARS + 1), tags(1)),
+            (title.clone(), "texte".into(), tags(TAGS_MAX + 1)),
+            (
+                title.clone(),
+                "texte".into(),
+                vec!["é".repeat(TAG_MAX_CHARS + 1)],
+            ),
+        ] {
+            let entry = SyncEntry {
+                id: "a".into(),
+                kind: EntryKind::Note,
+                title,
+                body,
+                tags,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            };
+            assert!(entry.problem().is_some());
+            assert_eq!(entry.shortened().problem(), None);
+        }
+        // Les limites sont écrites en toutes lettres dans les messages.
+        let said =
+            |title: &str, body: &str, tags: &[String]| entry_problem(title, body, tags).unwrap();
+        assert!(said(&"a".repeat(501), "", &[]).contains(&TITLE_MAX_CHARS.to_string()));
+        assert!(said("", "", &["a".repeat(65)]).contains(&TAG_MAX_CHARS.to_string()));
+        assert!(said("", "", &tags(51)).contains(&TAGS_MAX.to_string()));
     }
 
     #[test]

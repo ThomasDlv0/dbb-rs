@@ -23,7 +23,7 @@ use crate::markdown::{self, ClickAction};
 use crate::provider_menu::provider_menu;
 use crate::sources::{self, Editing, SendFile, SourceStrip, SourceViewer};
 use crate::sparkle::sparkle;
-use crate::{api, attachments, diff, language, util};
+use crate::{api, attachments, diff, indent, language, util};
 
 /// Largeur du panneau IA : par défaut, minimale et maximale, en pixels.
 const PANEL_DEFAULT: f64 = 380.0;
@@ -164,6 +164,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
     let deleted = StoredValue::new(false);
     // Compte les modifications, pour savoir si on a retapé pendant un enregistrement.
     let edits = StoredValue::new(0u64);
+    // On a choisi le type de cette nouvelle fiche.
+    let kind_chosen = StoredValue::new(false);
     let title_ref = NodeRef::<leptos::html::Input>::new();
     let body_ref = NodeRef::<leptos::html::Textarea>::new();
 
@@ -220,7 +222,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         let current = kinds.get();
         if let Some(previous) = previous.filter(|_| entry_id.with_untracked(Option::is_none)) {
             let shown = kind.get_untracked();
-            let next = if dirty.get_untracked() {
+            let next = if dirty.get_untracked() || kind_chosen.get_value() {
                 shown
             } else {
                 current.first()
@@ -274,10 +276,39 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         };
         set_timeout(keep, DRAFT_EVERY);
     };
+    // Ce qui est à l'écran diffère de ce qui est enregistré. Une nouvelle fiche où il n'y a que son
+    // modèle n'a rien à perdre, même si on a changé de type.
+    let differs = move || {
+        let written = tags.with_untracked(|tags| parse_tags(tags));
+        known.with_value(|known| match known {
+            Some(known) => {
+                kind.get_untracked() != known.kind
+                    || title_text.with_untracked(|title| *title != known.title)
+                    || body.with_untracked(|body| *body != known.body)
+                    || written != known.tags
+            }
+            None => {
+                let blank = body.with_untracked(|body| {
+                    body.trim().is_empty()
+                        || kinds
+                            .with_untracked(|kinds| body == kinds.template(kind.get_untracked()))
+                });
+                !blank
+                    || !written.is_empty()
+                    || !title_text.with_untracked(|title| title.trim().is_empty())
+                    || !source_list.with_untracked(Vec::is_empty)
+            }
+        })
+    };
     let mark_dirty = move || {
         edits.update_value(|count| *count += 1);
-        dirty.set(true);
-        keep_draft();
+        let unsaved = differs();
+        if dirty.get_untracked() != unsaved {
+            dirty.set(unsaved);
+        }
+        if unsaved {
+            keep_draft();
+        }
     };
     // L'app native ne ferme pas une fenêtre dont le texte n'est pas enregistré.
     Effect::new(move |previous: Option<bool>| {
@@ -302,6 +333,12 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
     };
 
+    let clear_error = move || {
+        if status.with_untracked(|status| status.as_ref().is_some_and(|status| status.is_error)) {
+            status.set(None);
+        }
+    };
+
     let change_kind = move |new_kind: EntryKind| {
         let old_kind = kind.get_untracked();
         if old_kind == new_kind {
@@ -319,6 +356,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             body.set(new_template);
         }
         kind.set(new_kind);
+        kind_chosen.set_value(true);
         mark_dirty();
     };
 
@@ -487,16 +525,21 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
             return;
         }
         adding.update(|count| *count += 1);
+        clear_error();
         spawn_local(async move {
             let mut problem = None;
             for file in files {
+                let held = entry_id.with_untracked(Option::is_none);
                 let added = match entry_id.get_untracked() {
                     Some(id) => api::add_source(&id, &file.0).await,
-                    None => sources::hold(&file.0).inspect(|_| mark_dirty()),
+                    None => sources::hold(&file.0),
                 };
                 match added {
                     Ok(source) => source_list.update(|list| list.push(source)),
                     Err(err) => problem = Some(err),
+                }
+                if held {
+                    mark_dirty();
                 }
             }
             adding.update(|count| *count -= 1);
@@ -513,6 +556,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         if entry_id.with_untracked(Option::is_none) {
             sources::release(&id);
             source_list.update(|list| list.retain(|source| source.id != id));
+            mark_dirty();
             return;
         }
         spawn_local(async move {
@@ -1270,6 +1314,19 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
         }
     });
 
+    let on_text_key = move |event: ev::KeyboardEvent| {
+        let other = event.ctrl_key() || event.alt_key() || event.meta_key();
+        if event.key() != "Tab" || other || event.is_composing() {
+            return;
+        }
+        let moved = body_ref
+            .get_untracked()
+            .is_some_and(|area| indent::on_tab(&area, event.shift_key()));
+        if moved {
+            event.prevent_default();
+        }
+    };
+
     let on_preview_click = move |event: ev::MouseEvent| match markdown::click_action(&event) {
         Some(ClickAction::Copy(index)) => {
             let code =
@@ -1397,9 +1454,12 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                     type="text"
                     placeholder=t!("Titre de la fiche", "Note title")
                     autocomplete="off"
+                    // Sinon macOS change les guillemets et les tirets d'une commande.
+                    spellcheck="false"
                     prop:value=move || title_text.get()
                     on:input=move |event| {
                         title_text.set(event_target_value(&event));
+                        clear_error();
                         mark_dirty();
                     }
                 />
@@ -1426,6 +1486,8 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                             type="text"
                             placeholder=t!("docker, réseau, linux", "docker, network, linux")
                             autocomplete="off"
+                            spellcheck="false"
+                            autocapitalize="none"
                             prop:value=move || tags.get()
                             on:input=move |event| {
                                 tags.set(event_target_value(&event));
@@ -1523,6 +1585,7 @@ pub fn Editor(id: Option<String>, title: Option<String>) -> impl IntoView {
                                         spellcheck="false"
                                         prop:value=move || body.get()
                                         on:scroll=move |_| sync_backdrop()
+                                        on:keydown=on_text_key
                                         on:paste=on_paste_source
                                         on:input=move |event| {
                                             body.set(event_target_value(&event));
@@ -2000,7 +2063,7 @@ fn ai_panel(
                 each=move || messages.get()
                 key=|message| message.id
                 children=move |message| {
-                    chat_bubble(message, kinds, retry, create_anyway, open_existing)
+                    chat_bubble(message, messages, kinds, retry, create_anyway, open_existing)
                 }
             />
             {move || {
@@ -2023,11 +2086,14 @@ fn ai_panel(
 /// Un message de la conversation.
 fn chat_bubble(
     message: ChatMessage,
+    messages: RwSignal<Vec<ChatMessage>>,
     kinds: RwSignal<Kinds>,
     retry: impl Fn() + Copy + Send + Sync + 'static,
     create_anyway: impl Fn() + Copy + Send + Sync + 'static,
     open_existing: impl Fn(String) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
+    let id = message.id;
+    let is_last = move || messages.with(|all| all.last().is_some_and(|last| last.id == id));
     let ChatMessage {
         role,
         text,
@@ -2064,7 +2130,8 @@ fn chat_bubble(
                     {meta}
                 </p>
             })}
-            {error.then(|| view! {
+            // C'est le dernier message qui repart : pas de bouton sous une erreur plus ancienne.
+            {move || (error && is_last()).then(|| view! {
                 <button type="button" class="link-button" on:click=move |_| retry()>{t!(
                     "Réessayer",
                     "Try again"

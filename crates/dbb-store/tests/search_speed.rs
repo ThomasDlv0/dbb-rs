@@ -133,6 +133,29 @@ fn vary(store: &Store, distinct: usize) {
 
 #[test]
 #[ignore = "mesure de durée : cargo test -p dbb-store --release -- --ignored --nocapture"]
+fn search_stays_fast_with_long_entries() {
+    let store = Store::open_in_memory().unwrap();
+    let mut rng = Lcg(3);
+    for number in 0..4 {
+        store
+            .save(EntryInput {
+                title: format!("Journal {number}"),
+                body: rng.words(140_000),
+                ..EntryInput::default()
+            })
+            .unwrap();
+    }
+    let slack = if cfg!(debug_assertions) { 10.0 } else { 1.0 };
+    // Plus d'une seconde quand SQLite marquait lui-même chaque mot trouvé.
+    for query in ["d", "nginx", "erreur nginx", "ngnix"] {
+        let ms = median_ms(&store, query);
+        println!("recherche « {query} » dans quatre fiches de 900 000 lettres : {ms:.1} ms");
+        assert!(ms < 150.0 * slack, "« {query} » : {ms:.1} ms");
+    }
+}
+
+#[test]
+#[ignore = "mesure de durée : cargo test -p dbb-store --release -- --ignored --nocapture"]
 fn search_stays_fast_with_a_thousand_entries() {
     let store = Store::open_in_memory().unwrap();
     fill(&store, 1_000);

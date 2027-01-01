@@ -28,11 +28,12 @@ mod updater;
 mod voice;
 mod windows;
 
-#[cfg(target_os = "macos")]
-use dbb_types::t;
+use dbb_types::{t, tf};
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_global_shortcut::ShortcutState;
+use tauri_plugin_opener::OpenerExt;
 
 /// Argument ajouté quand le système lance DBB à l'ouverture de session :
 /// l'app démarre alors sans afficher la barre de recherche.
@@ -81,6 +82,48 @@ fn app_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
     Ok(menu)
 }
 
+/// Les fiches ne se lisent qu'avec le compte de la personne. Sous Linux, son dossier personnel est
+/// parfois ouvert aux autres comptes de l'ordinateur.
+fn keep_private(folder: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
+    }
+    #[cfg(not(unix))]
+    let _ = folder;
+}
+
+/// La base ne s'ouvre pas (fichier abîmé, disque plein…) : DBB le dit, puis s'arrête. Sans ce message,
+/// un double-clic sur son icône ne ferait rien du tout.
+fn tell_unreadable(app: &tauri::AppHandle, err: &dbb_store::Error, database: std::path::PathBuf) {
+    eprintln!("DBB : {err} ({})", database.display());
+    dbb_types::set_lang(language::of_system());
+    let message = tf!(
+        "DBB n'arrive pas à ouvrir tes fiches ({err}).\n\nElles sont dans ce fichier : {path}\n\nSi tu les synchronises, renomme-le, relance DBB et reconnecte-toi : elles reviendront du serveur.",
+        "DBB can't open your notes ({err}).\n\nThey are in this file: {path}\n\nIf you sync them, rename it, start DBB again and sign in: they'll come back from the server.",
+        err,
+        path = database.display()
+    );
+    let show = t!("Afficher la base de fiches", "Show the notes database");
+    let quit = t!("Quitter DBB", "Quit DBB");
+    let handle = app.clone();
+    app.dialog()
+        .message(message)
+        .title("DBB")
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            show.into(),
+            quit.into(),
+        ))
+        .show(move |show| {
+            if show {
+                let _ = handle.opener().reveal_item_in_dir(&database);
+            }
+            handle.exit(1);
+        });
+}
+
 fn main() {
     let context = tauri::generate_context!();
     // Lancé par l'app d'une IA, DBB lui répond et ne montre rien. Avant tout le reste : ce n'est pas
@@ -100,6 +143,10 @@ fn main() {
         // Une seule instance : relancer DBB ouvre la barre de recherche (ou les réglages
         // avec `--settings`, une nouvelle fiche avec `--new`) dans l'app déjà lancée.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // La base ne s'est pas ouverte : il n'y a rien à montrer d'autre que ce message.
+            if app.try_state::<state::AppState>().is_none() {
+                return;
+            }
             if !args.iter().any(|arg| arg == SETTINGS_ARG || arg == NEW_ARG) {
                 windows::show_palette(app);
             } else if let Err(err) = open_requested_window(app, &args) {
@@ -130,7 +177,15 @@ fn main() {
 
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let store = dbb_store::Store::open(data_dir.join("dbb.sqlite3"))?;
+            keep_private(&data_dir);
+            let database = data_dir.join("dbb.sqlite3");
+            let store = match dbb_store::Store::open(&database) {
+                Ok(store) => store,
+                Err(err) => {
+                    tell_unreadable(app.handle(), &err, database);
+                    return Ok(());
+                }
+            };
             app.manage(state::AppState::new(store, data_dir));
             app.manage(unsaved::Unsaved::default());
             app.manage(drafts::Drafts::default());

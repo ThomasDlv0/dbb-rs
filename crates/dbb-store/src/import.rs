@@ -3,11 +3,14 @@
 //! Chaque fiche est reconnue à son identifiant. Relire deux fois le même export ne fait donc pas de
 //! doublon, et une fiche modifiée depuis garde ses modifications.
 
-use dbb_types::{normalize_tags, t, tf, Entry, EntryInput, SyncEntry};
+use dbb_types::{
+    cut, normalize_tags, t, tf, Entry, EntryInput, SyncEntry, TAGS_MAX, TAG_MAX_CHARS,
+    TITLE_MAX_CHARS,
+};
 use rusqlite::params;
 
 use crate::sync::erased;
-use crate::{Error, Result, Store};
+use crate::{without_nul, Error, Result, Store};
 
 /// Ce que devient une fiche importée.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +27,13 @@ impl Store {
     /// Remet une fiche. Une fiche supprimée sort de la corbeille. Quand un autre contenu est
     /// remplacé, il va dans la corbeille sous un titre à lui.
     pub fn import(&self, entry: &Entry, favorite: bool) -> Result<Imported> {
-        let title = entry.title.trim();
+        // Ce que le serveur refuserait est raccourci : un titre, des tags. Un texte trop long reste
+        // entier, sur cet ordinateur.
+        let title = without_nul(&entry.title);
+        let title = cut(title.trim(), TITLE_MAX_CHARS).trim();
+        let mut tags = normalize_tags(&entry.tags);
+        tags.retain(|tag| !tag.contains('\0') && tag.chars().count() <= TAG_MAX_CHARS);
+        tags.truncate(TAGS_MAX);
         if title.is_empty() {
             return Err(Error::Invalid(t!(
                 "Donne un titre à la fiche.",
@@ -35,8 +44,8 @@ impl Store {
             id: Some(entry.id.clone()),
             kind: entry.kind,
             title: title.to_string(),
-            body: entry.body.clone(),
-            tags: normalize_tags(&entry.tags),
+            body: without_nul(&entry.body).into_owned(),
+            tags,
         };
         let tx = self.write()?;
         match self.local_version(&entry.id)? {
@@ -217,5 +226,21 @@ mod tests {
         assert!(back.updated_at > erased_at);
         assert!(trash(&store).is_empty());
         assert_eq!(store.count().unwrap(), 1);
+    }
+
+    #[test]
+    fn an_import_is_brought_to_what_the_server_accepts() {
+        let store = Store::open_in_memory().unwrap();
+        let mut entry = exported("a", "1\0 2", DAY);
+        entry.title = "é".repeat(700);
+        entry.tags = (0..60).map(|n| format!("t{n}")).collect();
+        entry.tags.insert(0, "x".repeat(80));
+        assert_eq!(store.import(&entry, false).unwrap(), Imported::Done);
+        assert!(store.stuck_entry().unwrap().is_none());
+        let saved = store.get("a").unwrap().unwrap();
+        assert_eq!((saved.title.chars().count(), saved.tags.len()), (500, 50));
+        assert_eq!(saved.body, "1 2");
+        // Relu une deuxième fois, il est reconnu.
+        assert_eq!(store.import(&entry, false).unwrap(), Imported::Same);
     }
 }

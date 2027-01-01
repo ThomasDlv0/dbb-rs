@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::letters::plain;
+use crate::letters::{folded, plain};
 use crate::{HIGHLIGHT_END, HIGHLIGHT_START};
 
 /// Longueur maximale d'un extrait, en caractères.
@@ -29,6 +29,46 @@ pub fn excerpt(text: &str, query: &str) -> String {
     let (body, found) = split_marks(text);
     let reader = Reader::read(&body, &found);
     reader.cut(reader.start(query))
+}
+
+/// Les mots marqués dans une longue fiche, au plus : les premiers suffisent à choisir l'extrait.
+const MOST_MARKS: usize = 200;
+
+/// Marque dans `text` les mots qui commencent par l'un de `words`, comme [`excerpt`] les attend.
+///
+/// SQLite sait le faire (`highlight`), mais recopie tout le texte à chaque mot trouvé : sur une fiche
+/// d'un million de lettres, la recherche prend une seconde par touche. Ceci la lit une seule fois.
+pub fn mark_words(text: &str, words: &[&str]) -> String {
+    let words: Vec<Vec<char>> = words
+        .iter()
+        .map(|word| folded(word).collect())
+        .filter(|word: &Vec<char>| !word.is_empty())
+        .collect();
+    let is_found = |word: &str| {
+        words.iter().any(|start| {
+            let mut letters = folded(word);
+            start.iter().all(|letter| letters.next() == Some(*letter))
+        })
+    };
+    let mut marked = String::with_capacity(text.len() + 2 * MOST_MARKS);
+    let (mut done, mut marks) = (0, 0);
+    for word in text.split(|letter: char| !letter.is_alphanumeric()) {
+        if marks == MOST_MARKS {
+            break;
+        }
+        if word.is_empty() || !is_found(word) {
+            continue;
+        }
+        let start = word.as_ptr() as usize - text.as_ptr() as usize;
+        marked.push_str(&text[done..start]);
+        marked.push(HIGHLIGHT_START);
+        marked.push_str(word);
+        marked.push(HIGHLIGHT_END);
+        done = start + word.len();
+        marks += 1;
+    }
+    marked.push_str(&text[done..]);
+    marked
 }
 
 /// Sépare le contenu d'une fiche et la place des passages qui y sont marqués.
@@ -785,5 +825,29 @@ mod tests {
              jours. [Certbot] recharge nginx tout seul s'il l'a configuré. · sudo [certbot] renew \
              -…"
         );
+    }
+
+    #[test]
+    fn words_are_marked_as_sqlite_does() {
+        let marked = |text: &str, words: &[&str]| {
+            mark_words(text, words)
+                .replace(HIGHLIGHT_START, "[")
+                .replace(HIGHLIGHT_END, "]")
+        };
+        assert_eq!(
+            marked("Le réseau, RÉSEAUX.", &["resea"]),
+            "Le [réseau], [RÉSEAUX]."
+        );
+        assert_eq!(
+            marked("Straße cœur ещё Все", &["strasse", "coe", "ЕЩЕ"]),
+            "[Straße] [cœur] [ещё] Все"
+        );
+        assert_eq!(marked("wi-fi nginx", &["fi", "gin"]), "wi-[fi] nginx");
+        assert_eq!(marked("rien", &["", "x"]), "rien");
+        // Les premiers suffisent, et rien n'est perdu.
+        let long = "mot ".repeat(1_000);
+        let many = mark_words(&long, &["mo"]);
+        assert_eq!(many.matches(HIGHLIGHT_START).count(), MOST_MARKS);
+        assert_eq!(many.replace([HIGHLIGHT_START, HIGHLIGHT_END], ""), long);
     }
 }

@@ -59,7 +59,14 @@ services:
         while true; do
           day=$$(date +%Y-%m-%d)
           file=/backups/dbb-$$day.sql.gz
-          pg_dump -h db -U dbb -d dbb --no-owner | gzip > "$$file.tmp" && mv "$$file.tmp" "$$file"
+          # Compressé par pg_dump lui-même : avec « | gzip », un échec passerait inaperçu, et une
+          # sauvegarde vide remplacerait la bonne.
+          if pg_dump -h db -U dbb -d dbb --no-owner -Z 6 -f "$$file.tmp"; then
+            mv "$$file.tmp" "$$file"
+          else
+            echo "sauvegarde impossible : celle d'avant est gardée" >&2
+            rm -f "$$file.tmp"
+          fi
           find /backups -name 'dbb-*.sql.gz' -mtime +14 -delete
           if [ -d /data/files ]; then
             mkdir -p /data/snapshots
