@@ -49,6 +49,7 @@ Pulsa <kbd>⌥ Espacio</kbd> (<kbd>Alt+Espacio</kbd> en Windows y Linux): se abr
 
 - **Tus notas se quedan contigo.** Están en tu ordenador, y DBB funciona sin internet y sin cuenta.
 - **Una IA puede escribirlas contigo**, en línea o directamente en tu ordenador. Puedes escribirle o hablarle. Es opcional.
+- **Claude, ChatGPT y otras IA pueden buscar en ellas**, si se lo permites.
 - **Tus ordenadores pueden compartir las mismas notas**, con un servidor propio. También es opcional.
 
 ## DBB en imágenes
@@ -125,9 +126,11 @@ Cada versión está firmada: la aplicación rechaza un archivo que no haya publi
 ### Encontrar
 
 - **Búsqueda instantánea** en los títulos, los contenidos y las etiquetas, sin importar las tildes ni las mayúsculas. `#docker` solo muestra las notas que tienen esa etiqueta.
+- **Una búsqueda que perdona.** Basta una errata, una pregunta entera o media palabra: “ngnix” encuentra Nginx, y “cómo vaciar el dns” encuentra “Vaciar la caché DNS”. Todo ocurre en tu ordenador, sin IA y gratis.
 - **Primero, tus últimas notas.** Antes de que escribas nada, la barra propone las que has mirado últimamente.
 - **Una barra que se abre tal como la dejaste**: la misma búsqueda, la misma nota seleccionada.
 - **Favoritos.** La estrella de una nota la añade a tus favoritos, y la estrella de la barra solo muestra tus favoritos.
+- **Varios comandos en una nota.** <kbd>Intro</kbd> copia el primero, <kbd>⌘ 2</kbd> o <kbd>Ctrl+2</kbd> el segundo, y así hasta el 9.
 - **Un botón “Terminal”** en cada comando. Escribe el comando en tu terminal sin ejecutarlo: lo revisas y pulsas <kbd>Intro</kbd>. En Mac es Terminal, o iTerm si está abierto; en Windows, PowerShell; en Linux, se abre el terminal y el comando queda listo para pegar.
 - **Colores útiles**: el comando, sus opciones y sus rutas se distinguen, y los errores de un mensaje destacan.
 
@@ -136,6 +139,9 @@ Cada versión está firmada: la aplicación rechaza un archivo que no haya publi
 - **Tres tipos de notas**, cada uno con su plantilla: problema → solución, apuntes de clase y comando. En Ajustes → Notas cambias su nombre, su color y su plantilla, y los arrastras para cambiar su orden. Una nota nueva empieza con el primero.
 - **Markdown con vista previa**: títulos, listas, negrita, bloques de código.
 - **Archivos adjuntos**, que DBB llama fuentes: PDF, imágenes, Word, PowerPoint o cualquier otra cosa. Suéltalos sobre la nota, pega una captura de pantalla o haz clic en “Adjuntar”. Un clic muestra su vista previa: imágenes, PDF, archivos de texto, documentos de Word y PowerPoint. Un programa nunca se ejecuta, solo se muestra en su carpeta.
+- **Un borrador automático.** Si tu ordenador se apaga mientras escribes, tu nota vuelve tal como la dejaste.
+- **Una papelera.** Una nota eliminada se queda allí 30 días, con sus archivos adjuntos, en Ajustes → Notas.
+- **Exportar e importar**, en Ajustes → Notas. La exportación reúne todas tus notas en un archivo ZIP, con un archivo Markdown por nota y sus archivos adjuntos. La importación lo vuelve a leer, en este ordenador o en otro, sin crear duplicados.
 
 ### Recibir ayuda de una IA
 
@@ -170,6 +176,25 @@ Actívalo en Ajustes → Asistente de IA → Dictado. DBB descarga un modelo de 
 
 Si tu ordenador no puede seguirte, todo el texto llega cuando dejas de hablar. Hace falta un Mac con chip de Apple, o un procesador Intel o AMD con AVX2, presente en la mayoría desde 2013. El modelo es [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), de NVIDIA, y el motor, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
+### Abrir tus notas a otras IA
+
+Claude, ChatGPT y otras apps de IA pueden buscar, leer y escribir tus notas. Les pides “¿qué había apuntado sobre el certificado del servidor?” o “haz una nota con lo que acabamos de arreglar”, con tu suscripción de siempre y sin clave de API.
+
+En Ajustes → Asistente de IA, en “Tus notas en otras IA”, haz clic en tu app:
+
+| App | Lo que te queda por hacer |
+| --- | --- |
+| Claude, la app de escritorio | confirmar la instalación en Claude |
+| ChatGPT, la app de escritorio | cerrarla y volver a abrirla. También se añade para Codex |
+| LM Studio y VS Code | confirmar en la app |
+| Otra, como Cursor o Jan | pegar en sus ajustes de MCP lo que DBB acaba de copiar |
+
+Con Claude Code, en Mac: `claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp`.
+
+La app habla directamente con DBB en tu ordenador, aunque DBB no esté abierto. Después, una IA en línea envía a su proveedor las notas que ha leído, como el resto de la conversación. Un modelo de LM Studio no envía nada. Ninguna puede eliminar una nota, y cuando una de ellas modifica una nota, la versión anterior se queda 30 días en la papelera.
+
+Las versiones web y móviles de estas IA no ven tus notas: no tienen acceso a tu ordenador.
+
 ### Adaptarlo a tu gusto
 
 - **El atajo** se cambia en Ajustes → General, o desde el icono de DBB. Puedes grabar la combinación que quieras.
@@ -196,8 +221,9 @@ Si tu ordenador no puede seguirte, todo el texto llega cuando dejas de hablar. H
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | elegir una nota |
 | <kbd>Intro</kbd> | copiar el comando, o abrir la nota si no tiene ninguno |
+| <kbd>⌘/Ctrl</kbd> + <kbd>2</kbd> a <kbd>9</kbd> | copiar otro comando de la nota: el segundo, el tercero… |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Intro</kbd> | editar la nota |
-| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nueva nota |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nueva nota, con lo que has escrito como título si nada coincide |
 | <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | añadir la nota a tus favoritos, o quitarla |
 | <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | mostrar tus favoritos, o todas las notas |
 | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | abrir los ajustes |
@@ -213,7 +239,7 @@ Si tu ordenador no puede seguirte, todo el texto llega cuando dejas de hablar. H
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | abrir o cerrar la conversación con la IA |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | dictar un mensaje a la IA, o terminar el dictado |
 | <kbd>Intro</kbd>, en la conversación | enviar el mensaje (<kbd>Mayús</kbd> + <kbd>Intro</kbd> para una nueva línea) |
-| <kbd>Esc</kbd> | terminar el dictado, luego cerrar la conversación, luego la nota |
+| <kbd>Esc</kbd> | terminar el dictado o detener la IA, luego cerrar la conversación, luego la nota |
 
 ## Sincronizar tus ordenadores
 
@@ -226,7 +252,7 @@ El resto es automático:
 
 - Lo que cambias se envía en unos segundos. Lo que viene de tus otros ordenadores llega al iniciar, al abrir la barra de búsqueda y cada 5 minutos.
 - Las notas, los favoritos y los archivos adjuntos se sincronizan, hasta 30 MB por archivo. Tus ajustes y las últimas notas que has mirado se quedan en cada ordenador.
-- Si una nota cambia en dos ordenadores a la vez, gana el cambio más reciente.
+- Si una nota cambia en dos ordenadores a la vez, los dos cambios se combinan. Cuando afectan a las mismas líneas, se queda el más reciente, y el otro se guarda en una nota aparte, “(otra versión)”.
 - Sin conexión, DBB funciona como siempre y se pone al día después.
 
 Acuérdate de mantener tu servidor actualizado: los archivos adjuntos necesitan la versión 0.4.8, y los favoritos la 0.5.2.
@@ -250,6 +276,7 @@ Esto es todo lo que DBB envía por internet:
 | busca una actualización | nada de tus notas | GitHub |
 | escribes a una IA en línea | la nota abierta, tus tipos de notas, la conversación y los archivos que le adjuntas. Para una nota nueva, también extractos de las 5 notas más parecidas, para ver si ya existe | la IA que has elegido |
 | activas el dictado | nada de tus notas, ni tu voz: DBB descarga su modelo, una sola vez | Hugging Face |
+| una IA que has conectado lee tus notas | nada por parte de DBB: es la app de esa IA la que envía las notas que ha leído | el proveedor de esa app |
 | inicias sesión en un servidor DBB | tus notas, tus favoritos y tus archivos adjuntos | tu servidor |
 
 DBB no envía ninguna estadística de uso.
@@ -262,6 +289,7 @@ DBB no envía ninguna estadística de uso.
 - **El atajo no responde en Linux.** Con Wayland, algunos escritorios bloquean los atajos de las aplicaciones. En los ajustes de tu escritorio, crea un atajo que ejecute `dbb`: si la aplicación ya está abierta, muestra la barra de búsqueda. `dbb --new` abre una nota nueva, y `dbb --settings`, los ajustes.
 - **No hay desenfoque en Linux.** Depende del escritorio (GNOME, KDE…): una aplicación no puede activarlo por sí sola.
 - **El desenfoque no se ve en Windows.** Comprueba “Efectos de transparencia” en Configuración → Personalización → Colores. Windows también lo desactiva con el ahorro de batería y cuando la ventana no está en primer plano.
+- **Claude o ChatGPT no ve tus notas.** Cierra la app y vuelve a abrirla. Si has movido DBB desde entonces, haz clic otra vez en el botón de esa app en Ajustes → Asistente de IA.
 - **Ollama no responde.** Comprueba que está en marcha. Si funciona en otro ordenador de tu red, indica su dirección en Ajustes → Asistente de IA.
 
 ## Para desarrolladores

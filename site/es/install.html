@@ -144,6 +144,7 @@
           <a href="#settings">Configurar DBB</a>
           <a href="#ai">Conectar una IA</a>
           <a href="#dictation">Dictar tus mensajes</a>
+          <a href="#other-ais">Usar tus notas en otras IA</a>
           <a href="#shortcuts">Atajos de teclado</a>
           <p>En el día a día</p>
           <a href="#updates">Actualizar</a>
@@ -176,8 +177,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
-                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_universal.dmg"
+                    >DBB_1.1.0_universal.dmg · 19&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -188,8 +189,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
-                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_x64-setup.exe"
+                    >DBB_1.1.0_x64-setup.exe · 7,2&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -202,8 +203,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
-                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.AppImage"
+                    >DBB_1.1.0_amd64.AppImage · 89&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -216,8 +217,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
-                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.deb"
+                    >DBB_1.1.0_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -322,7 +323,7 @@
               En un terminal <button type="button" class="copy-button" data-copy>Copiar</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.1.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -343,7 +344,7 @@ chmod +x ~/Applications/DBB.AppImage
               En un terminal <button type="button" class="copy-button" data-copy>Copiar</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.1.0_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB aparece en tus aplicaciones, y el comando <code>dbb</code> lo abre. Con este
@@ -544,6 +545,79 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
           </p>
         </section>
 
+        <section id="other-ais">
+          <h2>Usar tus notas en otras IA</h2>
+          <p>
+            Claude, ChatGPT y otras apps de IA pueden buscar, leer y escribir tus notas, con tu
+            suscripción de siempre y sin clave de API. En la pestaña <b>Asistente de IA</b>, en
+            <b>Tus notas en otras IA</b>, haz clic en tu app.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">App</th>
+                <th scope="col">Lo que te queda por hacer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Claude, la app de escritorio</th>
+                <td data-label="Lo que te queda por hacer">Confirmar la instalación en Claude</td>
+              </tr>
+              <tr>
+                <th scope="row">ChatGPT, la app de escritorio</th>
+                <td data-label="Lo que te queda por hacer">
+                  Cerrarla y volver a abrirla. También se añade para Codex
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">LM Studio y VS Code</th>
+                <td data-label="Lo que te queda por hacer">Confirmar en la app</td>
+              </tr>
+              <tr>
+                <th scope="row">Otra, como Cursor o Jan</th>
+                <td data-label="Lo que te queda por hacer">
+                  Pegar en sus ajustes de MCP lo que DBB acaba de copiar
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Después pide, por ejemplo: “¿Qué había apuntado sobre el certificado del servidor?” o
+            “Haz una nota con lo que acabamos de arreglar”.
+          </p>
+
+          <h3>Con Claude Code</h3>
+          <div class="code-block">
+            <div class="code-head">
+              En Terminal, en Mac <button type="button" class="copy-button" data-copy>
+                Copiar
+              </button>
+            </div>
+            <pre tabindex="0"><code>claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp</code></pre>
+          </div>
+          <p>
+            En Windows y Linux, sustituye la dirección de DBB por la que te da <b>Copiar para otra
+            app</b>.
+          </p>
+
+          <dl class="terms">
+            <dt>Lo que sale a internet</dt>
+            <dd>
+              La app habla directamente con DBB en tu ordenador, aunque DBB no esté abierto.
+              Después, una IA en línea envía a su proveedor las notas que ha leído, como el resto de
+              la conversación. Un modelo de LM Studio no envía nada.
+            </dd>
+            <dt>Lo que no pueden hacer</dt>
+            <dd>
+              Eliminar una nota. Y cuando una de ellas modifica una nota, la versión anterior se
+              queda 30 días en la papelera.
+            </dd>
+            <dt>En la web y en tu móvil</dt>
+            <dd>Ahí estas IA no ven tus notas: no tienen acceso a tu ordenador.</dd>
+          </dl>
+        </section>
+
         <section id="shortcuts">
           <h2>Atajos de teclado</h2>
           <p><kbd>⌘</kbd> en Mac, <kbd>Ctrl</kbd> en Windows y Linux.</p>
@@ -565,12 +639,16 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <td>copiar el comando, o abrir la nota si no tiene ninguno</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>2</kbd></td>
+                <td>copiar el segundo comando de la nota, y así hasta el 9</td>
+              </tr>
+              <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>Intro</kbd></td>
                 <td>editar la nota</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>N</kbd></td>
-                <td>nueva nota</td>
+                <td>nueva nota, con lo que has escrito como título si nada coincide</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>D</kbd></td>
@@ -621,7 +699,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
               </tr>
               <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>terminar el dictado, luego cerrar la conversación, luego la nota</td>
+                <td>
+                  terminar el dictado o detener la IA, luego cerrar la conversación, luego la nota
+                </td>
               </tr>
             </tbody>
           </table>
@@ -646,46 +726,32 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
         <section id="back-up">
           <h2>Hacer una copia de tus notas</h2>
           <p>
-            Están en una sola carpeta, con sus archivos adjuntos. En el menú del icono, <b>Mostrar
-            la base de datos de las notas</b> la abre. Para guardar una copia, elige <b>Salir de
-            DBB</b> en el mismo menú y copia la carpeta.
+            En <b>Ajustes</b> → <b>Notas</b>, <b>Exportar mis notas…</b> las reúne todas en un solo
+            archivo, con sus archivos adjuntos. Guárdalo en otro sitio que no sea este ordenador.
           </p>
-          <div class="code-block">
-            <div class="code-head">
-              Mac, en el Terminal
-              <button type="button" class="copy-button" data-copy>Copiar</button>
-            </div>
-            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Windows, en PowerShell
-              <button type="button" class="copy-button" data-copy>Copiar</button>
-            </div>
-            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Linux, en un terminal
-              <button type="button" class="copy-button" data-copy>Copiar</button>
-            </div>
-            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
-          </div>
+          <p>
+            Para recuperarlas, haz clic en <b>Importar…</b> en el mismo sitio y elige ese archivo.
+            Las notas que ya están no se duplican, y las que has modificado desde entonces se quedan
+            como están.
+          </p>
+          <p>
+            Para guardar también tus ajustes, cierra DBB y copia su carpeta: <b>Mostrar la base de
+            datos de las notas</b>, en el menú del icono, la abre.
+          </p>
           <p class="callout">
-            <b>Esta carpeta no está cifrada.</b> No pongas contraseñas ni claves de API en tus
-            notas, y guarda la copia en un lugar seguro.
+            <b>Ninguna de las dos copias está cifrada.</b> No pongas contraseñas ni claves de API en
+            tus notas, y guarda la copia en un lugar seguro.
           </p>
 
           <h3>Pasar a otro ordenador</h3>
           <ol class="walk">
-            <li>Instala DBB en el ordenador nuevo, ábrelo una vez y ciérralo.</li>
             <li>
-              Sustituye su carpeta por tu copia, en el mismo sitio y con el mismo nombre,
-              <code>io.github.thomasdlv0.dbb</code>.
+              En el ordenador antiguo, exporta tus notas y luego copia el archivo en el nuevo, con
+              una memoria USB por ejemplo.
             </li>
+            <li>Instala DBB en el ordenador nuevo y luego importa ese archivo.</li>
             <li>
-              Vuelve a abrir DBB: tus notas están ahí. Tus claves de API no te siguen, estaban en el
-              llavero del ordenador antiguo: añádelas de nuevo en <b>Asistente de IA</b>.
+              Tus ajustes y tus claves de API no se trasladan: vuelve a ponerlos en <b>Ajustes</b>.
             </li>
           </ol>
           <p>
@@ -775,6 +841,13 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <b>Personalización</b> → <b>Colores</b>. Windows también quita el desenfoque con el
                 ahorro de batería y cuando la ventana no está en primer plano. En Linux depende del
                 escritorio: una aplicación no puede activarlo.
+              </p>
+            </details>
+            <details>
+              <summary>Claude o ChatGPT no ve tus notas</summary>
+              <p>
+                Cierra la app y vuelve a abrirla. Si has movido DBB desde entonces, haz clic otra
+                vez en el botón de esa app en <b>Ajustes</b> → <b>Asistente de IA</b>.
               </p>
             </details>
             <details>

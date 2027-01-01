@@ -49,6 +49,7 @@ Druk op <kbd>⌥ Spatie</kbd> (<kbd>Alt+Spatie</kbd> op Windows en Linux): er op
 
 - **Je notities blijven bij jou.** Ze staan op je computer, en DBB werkt zonder internet en zonder account.
 - **Een AI kan ze met je schrijven**, online of gewoon op je eigen computer. Je kunt typen, of praten. Dat is optioneel.
+- **Claude, ChatGPT en andere AI's kunnen erin zoeken**, als jij dat toestaat.
 - **Je computers kunnen dezelfde notities delen**, met een eigen server. Ook dat is optioneel.
 
 ## DBB in beeld
@@ -125,9 +126,11 @@ Elke versie is ondertekend: de app weigert een bestand dat niet door het project
 ### Vinden
 
 - **Direct zoeken** in titels, inhoud en tags, ongeacht accenten en hoofdletters. `#docker` toont alleen de notities met deze tag.
+- **Een zoekfunctie die vergeeft.** Een tikfout, een hele vraag of een half woord is genoeg: “ngnix” vindt Nginx, en “hoe leeg ik de dns” vindt “DNS-cache legen”. Alles gebeurt op je computer, zonder AI en gratis.
 - **Je laatste notities eerst.** Voordat je iets typt, toont de balk de notities die je het laatst hebt bekeken.
 - **Een balk die opent zoals je hem achterliet**: dezelfde zoekopdracht, dezelfde notitie geselecteerd.
 - **Favorieten.** De ster van een notitie voegt hem toe aan je favorieten, en de ster van de balk toont alleen je favorieten.
+- **Meerdere commando's in één notitie.** <kbd>Enter</kbd> kopieert het eerste, <kbd>⌘ 2</kbd> of <kbd>Ctrl+2</kbd> het tweede, enzovoort tot en met 9.
 - **Een knop “Terminal”** bij elk commando. Hij typt het commando in je terminal zonder het uit te voeren: je leest het na en drukt dan op <kbd>Enter</kbd>. Op de Mac is dat Terminal, of iTerm als die open is; op Windows PowerShell; op Linux opent de terminal en staat het commando klaar om te plakken.
 - **Handige kleuren**: het commando, de opties en de paden zijn goed te onderscheiden, en de fouten in een melding vallen op.
 
@@ -136,6 +139,9 @@ Elke versie is ondertekend: de app weigert een bestand dat niet door het project
 - **Drie types notities**, elk met een eigen sjabloon: probleem → oplossing, cursusnotitie en commando. In Instellingen → Notities wijzig je hun naam, kleur en sjabloon, en sleep je ze in een andere volgorde. Een nieuwe notitie begint met het eerste.
 - **Markdown met voorbeeld**: koppen, lijsten, vette tekst, codeblokken.
 - **Toegevoegde bestanden**, die DBB bronnen noemt: pdf, afbeeldingen, Word, PowerPoint of iets anders. Zet ze op de notitie neer, plak een schermafbeelding of klik op “Toevoegen”. Eén klik toont een voorbeeld: afbeeldingen, pdf's, tekstbestanden, Word- en PowerPoint-documenten. Een programma wordt nooit uitgevoerd, alleen getoond in zijn map.
+- **Een automatisch concept.** Valt je computer uit terwijl je schrijft, dan komt je notitie terug zoals je hem had achtergelaten.
+- **Een prullenmand.** Een verwijderde notitie blijft daar 30 dagen staan, met de bijgevoegde bestanden, in Instellingen → Notities.
+- **Export en import**, in Instellingen → Notities. De export zet al je notities in een ZIP-archief, met één Markdown-bestand per notitie en de bijgevoegde bestanden. De import leest het weer in, op deze computer of een andere, zonder dubbele notities te maken.
 
 ### Hulp van een AI
 
@@ -170,6 +176,25 @@ Zet het aan in Instellingen → AI-assistent → Dicteerfunctie. DBB downloadt e
 
 Als je computer je niet kan bijhouden, komt de hele tekst als je stopt met spreken. Je hebt een Mac met Apple-chip nodig, of een Intel- of AMD-processor met AVX2, dat de meeste sinds 2013 hebben. Het model is [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b) van NVIDIA, en de engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
+### Je notities openstellen voor andere AI's
+
+Claude, ChatGPT en andere AI-apps kunnen je notities doorzoeken, lezen en schrijven. Je vraagt ze “wat had ik genoteerd over het certificaat van de server?” of “maak een notitie van wat we net hebben opgelost”, met je gewone abonnement en zonder API-sleutel.
+
+Klik in Instellingen → AI-assistent, onder “Je notities in andere AI's”, op je app:
+
+| App | Wat je nog moet doen |
+| --- | --- |
+| Claude, de desktop-app | de installatie in Claude bevestigen |
+| ChatGPT, de desktop-app | afsluiten en opnieuw openen. Het wordt ook voor Codex toegevoegd |
+| LM Studio en VS Code | in de app bevestigen |
+| Een andere, zoals Cursor of Jan | in de MCP-instellingen ervan plakken wat DBB net heeft gekopieerd |
+
+Met Claude Code, op Mac: `claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp`.
+
+De app praat op je computer rechtstreeks met DBB, ook als DBB niet open is. Een online AI stuurt de gelezen notities daarna naar de aanbieder ervan, net als de rest van het gesprek. Een model in LM Studio verstuurt niets. Geen van hen kan een notitie verwijderen, en als een van hen een notitie wijzigt, blijft de vorige versie 30 dagen in de prullenmand.
+
+De web- en mobiele versies van deze AI's zien je notities niet: ze hebben geen toegang tot je computer.
+
 ### Aanpassen aan je smaak
 
 - **De sneltoets** wijzig je in Instellingen → Algemeen, of via het pictogram van DBB. Je kunt elke combinatie opnemen die je wilt.
@@ -196,8 +221,9 @@ Als je computer je niet kan bijhouden, komt de hele tekst als je stopt met sprek
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | een notitie kiezen |
 | <kbd>Enter</kbd> | het commando kopiëren, of de notitie openen als er geen in staat |
+| <kbd>⌘/Ctrl</kbd> + <kbd>2</kbd> t/m <kbd>9</kbd> | een ander commando van de notitie kopiëren: het tweede, het derde… |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | de notitie bewerken |
-| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nieuwe notitie |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nieuwe notitie, met wat je hebt getypt als titel als niets overeenkomt |
 | <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | de notitie aan je favorieten toevoegen, of eruit verwijderen |
 | <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | je favorieten tonen, of alle notities |
 | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | de instellingen openen |
@@ -213,7 +239,7 @@ Als je computer je niet kan bijhouden, komt de hele tekst als je stopt met sprek
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | het gesprek met de AI openen of sluiten |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | een bericht aan de AI dicteren, of stoppen met dicteren |
 | <kbd>Enter</kbd>, in het gesprek | het bericht versturen (<kbd>Shift</kbd> + <kbd>Enter</kbd> voor een nieuwe regel) |
-| <kbd>Esc</kbd> | stoppen met dicteren, dan het gesprek sluiten, dan de notitie |
+| <kbd>Esc</kbd> | het dicteren of de AI stoppen, dan het gesprek sluiten, dan de notitie |
 
 ## Je computers synchroniseren
 
@@ -226,7 +252,7 @@ De rest gaat vanzelf:
 
 - Wat je wijzigt, wordt binnen enkele seconden verstuurd. Wat van je andere computers komt, komt binnen bij het opstarten, bij het openen van de zoekbalk en elke 5 minuten.
 - Notities, favorieten en toegevoegde bestanden gaan mee, tot 30 MB per bestand. Je instellingen en de laatst bekeken notities blijven op elke computer.
-- Als een notitie op twee computers tegelijk verandert, wint de laatste wijziging.
+- Verandert een notitie tegelijk op twee computers, dan worden beide wijzigingen samengevoegd. Gaan ze over dezelfde regels, dan blijft de recentste staan en komt de andere in een aparte notitie, “(andere versie)”.
 - Zonder verbinding werkt DBB zoals altijd en haalt het later de achterstand in.
 
 Vergeet niet je server bij te werken: toegevoegde bestanden vragen versie 0.4.8, en favorieten 0.5.2.
@@ -250,6 +276,7 @@ Dit is alles wat DBB via internet verstuurt:
 | er wordt naar een update gezocht | niets uit je notities | GitHub |
 | je schrijft aan een online AI | de geopende notitie, je types notities, het gesprek en de bestanden die je toevoegt. Bij een nieuwe notitie ook fragmenten van de 5 meest verwante notities, om te zien of hij al bestaat | de AI die je hebt gekozen |
 | je zet de dicteerfunctie aan | niets uit je notities, en ook niet je stem: DBB downloadt zijn model, maar één keer | Hugging Face |
+| een AI die je hebt gekoppeld, leest je notities | niets vanuit DBB: de app van die AI verstuurt de notities die hij heeft gelezen | de aanbieder van die app |
 | je logt in op een DBB-server | je notities, je favorieten en je toegevoegde bestanden | je server |
 
 DBB verstuurt geen gebruiksstatistieken.
@@ -262,6 +289,7 @@ DBB verstuurt geen gebruiksstatistieken.
 - **De sneltoets reageert niet op Linux.** Met Wayland blokkeren sommige bureaubladomgevingen de sneltoetsen van apps. Maak in de instellingen van je bureaubladomgeving een sneltoets die `dbb` uitvoert: als de app al draait, opent dat de zoekbalk. `dbb --new` opent een nieuwe notitie, en `dbb --settings` de instellingen.
 - **Er is geen vervaging op Linux.** Die hoort bij de bureaubladomgeving (GNOME, KDE…): een app kan haar niet zelf aanzetten.
 - **De vervaging is niet te zien op Windows.** Controleer “Transparantie-effecten” in Instellingen → Persoonlijke instellingen → Kleuren. Windows zet het ook uit bij batterijbesparing en wanneer het venster niet op de voorgrond staat.
+- **Claude of ChatGPT ziet je notities niet.** Sluit de app af en open hem opnieuw. Heb je DBB sindsdien verplaatst, klik dan in Instellingen → AI-assistent nog eens op de knop van die app.
 - **Ollama antwoordt niet.** Controleer of het draait. Draait het op een andere computer in je netwerk, vul dan het adres in bij Instellingen → AI-assistent.
 
 ## Voor ontwikkelaars

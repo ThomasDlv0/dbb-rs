@@ -257,13 +257,14 @@
       event.stopPropagation();
       if (!stars.delete(entry)) stars.add(entry);
       star.classList.toggle("on", stars.has(entry));
+      item.classList.toggle("starred", stars.has(entry));
     });
 
     const kind = make("span", `kind kind-${entry.kind}`, KINDS[entry.kind][0]);
     const title = make("span", "result-title", entry.title);
     const item = make(
       "li",
-      "result",
+      stars.has(entry) ? "result starred" : "result",
       make("div", "result-top", kind, title, star),
       snippet(entry, input.value),
     );

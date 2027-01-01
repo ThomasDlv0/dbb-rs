@@ -49,6 +49,7 @@ Drück <kbd>⌥ Leertaste</kbd> (<kbd>Alt+Leertaste</kbd> unter Windows und Linu
 
 - **Deine Notizen bleiben bei dir.** Sie liegen auf deinem Computer, und DBB funktioniert ohne Internet und ohne Konto.
 - **Eine KI kann sie mit dir schreiben**, online oder direkt auf deinem Computer. Du kannst ihr schreiben oder mit ihr sprechen. Das ist optional.
+- **Claude, ChatGPT und andere KIs können sie durchsuchen**, wenn du es ihnen erlaubst.
 - **Deine Computer können dieselben Notizen haben**, mit einem eigenen Server. Auch das ist optional.
 
 ## DBB in Bildern
@@ -125,9 +126,11 @@ Jede Version ist signiert: Die App lehnt eine Datei ab, die nicht vom Projekt ve
 ### Finden
 
 - **Sofortige Suche** in Titeln, Inhalten und Tags, egal ob mit Akzenten oder großgeschrieben. `#docker` zeigt nur die Notizen mit diesem Tag.
+- **Eine Suche, die verzeiht.** Ein Tippfehler, eine ganze Frage oder ein halbes Wort genügen: „ngnix“ findet Nginx, und „wie leere ich den dns cache“ findet „DNS-Cache leeren“. Alles passiert auf deinem Computer, ohne KI und kostenlos.
 - **Deine letzten Notizen zuerst.** Bevor du etwas tippst, zeigt die Leiste die, die du zuletzt angesehen hast.
 - **Eine Leiste, die sich so öffnet, wie du sie verlassen hast**: dieselbe Suche, dieselbe Notiz.
 - **Favoriten.** Der Stern einer Notiz nimmt sie in deine Favoriten auf, und der Stern der Leiste zeigt nur deine Favoriten.
+- **Mehrere Befehle in einer Notiz.** <kbd>Eingabe</kbd> kopiert den ersten, <kbd>⌘ 2</kbd> oder <kbd>Strg+2</kbd> den zweiten, und so weiter bis 9.
 - **Eine Schaltfläche „Terminal“** an jedem Befehl. Sie schreibt den Befehl in dein Terminal, ohne ihn auszuführen: Du liest ihn noch einmal und drückst dann <kbd>Eingabe</kbd>. Auf dem Mac ist das Terminal, oder iTerm, wenn es offen ist; unter Windows PowerShell; unter Linux öffnet sich das Terminal, und der Befehl ist bereit zum Einfügen.
 - **Nützliche Farben**: Der Befehl, seine Optionen und seine Pfade heben sich ab, und Fehler in einer Meldung fallen auf.
 
@@ -136,6 +139,9 @@ Jede Version ist signiert: Die App lehnt eine Datei ab, die nicht vom Projekt ve
 - **Drei Arten von Notizen**, jede mit ihrer Vorlage: Problem → Lösung, Kursnotiz und Befehl. Unter Einstellungen → Notizen änderst du ihren Namen, ihre Farbe und ihre Vorlage und ziehst sie in eine andere Reihenfolge. Eine neue Notiz beginnt mit der ersten.
 - **Markdown mit Vorschau**: Überschriften, Listen, fetter Text, Codeblöcke.
 - **Angehängte Dateien**, die DBB Quellen nennt: PDF, Bilder, Word, PowerPoint oder alles andere. Leg sie auf der Notiz ab, füge ein Bildschirmfoto ein oder klick auf „Anhängen“. Ein Klick zeigt ihre Vorschau: Bilder, PDFs, Textdateien, Word- und PowerPoint-Dokumente. Ein Programm wird nie ausgeführt, nur in seinem Ordner gezeigt.
+- **Ein automatischer Entwurf.** Wenn dein Computer ausgeht, während du schreibst, kommt deine Notiz genau so zurück, wie sie war.
+- **Ein Papierkorb.** Eine gelöschte Notiz bleibt dort 30 Tage, mit ihren angehängten Dateien, unter Einstellungen → Notizen.
+- **Export und Import**, unter Einstellungen → Notizen. Der Export legt alle deine Notizen in einem ZIP-Archiv ab, mit einer Markdown-Datei pro Notiz und ihren angehängten Dateien. Der Import liest es wieder ein, auf diesem Computer oder einem anderen, ohne Notizen zu verdoppeln.
 
 ### Hilfe von einer KI
 
@@ -170,6 +176,25 @@ Schalte es unter Einstellungen → KI-Assistent → Diktierfunktion ein. DBB lä
 
 Wenn dein Computer nicht mitkommt, erscheint der ganze Text, sobald du aufhörst zu sprechen. Du brauchst einen Mac mit Apple-Chip oder einen Intel- oder AMD-Prozessor mit AVX2, das die meisten seit 2013 haben. Das Modell ist [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b) von NVIDIA, die Engine [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
+### Deine Notizen für andere KIs öffnen
+
+Claude, ChatGPT und andere KI-Apps können deine Notizen durchsuchen, lesen und schreiben. Du fragst sie „Was habe ich mir zum Zertifikat des Servers notiert?“ oder sagst „Mach eine Notiz aus dem, was wir gerade behoben haben“, mit deinem gewohnten Abo und ohne API-Schlüssel.
+
+Klick in Einstellungen → KI-Assistent unter „Deine Notizen in anderen KIs“ auf deine App:
+
+| App | Was noch zu tun ist |
+| --- | --- |
+| Claude, die Desktop-App | die Installation in Claude bestätigen |
+| ChatGPT, die Desktop-App | beenden und wieder öffnen. Für Codex wird es ebenfalls hinzugefügt |
+| LM Studio und VS Code | in der App bestätigen |
+| Eine andere, wie Cursor oder Jan | in ihre MCP-Einstellungen einfügen, was DBB gerade kopiert hat |
+
+Mit Claude Code, auf dem Mac: `claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp`.
+
+Die App spricht auf deinem Computer direkt mit DBB, auch wenn DBB nicht geöffnet ist. Eine Online-KI sendet danach die gelesenen Notizen an ihren Anbieter, wie den Rest der Unterhaltung. Ein Modell in LM Studio sendet nichts. Keine von ihnen kann eine Notiz löschen, und wenn eine davon eine Notiz ändert, bleibt die vorherige Version 30 Tage im Papierkorb.
+
+Die Web- und Handyversionen dieser KIs sehen deine Notizen nicht: Sie haben keinen Zugriff auf deinen Computer.
+
 ### An deinen Geschmack anpassen
 
 - **Das Tastenkürzel** änderst du unter Einstellungen → Allgemein oder über das Symbol von DBB. Du kannst jede Kombination aufnehmen, die du möchtest.
@@ -196,8 +221,9 @@ Wenn dein Computer nicht mitkommt, erscheint der ganze Text, sobald du aufhörst
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | eine Notiz auswählen |
 | <kbd>Eingabe</kbd> | den Befehl kopieren, oder die Notiz öffnen, wenn sie keinen hat |
+| <kbd>⌘/Strg</kbd> + <kbd>2</kbd> bis <kbd>9</kbd> | einen anderen Befehl der Notiz kopieren: den zweiten, den dritten… |
 | <kbd>⌘/Strg</kbd> + <kbd>Eingabe</kbd> | die Notiz bearbeiten |
-| <kbd>⌘/Strg</kbd> + <kbd>N</kbd> | neue Notiz |
+| <kbd>⌘/Strg</kbd> + <kbd>N</kbd> | neue Notiz, mit dem Getippten als Titel, wenn nichts dazu passt |
 | <kbd>⌘/Strg</kbd> + <kbd>D</kbd> | die Notiz zu den Favoriten hinzufügen oder daraus entfernen |
 | <kbd>⌘/Strg</kbd> + <kbd>F</kbd> | deine Favoriten oder alle Notizen zeigen |
 | <kbd>⌘/Strg</kbd> + <kbd>,</kbd> | die Einstellungen öffnen |
@@ -213,7 +239,7 @@ Wenn dein Computer nicht mitkommt, erscheint der ganze Text, sobald du aufhörst
 | <kbd>⌘/Strg</kbd> + <kbd>J</kbd> | die Unterhaltung mit der KI öffnen oder schließen |
 | <kbd>⌘/Strg</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | eine Nachricht an die KI diktieren, oder das Diktat beenden |
 | <kbd>Eingabe</kbd>, in der Unterhaltung | die Nachricht senden (<kbd>Umschalt</kbd> + <kbd>Eingabe</kbd> für eine neue Zeile) |
-| <kbd>Esc</kbd> | das Diktat beenden, dann die Unterhaltung schließen, dann die Notiz |
+| <kbd>Esc</kbd> | das Diktat oder die KI beenden, dann die Unterhaltung schließen, dann die Notiz |
 
 ## Deine Computer synchronisieren
 
@@ -226,7 +252,7 @@ Der Rest geht von allein:
 
 - Was du änderst, wird in Sekunden gesendet. Was von deinen anderen Computern kommt, trifft beim Start ein, beim Öffnen der Suchleiste und alle 5 Minuten.
 - Notizen, Favoriten und angehängte Dateien kommen mit, bis zu 30 MB pro Datei. Deine Einstellungen und die zuletzt angesehenen Notizen bleiben auf jedem Computer.
-- Wenn sich eine Notiz auf zwei Computern gleichzeitig ändert, gilt die neueste Änderung.
+- Wenn sich eine Notiz auf zwei Computern gleichzeitig ändert, werden beide Änderungen zusammengeführt. Betreffen sie dieselben Zeilen, bleibt die neueste, und die andere landet in einer eigenen Notiz, „(andere Version)“.
 - Ohne Verbindung funktioniert DBB wie gewohnt und holt später auf.
 
 Denk daran, deinen Server aktuell zu halten: Angehängte Dateien brauchen Version 0.4.8, Favoriten 0.5.2.
@@ -250,6 +276,7 @@ Das ist alles, was DBB über das Internet sendet:
 | es sucht nach einem Update | nichts aus deinen Notizen | GitHub |
 | du schreibst einer Online-KI | die geöffnete Notiz, deine Arten von Notizen, die Unterhaltung und die Dateien, die du anhängst. Bei einer neuen Notiz auch Auszüge aus den 5 ähnlichsten Notizen, um zu sehen, ob es sie schon gibt | die KI deiner Wahl |
 | du schaltest die Diktierfunktion ein | nichts aus deinen Notizen und auch nicht deine Stimme: DBB lädt sein Modell herunter, nur ein einziges Mal | Hugging Face |
+| eine verbundene KI liest deine Notizen | von DBB aus nichts: Die App dieser KI sendet die Notizen, die sie gelesen hat | der Anbieter dieser App |
 | du meldest dich bei einem DBB-Server an | deine Notizen, deine Favoriten und deine angehängten Dateien | dein Server |
 
 DBB sendet keine Nutzungsstatistiken.
@@ -262,6 +289,7 @@ DBB sendet keine Nutzungsstatistiken.
 - **Das Tastenkürzel reagiert unter Linux nicht.** Mit Wayland blockieren manche Desktops die Tastenkürzel von Programmen. Leg in den Einstellungen deines Desktops ein Tastenkürzel an, das `dbb` startet: Wenn die App schon läuft, öffnet es die Suchleiste. `dbb --new` öffnet eine neue Notiz und `dbb --settings` die Einstellungen.
 - **Unter Linux gibt es keine Unschärfe.** Sie ist Sache des Desktops (GNOME, KDE…), ein Programm kann sie nicht selbst einschalten.
 - **Unter Windows ist die Unschärfe nicht zu sehen.** Prüf „Transparenzeffekte“ unter Einstellungen → Personalisierung → Farben. Windows schaltet sie auch im Stromsparmodus ab und wenn das Fenster nicht im Vordergrund ist.
+- **Claude oder ChatGPT sieht deine Notizen nicht.** Beende die App und öffne sie wieder. Wenn du DBB seitdem verschoben hast, klick unter Einstellungen → KI-Assistent noch einmal auf die Schaltfläche dieser App.
 - **Ollama antwortet nicht.** Prüf, ob es läuft. Wenn es auf einem anderen Computer in deinem Netzwerk läuft, gib dessen Adresse unter Einstellungen → KI-Assistent an.
 
 ## Für Entwickler

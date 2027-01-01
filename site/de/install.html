@@ -146,6 +146,7 @@
           <a href="#settings">DBB einrichten</a>
           <a href="#ai">Eine KI verbinden</a>
           <a href="#dictation">Deine Nachrichten diktieren</a>
+          <a href="#other-ais">Deine Notizen in anderen KIs nutzen</a>
           <a href="#shortcuts">Tastenkürzel</a>
           <p>Im Alltag</p>
           <a href="#updates">Aktualisieren</a>
@@ -178,8 +179,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
-                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_universal.dmg"
+                    >DBB_1.1.0_universal.dmg · 19&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -190,8 +191,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
-                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_x64-setup.exe"
+                    >DBB_1.1.0_x64-setup.exe · 7,2&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -202,8 +203,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
-                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.AppImage"
+                    >DBB_1.1.0_amd64.AppImage · 89&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -216,8 +217,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
-                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.deb"
+                    >DBB_1.1.0_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -325,7 +326,7 @@
               </button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.1.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -350,7 +351,7 @@ chmod +x ~/Applications/DBB.AppImage
               </button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.1.0_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB erscheint in deinen Programmen, und der Befehl <code>dbb</code> startet es. Mit
@@ -565,6 +566,82 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
           </p>
         </section>
 
+        <section id="other-ais">
+          <h2>Deine Notizen in anderen KIs nutzen</h2>
+          <p>
+            Claude, ChatGPT und andere KI-Apps können deine Notizen durchsuchen, lesen und
+            schreiben, mit deinem gewohnten Abo und ohne API-Schlüssel. Klick im Bereich
+            <b>KI-Assistent</b> unter <b>Deine Notizen in anderen KIs</b> auf deine App.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">App</th>
+                <th scope="col">Was noch zu tun ist</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Claude, die Desktop-App</th>
+                <td data-label="Was noch zu tun ist">Die Installation in Claude bestätigen</td>
+              </tr>
+              <tr>
+                <th scope="row">ChatGPT, die Desktop-App</th>
+                <td data-label="Was noch zu tun ist">
+                  Beenden und wieder öffnen. Für Codex wird es ebenfalls hinzugefügt
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">LM Studio und VS Code</th>
+                <td data-label="Was noch zu tun ist">In der App bestätigen</td>
+              </tr>
+              <tr>
+                <th scope="row">Eine andere, wie Cursor oder Jan</th>
+                <td data-label="Was noch zu tun ist">
+                  In ihre MCP-Einstellungen einfügen, was DBB gerade kopiert hat
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Frag dann zum Beispiel: „Was habe ich mir zum Zertifikat des Servers notiert?“ oder sag:
+            „Mach eine Notiz aus dem, was wir gerade behoben haben.“
+          </p>
+
+          <h3>Mit Claude Code</h3>
+          <div class="code-block">
+            <div class="code-head">
+              Im Terminal, auf dem Mac <button type="button" class="copy-button" data-copy>
+                Kopieren
+              </button>
+            </div>
+            <pre tabindex="0"><code>claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp</code></pre>
+          </div>
+          <p>
+            Ersetze unter Windows und Linux die Adresse von DBB durch die, die dir <b>Für eine
+            andere App kopieren</b> gibt.
+          </p>
+
+          <dl class="terms">
+            <dt>Was übers Internet geht</dt>
+            <dd>
+              Die App spricht auf deinem Computer direkt mit DBB, auch wenn DBB nicht geöffnet ist.
+              Eine Online-KI sendet danach die gelesenen Notizen an ihren Anbieter, wie den Rest der
+              Unterhaltung. Ein Modell in LM Studio sendet nichts.
+            </dd>
+            <dt>Was sie nicht können</dt>
+            <dd>
+              Eine Notiz löschen. Und wenn eine von ihnen eine Notiz ändert, bleibt die vorherige
+              Version 30 Tage im Papierkorb.
+            </dd>
+            <dt>Im Web und auf dem Handy</dt>
+            <dd>
+              Dort sehen diese KIs deine Notizen nicht: Sie haben keinen Zugriff auf deinen
+              Computer.
+            </dd>
+          </dl>
+        </section>
+
         <section id="shortcuts">
           <h2>Tastenkürzel</h2>
           <p><kbd>⌘</kbd> auf dem Mac, <kbd>Strg</kbd> unter Windows und Linux.</p>
@@ -586,12 +663,16 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <td>den Befehl kopieren, oder die Notiz öffnen, wenn sie keinen hat</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Strg</kbd> <kbd>2</kbd></td>
+                <td>den zweiten Befehl der Notiz kopieren, und so weiter bis 9</td>
+              </tr>
+              <tr>
                 <td><kbd>⌘/Strg</kbd> <kbd>Eingabe</kbd></td>
                 <td>die Notiz bearbeiten</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Strg</kbd> <kbd>N</kbd></td>
-                <td>neue Notiz</td>
+                <td>neue Notiz, mit dem Getippten als Titel, wenn nichts dazu passt</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Strg</kbd> <kbd>D</kbd></td>
@@ -642,7 +723,9 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
               </tr>
               <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>das Diktat beenden, dann die Unterhaltung schließen, dann die Notiz</td>
+                <td>
+                  das Diktat oder die KI beenden, dann die Unterhaltung schließen, dann die Notiz
+                </td>
               </tr>
             </tbody>
           </table>
@@ -669,47 +752,34 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
         <section id="back-up">
           <h2>Deine Notizen sichern</h2>
           <p>
-            Sie liegen in einem einzigen Ordner, zusammen mit den angehängten Dateien. Im Menü des
-            Symbols öffnet ihn <b>Datenbank der Notizen anzeigen</b>. Um eine Kopie zu machen, wähle
-            im selben Menü <b>DBB beenden</b> und kopiere dann den Ordner.
+            Unter <b>Einstellungen</b> → <b>Notizen</b> legt <b>Meine Notizen exportieren…</b> alle
+            in einer einzigen Datei ab, mit ihren angehängten Dateien. Bewahr sie woanders auf als
+            auf diesem Computer.
           </p>
-          <div class="code-block">
-            <div class="code-head">
-              Mac, im Terminal
-              <button type="button" class="copy-button" data-copy>Kopieren</button>
-            </div>
-            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Windows, in PowerShell
-              <button type="button" class="copy-button" data-copy>Kopieren</button>
-            </div>
-            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Linux, in einem Terminal
-              <button type="button" class="copy-button" data-copy>Kopieren</button>
-            </div>
-            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
-          </div>
+          <p>
+            Um sie zurückzuholen, klick dort auf <b>Importieren…</b> und wähl diese Datei. Notizen,
+            die schon da sind, werden nicht verdoppelt, und die, die du seitdem geändert hast,
+            bleiben, wie sie sind.
+          </p>
+          <p>
+            Um auch deine Einstellungen zu behalten, beende DBB und kopier seinen Ordner:
+            <b>Datenbank der Notizen anzeigen</b> im Menü des Symbols öffnet ihn.
+          </p>
           <p class="callout">
-            <b>Dieser Ordner ist nicht verschlüsselt.</b> Schreib keine Passwörter oder
+            <b>Keine der beiden Kopien ist verschlüsselt.</b> Schreib keine Passwörter oder
             API-Schlüssel in deine Notizen, und bewahr die Kopie an einem sicheren Ort auf.
           </p>
 
           <h3>Auf einen anderen Computer umziehen</h3>
           <ol class="walk">
-            <li>Installiere DBB auf dem neuen Computer, öffne es einmal und beende es dann.</li>
             <li>
-              Ersetze seinen Ordner durch deine Kopie, am selben Ort und mit demselben Namen,
-              <code>io.github.thomasdlv0.dbb</code>.
+              Exportier deine Notizen auf dem alten Computer und kopier die Datei dann auf den
+              neuen, zum Beispiel mit einem USB-Stick.
             </li>
+            <li>Installier DBB auf dem neuen Computer und importier dann diese Datei.</li>
             <li>
-              Öffne DBB wieder: Deine Notizen sind da. Deine API-Schlüssel kommen nicht mit, sie
-              lagen im Schlüsselbund des alten Computers: Füge sie unter <b>KI-Assistent</b> wieder
-              hinzu.
+              Deine Einstellungen und deine API-Schlüssel ziehen nicht mit um: Leg sie unter
+              <b>Einstellungen</b> neu fest.
             </li>
           </ol>
           <p>
@@ -805,6 +875,14 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <b>Personalisierung</b> → <b>Farben</b> ein. Windows schaltet die Unschärfe auch im
                 Stromsparmodus aus und wenn das Fenster nicht im Vordergrund ist. Unter Linux ist
                 sie Sache des Desktops: Ein Programm kann sie nicht einschalten.
+              </p>
+            </details>
+            <details>
+              <summary>Claude oder ChatGPT sieht deine Notizen nicht</summary>
+              <p>
+                Beende die App und öffne sie wieder. Wenn du DBB seitdem verschoben hast, klick
+                unter <b>Einstellungen</b> → <b>KI-Assistent</b> noch einmal auf die Schaltfläche
+                dieser App.
               </p>
             </details>
             <details>

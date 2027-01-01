@@ -144,6 +144,7 @@
           <a href="#settings">DBB instellen</a>
           <a href="#ai">Een AI koppelen</a>
           <a href="#dictation">Je berichten dicteren</a>
+          <a href="#other-ais">Je notities in andere AI’s gebruiken</a>
           <a href="#shortcuts">Sneltoetsen</a>
           <p>Dagelijks gebruik</p>
           <a href="#updates">Bijwerken</a>
@@ -177,8 +178,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
-                    >DBB_1.0.3_universal.dmg · 18&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_universal.dmg"
+                    >DBB_1.1.0_universal.dmg · 19&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -189,8 +190,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
-                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_x64-setup.exe"
+                    >DBB_1.1.0_x64-setup.exe · 7,2&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -203,8 +204,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
-                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.AppImage"
+                    >DBB_1.1.0_amd64.AppImage · 89&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -217,8 +218,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
-                    >DBB_1.0.3_amd64.deb · 11&nbsp;MB</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.deb"
+                    >DBB_1.1.0_amd64.deb · 11&nbsp;MB</a
                   >
                 </td>
               </tr>
@@ -322,7 +323,7 @@
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.1.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -343,7 +344,7 @@ chmod +x ~/Applications/DBB.AppImage
               In een terminal <button type="button" class="copy-button" data-copy>Kopiëren</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.1.0_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB verschijnt bij je toepassingen, en het commando <code>dbb</code> start het. Met dit
@@ -547,6 +548,79 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
           </p>
         </section>
 
+        <section id="other-ais">
+          <h2>Je notities in andere AI’s gebruiken</h2>
+          <p>
+            Claude, ChatGPT en andere AI-apps kunnen je notities doorzoeken, lezen en schrijven, met
+            je gewone abonnement en zonder API-sleutel. Klik in het tabblad <b>AI-assistent</b>,
+            onder <b>Je notities in andere AI’s</b>, op je app.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">App</th>
+                <th scope="col">Wat je nog moet doen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Claude, de desktop-app</th>
+                <td data-label="Wat je nog moet doen">De installatie in Claude bevestigen</td>
+              </tr>
+              <tr>
+                <th scope="row">ChatGPT, de desktop-app</th>
+                <td data-label="Wat je nog moet doen">
+                  Afsluiten en opnieuw openen. Het wordt ook voor Codex toegevoegd
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">LM Studio en VS Code</th>
+                <td data-label="Wat je nog moet doen">In de app bevestigen</td>
+              </tr>
+              <tr>
+                <th scope="row">Een andere, zoals Cursor of Jan</th>
+                <td data-label="Wat je nog moet doen">
+                  In de MCP-instellingen ervan plakken wat DBB net heeft gekopieerd
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Vraag daarna bijvoorbeeld: “Wat had ik genoteerd over het certificaat van de server?” of
+            “Maak een notitie van wat we net hebben opgelost.”
+          </p>
+
+          <h3>Met Claude Code</h3>
+          <div class="code-block">
+            <div class="code-head">
+              In Terminal, op Mac <button type="button" class="copy-button" data-copy>
+                Kopiëren
+              </button>
+            </div>
+            <pre tabindex="0"><code>claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp</code></pre>
+          </div>
+          <p>
+            Vervang op Windows en Linux het adres van DBB door het adres dat <b>Kopiëren voor een
+            andere app</b> je geeft.
+          </p>
+
+          <dl class="terms">
+            <dt>Wat er over internet gaat</dt>
+            <dd>
+              De app praat op je computer rechtstreeks met DBB, ook als DBB niet open is. Een online
+              AI stuurt de gelezen notities daarna naar de aanbieder ervan, net als de rest van het
+              gesprek. Een model in LM Studio verstuurt niets.
+            </dd>
+            <dt>Wat ze niet kunnen</dt>
+            <dd>
+              Een notitie verwijderen. En als een van hen een notitie wijzigt, blijft de vorige
+              versie 30 dagen in de prullenmand.
+            </dd>
+            <dt>Op het web en op je telefoon</dt>
+            <dd>Daar zien deze AI’s je notities niet: ze hebben geen toegang tot je computer.</dd>
+          </dl>
+        </section>
+
         <section id="shortcuts">
           <h2>Sneltoetsen</h2>
           <p><kbd>⌘</kbd> op de Mac, <kbd>Ctrl</kbd> op Windows en Linux.</p>
@@ -568,12 +642,16 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <td>het commando kopiëren, of de notitie openen als er geen in staat</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>2</kbd></td>
+                <td>het tweede commando van de notitie kopiëren, enzovoort tot en met 9</td>
+              </tr>
+              <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></td>
                 <td>de notitie bewerken</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>N</kbd></td>
-                <td>nieuwe notitie</td>
+                <td>nieuwe notitie, met wat je hebt getypt als titel als niets overeenkomt</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>D</kbd></td>
@@ -624,7 +702,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
               </tr>
               <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>stoppen met dicteren, dan het gesprek sluiten, dan de notitie</td>
+                <td>het dicteren of de AI stoppen, dan het gesprek sluiten, dan de notitie</td>
               </tr>
             </tbody>
           </table>
@@ -652,46 +730,34 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
         <section id="back-up">
           <h2>Een back-up van je notities</h2>
           <p>
-            Ze staan in één map, met hun toegevoegde bestanden. In het menu van het pictogram opent
-            <b>Toon de database met notities</b> die map. Om een kopie te bewaren, kies je <b>Stop
-            DBB</b> in hetzelfde menu en kopieer je de map.
+            In <b>Instellingen</b> → <b>Notities</b> zet <b>Mijn notities exporteren…</b> ze
+            allemaal in één bestand, met de bijgevoegde bestanden. Bewaar het ergens anders dan op
+            deze computer.
           </p>
-          <div class="code-block">
-            <div class="code-head">
-              Mac, in Terminal
-              <button type="button" class="copy-button" data-copy>Kopiëren</button>
-            </div>
-            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Windows, in PowerShell
-              <button type="button" class="copy-button" data-copy>Kopiëren</button>
-            </div>
-            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Linux, in een terminal
-              <button type="button" class="copy-button" data-copy>Kopiëren</button>
-            </div>
-            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
-          </div>
+          <p>
+            Om ze terug te halen, klik je op dezelfde plek op <b>Importeren…</b> en kies je dit
+            bestand. Notities die er al zijn, worden niet gedupliceerd, en de notities die je
+            sindsdien hebt gewijzigd, blijven zoals ze zijn.
+          </p>
+          <p>
+            Wil je ook je instellingen bewaren, sluit DBB dan af en kopieer de map: <b>Toon de
+            database met notities</b>, in het menu van het pictogram, opent hem.
+          </p>
           <p class="callout">
-            <b>Deze map is niet versleuteld.</b> Zet geen wachtwoorden of API-sleutels in je
-            notities, en bewaar de kopie op een veilige plek.
+            <b>Geen van beide kopieën is versleuteld.</b> Zet geen wachtwoorden of API-sleutels in
+            je notities, en bewaar de kopie op een veilige plek.
           </p>
 
           <h3>Verhuizen naar een andere computer</h3>
           <ol class="walk">
-            <li>Installeer DBB op de nieuwe computer, open het één keer en sluit het af.</li>
             <li>
-              Vervang de map door je kopie, op dezelfde plek en met dezelfde naam,
-              <code>io.github.thomasdlv0.dbb</code>.
+              Exporteer je notities op de oude computer en kopieer het bestand daarna naar de
+              nieuwe, bijvoorbeeld met een USB-stick.
             </li>
+            <li>Installeer DBB op de nieuwe computer en importeer daarna dit bestand.</li>
             <li>
-              Open DBB opnieuw: je notities staan er. Je API-sleutels gaan niet mee, die stonden in
-              de sleutelhanger van de oude computer: voeg ze opnieuw toe in <b>AI-assistent</b>.
+              Je instellingen en je API-sleutels verhuizen niet mee: stel ze opnieuw in bij
+              <b>Instellingen</b>.
             </li>
           </ol>
           <p>
@@ -783,6 +849,13 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 instellingen</b> → <b>Kleuren</b>. Windows zet de vervaging ook uit bij
                 batterijbesparing en wanneer het venster niet op de voorgrond staat. Op Linux hoort
                 ze bij de bureaubladomgeving: een app kan haar niet aanzetten.
+              </p>
+            </details>
+            <details>
+              <summary>Claude of ChatGPT ziet je notities niet</summary>
+              <p>
+                Sluit de app af en open hem opnieuw. Heb je DBB sindsdien verplaatst, klik dan in
+                <b>Instellingen</b> → <b>AI-assistent</b> nog eens op de knop van die app.
               </p>
             </details>
             <details>

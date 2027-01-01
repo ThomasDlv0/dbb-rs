@@ -137,6 +137,7 @@
           <a href="#settings">Настроить DBB</a>
           <a href="#ai">Подключить ИИ</a>
           <a href="#dictation">Диктовать сообщения</a>
+          <a href="#other-ais">Использовать заметки в других ИИ</a>
           <a href="#shortcuts">Сочетания клавиш</a>
           <p>Каждый день</p>
           <a href="#updates">Обновить</a>
@@ -169,8 +170,8 @@
                   <a
                     data-asset=".dmg"
                     data-file=".dmg"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_universal.dmg"
-                    >DBB_1.0.3_universal.dmg · 18&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_universal.dmg"
+                    >DBB_1.1.0_universal.dmg · 19&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -181,8 +182,8 @@
                   <a
                     data-asset="-setup.exe"
                     data-file="-setup.exe"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_x64-setup.exe"
-                    >DBB_1.0.3_x64-setup.exe · 6,8&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_x64-setup.exe"
+                    >DBB_1.1.0_x64-setup.exe · 7,2&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -193,8 +194,8 @@
                   <a
                     data-asset=".AppImage"
                     data-file=".AppImage"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.AppImage"
-                    >DBB_1.0.3_amd64.AppImage · 88&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.AppImage"
+                    >DBB_1.1.0_amd64.AppImage · 89&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -207,8 +208,8 @@
                   <a
                     data-asset=".deb"
                     data-file=".deb"
-                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.0.3/DBB_1.0.3_amd64.deb"
-                    >DBB_1.0.3_amd64.deb · 11&nbsp;МБ</a
+                    href="https://github.com/ThomasDlv0/dbb-rs/releases/download/v1.1.0/DBB_1.1.0_amd64.deb"
+                    >DBB_1.1.0_amd64.deb · 11&nbsp;МБ</a
                   >
                 </td>
               </tr>
@@ -309,7 +310,7 @@
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>mkdir -p ~/Applications
-mv ~/Downloads/<span data-filename=".AppImage">DBB_1.0.3_amd64.AppImage</span> ~/Applications/DBB.AppImage
+mv ~/Downloads/<span data-filename=".AppImage">DBB_1.1.0_amd64.AppImage</span> ~/Applications/DBB.AppImage
 chmod +x ~/Applications/DBB.AppImage
 ~/Applications/DBB.AppImage</code></pre>
           </div>
@@ -332,7 +333,7 @@ chmod +x ~/Applications/DBB.AppImage
               В терминале <button type="button" class="copy-button" data-copy>Копировать</button>
             </div>
             <pre tabindex="0"><code>cd ~/Downloads
-sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code></pre>
+sudo apt install ./<span data-filename=".deb">DBB_1.1.0_amd64.deb</span></code></pre>
           </div>
           <p>
             DBB появляется среди приложений, а команда <code>dbb</code> запускает его. С этим
@@ -532,6 +533,79 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
           </p>
         </section>
 
+        <section id="other-ais">
+          <h2>Использовать заметки в других ИИ</h2>
+          <p>
+            Claude, ChatGPT и другие приложения с ИИ могут искать, читать и писать ваши заметки по
+            вашей обычной подписке и без ключа API. В разделе <b>ИИ-помощник</b>, под заголовком
+            <b>Ваши заметки в других ИИ</b>, нажмите на своё приложение.
+          </p>
+          <table class="stacked">
+            <thead>
+              <tr>
+                <th scope="col">Приложение</th>
+                <th scope="col">Что осталось сделать</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Claude, приложение для компьютера</th>
+                <td data-label="Что осталось сделать">Подтвердить установку в Claude</td>
+              </tr>
+              <tr>
+                <th scope="row">ChatGPT, приложение для компьютера</th>
+                <td data-label="Что осталось сделать">
+                  Закрыть его и открыть снова. В Codex это тоже добавляется
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">LM Studio и VS Code</th>
+                <td data-label="Что осталось сделать">Подтвердить в приложении</td>
+              </tr>
+              <tr>
+                <th scope="row">Другое, например Cursor или Jan</th>
+                <td data-label="Что осталось сделать">
+                  Вставить в его настройки MCP то, что DBB только что скопировал
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Затем спросите, например: «Что у меня записано про сертификат сервера?» или попросите:
+            «Сделай заметку о том, что мы только что исправили».
+          </p>
+
+          <h3>С Claude Code</h3>
+          <div class="code-block">
+            <div class="code-head">
+              В Терминале, на Mac <button type="button" class="copy-button" data-copy>
+                Копировать
+              </button>
+            </div>
+            <pre tabindex="0"><code>claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp</code></pre>
+          </div>
+          <p>
+            В Windows и Linux замените адрес DBB на тот, который даёт <b>Скопировать для другого
+            приложения</b>.
+          </p>
+
+          <dl class="terms">
+            <dt>Что уходит в интернет</dt>
+            <dd>
+              Приложение общается с DBB прямо на вашем компьютере, даже если DBB не открыт. Затем
+              онлайн-ИИ отправляет прочитанные заметки своему провайдеру, как и весь остальной
+              разговор. Модель в LM Studio ничего не отправляет.
+            </dd>
+            <dt>Чего они не могут</dt>
+            <dd>
+              Удалить заметку. А когда один из них меняет заметку, предыдущая версия хранится в
+              корзине 30 дней.
+            </dd>
+            <dt>В браузере и на телефоне</dt>
+            <dd>Там эти ИИ не видят ваших заметок: у них нет доступа к вашему компьютеру.</dd>
+          </dl>
+        </section>
+
         <section id="shortcuts">
           <h2>Сочетания клавиш</h2>
           <p><kbd>⌘</kbd> на Mac, <kbd>Ctrl</kbd> в Windows и Linux.</p>
@@ -553,12 +627,18 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <td>скопировать команду или открыть заметку, если команды в ней нет</td>
               </tr>
               <tr>
+                <td><kbd>⌘/Ctrl</kbd> <kbd>2</kbd></td>
+                <td>скопировать вторую команду заметки, и так далее до 9</td>
+              </tr>
+              <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></td>
                 <td>изменить заметку</td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>N</kbd></td>
-                <td>новая заметка</td>
+                <td>
+                  новая заметка, а её заголовком станет введённый текст, если ничего не нашлось
+                </td>
               </tr>
               <tr>
                 <td><kbd>⌘/Ctrl</kbd> <kbd>D</kbd></td>
@@ -609,7 +689,7 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
               </tr>
               <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>закончить диктовку, затем закрыть беседу, затем заметку</td>
+                <td>закончить диктовку или остановить ИИ, затем закрыть беседу, затем заметку</td>
               </tr>
             </tbody>
           </table>
@@ -634,46 +714,32 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
         <section id="back-up">
           <h2>Сделать копию заметок</h2>
           <p>
-            Они лежат в одной папке вместе с прикреплёнными файлами. В меню значка её открывает
-            пункт <b>Показать базу заметок</b>. Чтобы сделать копию, выберите в том же меню
-            <b>Завершить DBB</b>, затем скопируйте папку.
+            В разделе <b>Настройки</b> → <b>Заметки</b> кнопка <b>Экспортировать мои заметки…</b>
+            сохраняет их все в один файл вместе с прикреплёнными файлами. Храните его не только на
+            этом компьютере.
           </p>
-          <div class="code-block">
-            <div class="code-head">
-              Mac, в Терминале
-              <button type="button" class="copy-button" data-copy>Копировать</button>
-            </div>
-            <pre tabindex="0"><code>cp -R ~/Library/Application\ Support/io.github.thomasdlv0.dbb ~/Desktop/dbb-backup</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Windows, в PowerShell
-              <button type="button" class="copy-button" data-copy>Копировать</button>
-            </div>
-            <pre tabindex="0"><code>Copy-Item "$env:APPDATA\io.github.thomasdlv0.dbb" "$HOME\dbb-backup" -Recurse</code></pre>
-          </div>
-          <div class="code-block">
-            <div class="code-head">
-              Linux, в терминале
-              <button type="button" class="copy-button" data-copy>Копировать</button>
-            </div>
-            <pre tabindex="0"><code>cp -r ~/.local/share/io.github.thomasdlv0.dbb ~/dbb-backup</code></pre>
-          </div>
+          <p>
+            Чтобы вернуть их, нажмите там же <b>Импортировать…</b> и выберите этот файл. Заметки,
+            которые уже есть, не дублируются, а те, что вы изменили с тех пор, остаются как есть.
+          </p>
+          <p>
+            Чтобы сохранить и настройки, закройте DBB и скопируйте его папку: её открывает пункт
+            <b>Показать базу заметок</b> в меню значка.
+          </p>
           <p class="callout">
-            <b>Эта папка не зашифрована.</b> Не записывайте в заметки пароли и API-ключи и храните
-            копию в надёжном месте.
+            <b>Ни одна из этих копий не зашифрована.</b> Не записывайте в заметки пароли и API-ключи
+            и храните копию в надёжном месте.
           </p>
 
           <h3>Перейти на другой компьютер</h3>
           <ol class="walk">
-            <li>Установите DBB на новый компьютер, откройте его один раз и завершите.</li>
             <li>
-              Замените его папку своей копией, на том же месте и с тем же именем,
-              <code>io.github.thomasdlv0.dbb</code>.
+              На старом компьютере экспортируйте заметки, затем перенесите файл на новый, например
+              на флешке.
             </li>
+            <li>Установите DBB на новый компьютер, затем импортируйте этот файл.</li>
             <li>
-              Снова откройте DBB: заметки на месте. API-ключи не переносятся, они были в связке
-              ключей старого компьютера: добавьте их снова в разделе <b>ИИ-помощник</b>.
+              Настройки и ключи API не переносятся: задайте их заново в разделе <b>Настройки</b>.
             </li>
           </ol>
           <p>
@@ -764,6 +830,13 @@ sudo apt install ./<span data-filename=".deb">DBB_1.0.3_amd64.deb</span></code><
                 <b>Персонализация</b> → <b>Цвета</b>. Windows отключает размытие и при экономии
                 заряда, и когда окно не на переднем плане. В Linux оно зависит от среды рабочего
                 стола: приложение не может включить его.
+              </p>
+            </details>
+            <details>
+              <summary>Claude или ChatGPT не видит ваших заметок</summary>
+              <p>
+                Закройте приложение и откройте снова. Если с тех пор вы переместили DBB, ещё раз
+                нажмите кнопку этого приложения: <b>Настройки</b> → <b>ИИ-помощник</b>.
               </p>
             </details>
             <details>

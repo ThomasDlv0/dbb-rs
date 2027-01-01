@@ -47,6 +47,7 @@ Appuie sur <kbd>⌥ Espace</kbd> (<kbd>Alt+Espace</kbd> sous Windows et Linux) 
 
 - **Tes fiches restent chez toi.** Elles sont sur ton ordinateur, et DBB marche sans internet ni compte.
 - **Une IA peut les rédiger avec toi**, en ligne ou directement sur ton ordinateur. Tu peux lui écrire, ou lui parler. C'est facultatif.
+- **Claude, ChatGPT et d'autres IA peuvent y chercher**, si tu les y autorises.
 - **Tes ordinateurs peuvent partager les mêmes fiches**, avec ton propre serveur. C'est facultatif aussi.
 
 ## En images
@@ -123,9 +124,11 @@ Chaque version est signée : l'app refuse un fichier qui n'a pas été publié 
 ### Retrouver
 
 - **Une recherche instantanée** dans les titres, les contenus et les tags, sans s'occuper des accents ni des majuscules. `#docker` ne montre que les fiches qui ont ce tag.
+- **Une recherche qui pardonne.** Une faute de frappe, une question entière ou un bout de mot suffisent : « ngnix » trouve Nginx, et « comment vider le dns » trouve « Vider le cache DNS ». Tout se passe sur ton ordinateur, sans IA et gratuitement.
 - **Tes dernières fiches d'abord.** Sans rien taper, la barre propose celles que tu as consultées en dernier.
 - **Une barre qui se rouvre comme tu l'as laissée** : même recherche, même fiche choisie.
 - **Des favoris.** L'étoile d'une fiche la met en favori, celle de la barre n'affiche que tes favoris.
+- **Plusieurs commandes dans une fiche.** <kbd>Entrée</kbd> copie la première, <kbd>⌘ 2</kbd> ou <kbd>Ctrl+2</kbd> la deuxième, et ainsi de suite jusqu'à 9.
 - **Un bouton « Terminal »** sur chaque commande. Il l'écrit dans ton terminal sans la lancer : tu la relis, puis tu appuies sur <kbd>Entrée</kbd>. Sur Mac, c'est Terminal, ou iTerm s'il est ouvert ; sous Windows, PowerShell ; sous Linux, le terminal s'ouvre et la commande est prête à coller.
 - **Des couleurs utiles** : la commande, ses options et ses chemins se distinguent, et les erreurs d'un message ressortent.
 
@@ -134,6 +137,9 @@ Chaque version est signée : l'app refuse un fichier qui n'a pas été publié 
 - **Trois types de fiche**, chacun avec son modèle : problème → solution, note de cours et commande. Dans Réglages → Fiches, tu changes leur nom, leur couleur et leur modèle, et tu les glisses pour changer leur ordre. Le premier est celui d'une nouvelle fiche.
 - **Du Markdown avec aperçu** : titres, listes, texte en gras, blocs de code.
 - **Des fichiers joints**, que DBB appelle des sources : PDF, images, Word, PowerPoint ou autre. Glisse-les sur la fiche, colle une capture d'écran ou clique sur « Joindre ». Un clic en montre l'aperçu : images, PDF, textes, documents Word et PowerPoint. Un programme n'est jamais lancé, seulement montré dans son dossier.
+- **Un brouillon automatique.** Si ton ordinateur s'éteint pendant que tu écris, ta fiche revient comme tu l'avais laissée.
+- **Une corbeille.** Une fiche supprimée y reste 30 jours, avec ses fichiers joints, dans Réglages → Fiches.
+- **Un export et un import**, dans Réglages → Fiches. L'export met toutes tes fiches dans une archive ZIP, avec un fichier Markdown par fiche et leurs fichiers joints. L'import la relit, sur cet ordinateur ou un autre, sans créer de doublon.
 
 ### Te faire aider par une IA
 
@@ -168,6 +174,25 @@ Active-le dans Réglages → Assistant IA → Dictée. DBB télécharge un modè
 
 Si ton ordinateur ne suit pas, tout le texte arrive quand tu arrêtes de parler. Il faut un Mac à puce Apple, ou un processeur Intel ou AMD avec AVX2, présent sur la plupart depuis 2013. Le modèle est [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), de NVIDIA, et le moteur [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
+### Ouvrir tes fiches à d'autres IA
+
+Claude, ChatGPT et d'autres apps d'IA peuvent chercher, lire et écrire tes fiches. Tu leur demandes « qu'est-ce que j'avais noté sur le certificat du serveur ? » ou « fais une fiche de ce qu'on vient de régler », avec ton abonnement habituel et sans clé d'API.
+
+Dans Réglages → Assistant IA, sous « Tes fiches dans d'autres IA », clique sur ton app :
+
+| App | Ce qu'il te reste à faire |
+| --- | --- |
+| Claude, l'app de bureau | confirmer l'installation dans Claude |
+| ChatGPT, l'app de bureau | la fermer, puis la rouvrir. C'est ajouté pour Codex aussi |
+| LM Studio et VS Code | confirmer dans l'app |
+| Une autre, comme Cursor ou Jan | coller dans ses réglages MCP ce que DBB vient de copier |
+
+Avec Claude Code, sur Mac : `claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp`.
+
+L'app parle directement à DBB sur ton ordinateur, même s'il n'est pas ouvert. Une IA en ligne envoie ensuite à son éditeur les fiches qu'elle a lues, comme le reste de la conversation. Un modèle de LM Studio n'envoie rien. Aucune ne peut supprimer une fiche, et quand l'une d'elles en change une, la version d'avant reste 30 jours dans la corbeille.
+
+Les versions web et mobiles de ces IA ne voient pas tes fiches : elles n'ont pas accès à ton ordinateur.
+
 ### L'adapter à tes goûts
 
 - **Le raccourci** se change dans Réglages → Général, ou depuis l'icône de DBB. Tu peux enregistrer la combinaison de ton choix.
@@ -194,8 +219,9 @@ Si ton ordinateur ne suit pas, tout le texte arrive quand tu arrêtes de parler.
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | choisir une fiche |
 | <kbd>Entrée</kbd> | copier la commande, ou ouvrir la fiche si elle n'en a pas |
+| <kbd>⌘/Ctrl</kbd> + <kbd>2</kbd> à <kbd>9</kbd> | copier une autre commande de la fiche : la deuxième, la troisième… |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Entrée</kbd> | modifier la fiche |
-| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nouvelle fiche |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | nouvelle fiche, avec ce que tu as tapé pour titre si rien n'y correspond |
 | <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | mettre la fiche en favori, ou l'en retirer |
 | <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | afficher les favoris, ou toutes les fiches |
 | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | ouvrir les Réglages |
@@ -211,7 +237,7 @@ Si ton ordinateur ne suit pas, tout le texte arrive quand tu arrêtes de parler.
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | ouvrir ou fermer la conversation avec l'IA |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>M</kbd> | dicter un message à l'IA, ou arrêter la dictée |
 | <kbd>Entrée</kbd>, dans la conversation | envoyer le message (<kbd>Maj</kbd> + <kbd>Entrée</kbd> pour aller à la ligne) |
-| <kbd>Échap</kbd> | arrêter la dictée, puis fermer la conversation, puis la fiche |
+| <kbd>Échap</kbd> | arrêter la dictée ou l'IA, puis fermer la conversation, puis la fiche |
 
 ## Synchroniser tes ordinateurs
 
@@ -224,7 +250,7 @@ Le reste est automatique :
 
 - Ce que tu modifies part en quelques secondes. Ce qui vient de tes autres ordinateurs arrive au démarrage, quand tu ouvres la barre de recherche, et toutes les 5 minutes.
 - Les fiches, les favoris et les fichiers joints suivent, jusqu'à 30 Mo par fichier. Tes réglages et tes dernières fiches consultées restent propres à chaque ordinateur.
-- Si une fiche change sur deux ordinateurs à la fois, la modification la plus récente gagne.
+- Si une fiche change sur deux ordinateurs à la fois, les deux modifications sont réunies. Quand elles portent sur les mêmes lignes, la plus récente reste, et l'autre est gardée dans une fiche à part, « (autre version) ».
 - Sans connexion, DBB marche comme d'habitude et rattrape son retard ensuite.
 
 Pense à garder ton serveur à jour : les fichiers joints demandent la version 0.4.8, et les favoris la 0.5.2.
@@ -248,6 +274,7 @@ Voici tout ce que DBB envoie sur internet :
 | il cherche une mise à jour | rien de tes fiches | GitHub |
 | tu écris à une IA en ligne | la fiche ouverte, tes types de fiche, la conversation et les fichiers que tu y joins. Pour une nouvelle fiche, aussi un aperçu des 5 fiches les plus proches, pour voir si elle existe déjà | l'IA que tu as choisie |
 | tu actives la dictée | rien de tes fiches, ni ta voix : DBB télécharge son modèle, une seule fois | Hugging Face |
+| une IA que tu as branchée lit tes fiches | rien de la part de DBB : c'est l'app de cette IA qui envoie les fiches qu'elle a lues | l'éditeur de cette app |
 | tu te connectes à un serveur DBB | tes fiches, tes favoris et tes fichiers joints | ton serveur |
 
 DBB n'envoie aucune statistique d'usage.
@@ -260,6 +287,7 @@ DBB n'envoie aucune statistique d'usage.
 - **Le raccourci ne répond pas sous Linux.** Avec Wayland, certains bureaux bloquent les raccourcis des apps. Dans les réglages de ton bureau, crée un raccourci qui lance `dbb` : si l'app tourne déjà, elle ouvre la barre de recherche. `dbb --new` ouvre une nouvelle fiche, et `dbb --settings` les Réglages.
 - **Il n'y a pas de flou sous Linux.** Il appartient au bureau (GNOME, KDE…), une app ne peut pas l'activer elle-même.
 - **Le flou ne s'affiche pas sous Windows.** Vérifie « Effets de transparence » dans Paramètres → Personnalisation → Couleurs. Windows le coupe aussi en économie d'énergie, et quand la fenêtre n'est pas au premier plan.
+- **Claude ou ChatGPT ne voit pas tes fiches.** Ferme l'app et rouvre-la. Si tu as déplacé DBB depuis, clique de nouveau sur le bouton de cette app dans Réglages → Assistant IA.
 - **Ollama ne répond pas.** Vérifie qu'il est lancé. S'il tourne sur un autre ordinateur de ton réseau, donne son adresse dans Réglages → Assistant IA.
 
 ## Pour les développeurs
@@ -271,6 +299,7 @@ DBB est écrit entièrement en Rust, interface comprise.
 | `apps/desktop` | l'interface, en [Leptos](https://leptos.dev), compilée en WebAssembly |
 | `apps/desktop/src-tauri` | l'app native, avec [Tauri](https://tauri.app) : fenêtres, raccourci global, icône, IA, synchronisation |
 | `crates/dbb-store` | la base SQLite locale et la recherche plein texte (FTS5) |
+| `crates/dbb-mcp` | le connecteur des autres IA, avec [MCP](https://modelcontextprotocol.io) : leur app lance `dbb --mcp` |
 | `crates/dbb-voice` | la dictée : le micro, et le moteur qui écrit ce qu'on dit, avec [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) |
 | `crates/dbb-types` | les types partagés par l'app et le serveur |
 | `crates/dbb-server` | le serveur de synchronisation, avec [axum](https://github.com/tokio-rs/axum) et PostgreSQL |

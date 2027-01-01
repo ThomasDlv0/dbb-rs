@@ -47,6 +47,7 @@ Press <kbd>⌥ Space</kbd> (<kbd>Alt+Space</kbd> on Windows and Linux): a search
 
 - **Your notes stay with you.** They're on your computer, and DBB works with no internet and no account.
 - **An AI can write them with you**, online or right on your computer. You can type to it, or speak. It's optional.
+- **Claude, ChatGPT and other AIs can search them**, if you let them.
 - **Your computers can share the same notes**, with a server of your own. That's optional too.
 
 ## See it in action
@@ -123,9 +124,11 @@ Every version is signed: the app refuses a file that wasn't published by the pro
 ### Find
 
 - **Instant search** in titles, contents and tags, whatever the accents and capitals. `#docker` only shows the notes that have this tag.
+- **A forgiving search.** A typo, a whole question or half a word is enough: “ngnix” finds Nginx, and “how do I flush dns” finds “Flush the DNS cache”. It all happens on your computer, with no AI and at no cost.
 - **Your latest notes first.** Before you type anything, the bar offers the ones you looked at last.
 - **A bar that opens the way you left it**: same search, same note selected.
 - **Favorites.** A note's star adds it to your favorites, and the bar's star shows only your favorites.
+- **Several commands in one note.** <kbd>Enter</kbd> copies the first, <kbd>⌘ 2</kbd> or <kbd>Ctrl+2</kbd> the second, and so on up to 9.
 - **A “Terminal” button** on every command. It types the command in your terminal without running it: you read it over, then press <kbd>Enter</kbd>. On Mac, that's Terminal, or iTerm if it's open; on Windows, PowerShell; on Linux, the terminal opens and the command is ready to paste.
 - **Useful colors**: the command, its options and its paths stand apart, and the errors in a message stand out.
 
@@ -134,6 +137,9 @@ Every version is signed: the app refuses a file that wasn't published by the pro
 - **Three types of notes**, each with its template: problem → fix, course note and command. In Settings → Notes, you change their name, their color and their template, and drag them to change their order. A new note starts with the first one.
 - **Markdown with a preview**: headings, lists, bold text, code blocks.
 - **Attached files**, which DBB calls sources: PDF, images, Word, PowerPoint or anything else. Drop them on the note, paste a screenshot or click “Attach”. One click previews them: images, PDFs, text files, Word and PowerPoint documents. A program is never run, only shown in its folder.
+- **An automatic draft.** If your computer turns off while you're writing, your note comes back the way you left it.
+- **A trash.** A deleted note stays there for 30 days, with its attached files, in Settings → Notes.
+- **Export and import**, in Settings → Notes. The export puts all your notes in a ZIP archive, with one Markdown file per note and their attached files. The import reads it back, on this computer or another one, without creating duplicates.
 
 ### Get help from an AI
 
@@ -168,6 +174,25 @@ Turn it on in Settings → AI assistant → Dictation. DBB downloads a 485 MB mo
 
 If your computer can't keep up, the whole text comes when you stop speaking. You need a Mac with Apple silicon, or an Intel or AMD processor with AVX2, found in most of them since 2013. The model is [Nemotron](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), by NVIDIA, and the engine [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp).
 
+### Open your notes to other AIs
+
+Claude, ChatGPT and other AI apps can search, read and write your notes. You ask them “what did I write down about the server's certificate?” or “make a note of what we just fixed”, with your usual subscription and no API key.
+
+In Settings → AI assistant, under “Your notes in other AIs”, click your app:
+
+| App | What's left to do |
+| --- | --- |
+| Claude, the desktop app | confirm the installation in Claude |
+| ChatGPT, the desktop app | quit it, then open it again. It's added for Codex too |
+| LM Studio and VS Code | confirm in the app |
+| Another one, like Cursor or Jan | paste what DBB just copied into its MCP settings |
+
+With Claude Code, on Mac: `claude mcp add --scope user dbb -- /Applications/DBB.app/Contents/MacOS/dbb --mcp`.
+
+The app talks to DBB directly on your computer, even when DBB isn't open. An online AI then sends the notes it read to its publisher, like the rest of the conversation. A model in LM Studio sends nothing. None of them can delete a note, and when one of them changes a note, the previous version stays in the trash for 30 days.
+
+The web and mobile versions of these AIs can't see your notes: they have no access to your computer.
+
 ### Adapt it to your taste
 
 - **The shortcut** can be changed in Settings → General, or from DBB's icon. You can record any combination you like.
@@ -194,8 +219,9 @@ If your computer can't keep up, the whole text comes when you stop speaking. You
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | choose a note |
 | <kbd>Enter</kbd> | copy the command, or open the note if it has none |
+| <kbd>⌘/Ctrl</kbd> + <kbd>2</kbd> to <kbd>9</kbd> | copy another command of the note: the second, the third… |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Enter</kbd> | edit the note |
-| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | new note |
+| <kbd>⌘/Ctrl</kbd> + <kbd>N</kbd> | new note, titled with what you typed if nothing matches it |
 | <kbd>⌘/Ctrl</kbd> + <kbd>D</kbd> | add the note to your favorites, or remove it |
 | <kbd>⌘/Ctrl</kbd> + <kbd>F</kbd> | show your favorites, or all notes |
 | <kbd>⌘/Ctrl</kbd> + <kbd>,</kbd> | open the settings |
@@ -211,7 +237,7 @@ If your computer can't keep up, the whole text comes when you stop speaking. You
 | <kbd>⌘/Ctrl</kbd> + <kbd>J</kbd> | open or close the conversation with the AI |
 | <kbd>⌘/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> | dictate a message to the AI, or stop dictating |
 | <kbd>Enter</kbd>, in the conversation | send the message (<kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line) |
-| <kbd>Esc</kbd> | stop dictating, then close the conversation, then the note |
+| <kbd>Esc</kbd> | stop dictating or the AI, then close the conversation, then the note |
 
 ## Sync your computers
 
@@ -224,7 +250,7 @@ The rest is automatic:
 
 - What you change is sent within seconds. What comes from your other computers arrives at startup, when you open the search bar, and every 5 minutes.
 - Notes, favorites and attached files follow, up to 30 MB per file. Your settings and the notes you viewed last stay on each computer.
-- If a note changes on two computers at once, the most recent change wins.
+- If a note changes on two computers at once, both changes are combined. When they touch the same lines, the most recent one stays, and the other is kept in a separate note, “(other version)”.
 - Without a connection, DBB works as usual and catches up later.
 
 Remember to keep your server up to date: attached files need version 0.4.8, and favorites 0.5.2.
@@ -248,6 +274,7 @@ Here is everything DBB sends over the internet:
 | it looks for an update | nothing from your notes | GitHub |
 | you write to an online AI | the open note, your note types, the conversation and the files you attach to it. For a new note, also a glimpse of the 5 most similar notes, to see if it already exists | the AI you chose |
 | you turn on dictation | nothing from your notes, nor your voice: DBB downloads its model, only once | Hugging Face |
+| an AI you connected reads your notes | nothing from DBB: that AI's app is what sends the notes it read | the publisher of that app |
 | you sign in to a DBB server | your notes, your favorites and your attached files | your server |
 
 DBB sends no usage statistics.
@@ -260,6 +287,7 @@ DBB sends no usage statistics.
 - **The shortcut doesn't respond on Linux.** With Wayland, some desktops block the shortcuts of apps. In your desktop's settings, create a shortcut that runs `dbb`: if the app is already running, it opens the search bar. `dbb --new` opens a new note, and `dbb --settings` the settings.
 - **There's no blur on Linux.** It belongs to the desktop (GNOME, KDE…), an app can't turn it on by itself.
 - **The blur doesn't show on Windows.** Check “Transparency effects” in Settings → Personalization → Colors. Windows also turns it off in battery saver, and when the window isn't in front.
+- **Claude or ChatGPT doesn't see your notes.** Quit the app and open it again. If you moved DBB since then, click that app's button again in Settings → AI assistant.
 - **Ollama isn't responding.** Check that it's running. If it runs on another computer on your network, give its address in Settings → AI assistant.
 
 ## For developers
@@ -271,6 +299,7 @@ DBB is written entirely in Rust, interface included. The comments and the commit
 | `apps/desktop` | the interface, in [Leptos](https://leptos.dev), compiled to WebAssembly |
 | `apps/desktop/src-tauri` | the native app, with [Tauri](https://tauri.app): windows, global shortcut, icon, AI, sync |
 | `crates/dbb-store` | the local SQLite database and the full-text search (FTS5) |
+| `crates/dbb-mcp` | the connector for other AIs, with [MCP](https://modelcontextprotocol.io): their app runs `dbb --mcp` |
 | `crates/dbb-voice` | dictation: the microphone, and the engine that writes what you say, with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) |
 | `crates/dbb-types` | the types shared by the app and the server |
 | `crates/dbb-server` | the sync server, with [axum](https://github.com/tokio-rs/axum) and PostgreSQL |

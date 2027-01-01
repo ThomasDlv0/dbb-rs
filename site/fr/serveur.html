@@ -139,7 +139,9 @@
               arrive au démarrage, à l’ouverture de la barre de recherche, et toutes les cinq minutes.
             </li>
             <li>
-              Si une fiche change à deux endroits à la fois, la modification la plus récente gagne.
+              Si une fiche change à deux endroits à la fois, les deux modifications sont réunies. Quand
+              elles portent sur les mêmes lignes, la plus récente reste, et l’autre est gardée dans une
+              fiche à part, « (autre version) ».
             </li>
             <li>
               Tes réglages, tes dernières fiches consultées et les fichiers de plus de 30&nbsp;Mo
@@ -323,7 +325,7 @@
   cd /srv/dbb &amp;&amp;
   mkdir -p releases backups &amp;&amp;
   for fichier in compose.yaml deploy.sh nginx-dbb.conf; do
-    curl -fsSLO "https://raw.githubusercontent.com/ThomasDlv0/dbb-rs/<span data-version>v1.0.3</span>/deploy/$fichier"
+    curl -fsSLO "https://raw.githubusercontent.com/ThomasDlv0/dbb-rs/<span data-version>v1.1.0</span>/deploy/$fichier"
   done &amp;&amp;
   chmod +x deploy.sh</code></pre>
           </div>
@@ -336,7 +338,7 @@
               Sur le serveur
               <button type="button" class="copy-button" data-copy>Copier</button>
             </div>
-            <pre tabindex="0"><code>printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" <span data-version>v1.0.3</span> &gt; .env &amp;&amp;
+            <pre tabindex="0"><code>printf 'POSTGRES_PASSWORD=%s\nDBB_IMAGE=dbb-server:%s\n' "$(openssl rand -hex 24)" <span data-version>v1.1.0</span> &gt; .env &amp;&amp;
   chmod 600 .env</code></pre>
           </div>
           <p class="callout">
@@ -352,7 +354,7 @@
               Sur le serveur
               <button type="button" class="copy-button" data-copy>Copier</button>
             </div>
-            <pre tabindex="0"><code>./deploy.sh <span data-version>v1.0.3</span></code></pre>
+            <pre tabindex="0"><code>./deploy.sh <span data-version>v1.1.0</span></code></pre>
           </div>
           <p>
             Le script télécharge le code, construit le serveur et le lance. La première fois, il
@@ -369,7 +371,7 @@
           </div>
           <p class="expect">
             Tu dois voir
-            <code>{"name":"dbb","version":"<span data-version="number">1.0.3</span>","api":1}</code>
+            <code>{"name":"dbb","version":"<span data-version="number">1.1.0</span>","api":1}</code>
           </p>
           <p>
             Pour l’instant, il ne répond que sur le serveur lui-même. L’étape suivante l’ouvre à
@@ -532,7 +534,7 @@ docker compose exec server dbb-server user list</code></pre>
             </div>
             <pre tabindex="0"><code>cd /srv/dbb &amp;&amp;
   docker compose exec -T db pg_dump -U dbb -d dbb --no-owner | gzip &gt; backups/avant-mise-a-jour.sql.gz &amp;&amp;
-  ./deploy.sh <span data-version>v1.0.3</span></code></pre>
+  ./deploy.sh <span data-version>v1.1.0</span></code></pre>
           </div>
           <p>
             Les versions sont sur
