@@ -1237,7 +1237,7 @@ checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 
 [[package]]
 name = "dbb-desktop"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1279,7 +1279,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-mcp"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "dbb-store",
  "dbb-types",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-server"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "argon2",
  "axum",
@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-store"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "dbb-types",
  "rusqlite",
@@ -1322,14 +1322,14 @@ dependencies = [
 
 [[package]]
 name = "dbb-types"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "dbb-ui"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "console_error_panic_hook",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "dbb-voice"
-version = "1.0.3"
+version = "1.1.0"
 dependencies = [
  "block2",
  "dbb-types",
